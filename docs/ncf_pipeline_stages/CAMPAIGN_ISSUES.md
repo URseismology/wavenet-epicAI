@@ -1146,6 +1146,75 @@ artifact exist?" will eventually be satisfied by a job that finished without doi
 
 ---
 
+## R-26 · The re-queue sweep did not recognise its own job names, and 106 stations were packaged concurrently
+
+**Identified** 2026-11-20 · **Status** FIXED (cause) + GUARDED (structurally) · **Severity**
+critical — the only confirmed shard corruption of the campaign
+
+`requeue_sweep.py` submits under `-J sweep_<script stem>`, e.g. `sweep_r1dec_pk`. Its
+liveness check tested live job names against the ORIGINAL launch prefixes (`pk_`,
+`r1dec_pk`, `s4_retry`). **`"sweep_r1dec_pk".startswith("r1dec_pk")` is False**, so every
+hourly pass re-queued tasks that were already queued.
+
+Three overlapping arrays accumulated (`31558288`, `31558466`, `31560940`): **286 queued
+tasks covering 101 distinct task IDs**, and among those actually RUNNING, 79 tasks for **32
+distinct stations** — up to 3 orchestrators writing one shard at once. Across all three
+arrays, **106 stations** had concurrent writers.
+
+**Why nothing caught it.** The schema has always assumed one writer per shard —
+`inspector.py` says so outright: *"the only writer of a shard is that station's own
+orchestrator."* Nothing enforced it. `orchestrator.py` imported only `scratch_quota` from
+`lockutil`; there was no per-station lock.
+
+**Damage, measured by opening every affected shard:**
+
+| | n |
+|---|---:|
+| structurally fine | 82 |
+| never completed (no shard) | 19 |
+| `units=counts` | 4 |
+| **unreadable** | **1** |
+
+`AC.VLO` — `RuntimeError: Unable to get group info (bad symbol table node signature)`. An
+HDF5 structure destroyed mid-write.
+
+> An earlier pass of this check also reported ~20 shards with "RAGGED coverage". That was a
+> **false finding**: per-channel `_coverage` lengths are ragged BY DESIGN in schema v2.
+> Principle 14 inside the damage check itself.
+
+**Fix 1 — the cause.** `sweep_job_name()` is now a single function used by both the liveness
+check and the `sbatch -J`, so the two cannot drift apart again. Verified by running the
+sweep twice back-to-back: the second pass correctly found nothing to do.
+
+**Fix 2 — the invariant.** `lockutil.acquire_station_lock()` makes concurrent writers
+impossible at the point of the write, whatever submitted the job. Not PID-based:
+`acquire_singleton_lock` compares PIDs, and PIDs are per-node, so a lock written on
+`bhd0045` collides with unrelated PIDs elsewhere. Identity is `SLURM_JOB_ID|cluster|host|pid`,
+and a lock is stale only when `squeue` says its job is gone.
+
+Two failure modes were found and closed during testing rather than in production:
+- **Cross-cluster false reclaim.** Downloads run on BH3, packaging on legacy BH, sharing one
+  filesystem. A BH task looking up a BH3 job id finds nothing and would "reclaim" a live
+  holder. A holder on another cluster is now always treated as alive.
+- **`squeue` not on PATH.** Under `--export=NONE` a job can start without the SLURM bin dir.
+  The first LIVE test died with `FileNotFoundError` instead of refusing. Unable-to-verify now
+  means REFUSE. *This patch reached production only on 2026-12-04 — the crash-prone version
+  ran for two weeks.*
+
+Verified: 10/10 isolated cases pass, plus a live two-task test on one station (`31570768`
+acquired and ran, `31570769` was stopped).
+
+**Resolution of the 5 bad shards.** Quarantined (moved, never deleted) to
+`packaged_h5/_quarantine_r26_*`, with raw SEED present for all five so no re-download was
+needed. On rebuild:
+- `AC.VLO` → **repaired**: readable, 9 channels, `units='m'`, 2.6 GB.
+- `5C.IL17`, `5G.D10`, `6K.BRIO`, `YD.3H07` → **still `units=counts` after a clean rebuild
+  from raw.** So these were never R-26 damage: re-packaging cannot fix them, which confirms
+  them as genuine **R-19** cases needing the response repair. They remain open under R-19,
+  not closed here.
+
+---
+
 ## Closed
 
 

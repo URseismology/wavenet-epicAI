@@ -59,6 +59,12 @@ JOBS = {
 DEAD = ("TIMEOUT", "FAILED", "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "CANCELLED")
 
 
+def sweep_job_name(script):
+    """The -J this sweep submits under. ONE definition, used by both the liveness check and
+    the sbatch, because the campaign's worst defect was those two disagreeing."""
+    return "sweep_" + script.split(".")[0]
+
+
 def quota_pct(root):
     """The same number the orchestrator's guard reads, so we agree with it by construction."""
     try:
@@ -112,7 +118,19 @@ def main():
     man["key"] = man["network"].astype(str) + "." + man["station"].astype(str)
     key_of = list(man["key"])
 
-    # anything currently queued or running, so an hourly run does not pile up
+    # Anything currently queued or running, so an hourly run does not pile up.
+    #
+    # THIS MATCH MUST INCLUDE THE SWEEP'S OWN JOB NAMES. It did not, and the result was the
+    # worst defect of the campaign. Submissions are named `sweep_<script stem>` (see the
+    # sbatch below), but liveness was tested only against the ORIGINAL launch prefixes --
+    # and "sweep_r1dec_pk".startswith("r1dec_pk") is False. So every hourly pass re-queued
+    # tasks that were already queued. By 2026-11-20 three overlapping arrays were live and
+    # **106 stations were being packaged by 2-3 orchestrators at once**.
+    #
+    # Nothing downstream catches that: orchestrator.py takes no per-station lock, and the
+    # whole schema rests on inspector.py's assumption that "the only writer of a shard is
+    # that station's own orchestrator". One shard (AC.VLO) was left unreadable -- "bad
+    # symbol table node signature", an HDF5 structure destroyed mid-write.
     live = set()
     out = subprocess.run(["squeue", "-u", os.environ.get("USER", "tolugboj"), "-h", "-r",
                           "-o", "%j|%i"], capture_output=True, text=True).stdout
@@ -133,8 +151,12 @@ def main():
         ip = os.path.join(R, idxfile)
         if not os.path.exists(ip):
             continue
+        # The name this sweep submits under, derived from the SAME expression as the sbatch
+        # below so the two cannot drift apart again.
+        own = sweep_job_name(script)
         prefixes = [k for k, v in JOBS.items() if v == cfg]
-        live_tasks = {t for (name, t) in live if any(name.startswith(p) for p in prefixes)}
+        live_tasks = {t for (name, t) in live
+                      if name == own or any(name.startswith(p) for p in prefixes)}
         idxs = [int(x) for x in open(ip).read().split()]
         for task, mi in enumerate(idxs):
             if task in live_tasks or mi >= len(key_of):
@@ -205,7 +227,7 @@ def main():
         if args.dry_run:
             continue
         cmd = ["sbatch", "--export=NONE", "-p", part, "--qos", part, "-t", wall,
-               "-J", "sweep_" + script.split(".")[0],
+               "-J", sweep_job_name(script),
                "--array", ",".join(str(t) for t in tasks) + "%40",
                os.path.join(R, script)]
         r = subprocess.run(cmd, capture_output=True, text=True, cwd=R)

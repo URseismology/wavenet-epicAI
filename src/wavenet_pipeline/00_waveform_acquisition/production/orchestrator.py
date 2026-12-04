@@ -25,6 +25,7 @@ key index (station_summary.csv), not the full 1970-2026 range for every station 
 see "download" section below for why this was a real, not theoretical, fix. Channel
 selection (BH?/LH?) is unchanged from verification.
 """
+import atexit
 import os
 import random
 import re
@@ -42,7 +43,7 @@ from obspy.core.inventory import PolynomialResponseStage
 from obspy.signal.util import _npts2nfft
 from obspy.signal.invsim import cosine_taper, cosine_sac_taper, invert_spectrum
 
-from lockutil import scratch_quota
+from lockutil import scratch_quota, acquire_station_lock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "rover_download"))
 from build_master_h5 import write_channel_day, align_to_integer_second  # schema v2 absolute-grid writer
 
@@ -493,6 +494,14 @@ if os.path.exists(result_path):
     if prior.get("package_ok"):
         print(json.dumps({**prior, "skipped_already_done": True}))
         sys.exit(0)
+
+# Exactly one orchestrator may write a given shard. The schema has always assumed this and
+# nothing enforced it, so when requeue_sweep's liveness check failed to match its own job
+# names, 106 stations were packaged by 2-3 tasks at once and AC.VLO's HDF5 was destroyed
+# mid-write (R-26). Taken AFTER the idempotent-resume check above, so a station that is
+# already finished still exits 0 without contending for a lock it does not need.
+_release_station_lock = acquire_station_lock(ROOT, f"{network}.{station}")
+atexit.register(_release_station_lock)
 
 work_dir = os.path.join(ROOT, "scratch_work", f"{network}_{station}")
 mseed_dir = os.path.join(work_dir, "mseed")

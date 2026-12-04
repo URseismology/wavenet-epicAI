@@ -53,6 +53,94 @@ def acquire_singleton_lock(lock_path):
         f.write(str(os.getpid()))
 
 
+def acquire_station_lock(root, station_key):
+    """Claim exclusive right to write this station's shard. Returns a release callable.
+
+    WHY THIS EXISTS (R-26). The schema has always assumed exactly one writer per shard --
+    inspector.py states it outright: "the only writer of a shard is that station's own
+    orchestrator". Nothing enforced it. On 2026-11-20 a one-word mismatch in requeue_sweep's
+    liveness check let three overlapping arrays run at once, and 106 stations were packaged
+    by 2-3 orchestrators concurrently. AC.VLO's shard was left unreadable -- "bad symbol
+    table node signature", an HDF5 structure destroyed mid-write.
+
+    The sweep bug is fixed, but an invariant that depends on every scheduler call site being
+    correct forever is not an invariant. This makes concurrent writers impossible at the
+    point of the write, whatever submitted the job.
+
+    WHY NOT acquire_singleton_lock: that compares PIDs, and PIDs are per-node. A lock written
+    on bhd0045 by PID 12345, read from bhd0055, can collide with an unrelated live PID 12345
+    and refuse a legitimate job. Across a cluster the only durable identity is the SLURM job
+    id, so a stale lock is one whose job is no longer in the queue.
+    """
+    import errno
+    import subprocess
+
+    d = os.path.join(root, "state", "station_locks")
+    try:
+        os.makedirs(d)
+    except OSError as e:
+        if e.errno != errno.EEXIST:
+            raise
+    path = os.path.join(d, station_key + ".lock")
+    me = os.environ.get("SLURM_JOB_ID", "") + "_" + os.environ.get("SLURM_ARRAY_TASK_ID", "")
+    # The cluster is part of the identity because `squeue -j` below only knows about the
+    # LOCAL scheduler. Downloads run on BlueHive3 while packaging runs on legacy BlueHive,
+    # and both share this filesystem; without this a BH task would look up a BH3 job id,
+    # find nothing, and "reclaim" a lock whose holder is very much alive.
+    cluster = os.environ.get("SLURM_CLUSTER_NAME", "") or "local"
+    mine = "{}|{}|{}|{}".format(me, cluster, os.uname()[1], os.getpid())
+
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, mine.encode())
+            os.close(fd)
+
+            def release():
+                try:
+                    with open(path) as f:
+                        if f.read().strip() == mine:   # never release someone else's lock
+                            os.unlink(path)
+                except OSError:
+                    pass
+            return release
+        except OSError as e:
+            if e.errno != errno.EEXIST:
+                raise
+
+        try:
+            held = open(path).read().strip()
+        except OSError:
+            continue                                   # vanished under us; retry the create
+        parts = held.split("|")
+        job = parts[0].split("_")[0]
+        held_cluster = parts[1] if len(parts) > 3 else cluster
+        alive = True
+        if job.isdigit() and held_cluster == cluster:
+            try:
+                q = subprocess.run(["squeue", "-h", "-j", job, "-o", "%i"],
+                                   capture_output=True, text=True)
+                alive = bool(q.stdout.strip())
+            except (OSError, subprocess.SubprocessError):
+                # squeue missing or unrunnable -- e.g. --export=NONE left it off PATH.
+                # Cannot prove the holder is dead, so assume it is alive. Refusing wrongly
+                # costs one re-queued task; reclaiming wrongly costs a corrupt shard.
+                alive = True
+        # A holder on ANOTHER cluster stays "alive": we cannot see its queue, and refusing
+        # wrongly costs one re-queued task while reclaiming wrongly costs a corrupt shard.
+        if alive:
+            raise SystemExit(
+                "Refusing to package {}: its shard is already being written by {}. "
+                "Concurrent writers corrupt the HDF5 (R-26). If that job is genuinely "
+                "gone, scancel it rather than deleting {}.".format(station_key, held, path))
+        # the holder's job is no longer queued -- reclaim and retry the exclusive create
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    raise SystemExit("Could not acquire station lock for {}".format(station_key))
+
+
 def _pid_alive(pid):
     try:
         os.kill(pid, 0)
