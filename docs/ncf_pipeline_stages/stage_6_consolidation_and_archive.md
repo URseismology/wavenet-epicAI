@@ -309,6 +309,158 @@ DESIGN
     master index     axon-1 or cerebrum, from the shipped shards -- cheap, metadata only
     archive          atos /volume1
 
+DESIGN REVISION — 2026-12-04 (PI directives: freeze-agnostic, normalise-then-merge,
+all issues addressed, raw movement evaluated)
+
+  Everything above stands. This section revises HOW it runs, on four PI directives, and
+  corrects three facts that have changed since 2026-10-09.
+
+  ── D1. The merge must work BEFORE and AFTER the freeze ───────────────────────────
+
+  The earlier plan put consolidation after the campaign finished. That makes the archive
+  hostage to the last straggler, and it is unnecessary. Split the two things that were
+  conflated:
+
+    MERGE    continuous, incremental, idempotent. Runs against whatever exists now.
+    RELEASE  a tagged, checksummed snapshot of the merged product. The ONLY thing that
+             needs a quiescent input, and it needs it for about as long as it takes to
+             checksum.
+
+  Three properties make MERGE safe to run on a live campaign:
+
+    * **Absolute 1970-anchored day grid.** A day lands at a fixed index regardless of
+      arrival order, so a later contribution is an O(1) insert, never a reflow. This is
+      already the v2 schema; the merge inherits it rather than inventing anything.
+    * **`_contributions` table inside each consolidated shard**, one row per
+      (campaign, source path, source sha256, incorporated_at, channel-days taken). The
+      merge incorporates a contribution iff its sha256 is absent from that table. So
+      re-running over unchanged inputs is a **no-op**, and re-running after v2 gains 300
+      stations incorporates exactly those 300.
+    * **Append-only semantics.** A day already admitted is never rewritten. A better copy
+      arriving later is recorded as a supersession row, not an in-place overwrite, so the
+      product's history is reconstructable and a bad merge is reversible.
+
+  Consequence: **no freeze is required for correctness.** A freeze is a release ritual,
+  not a merge precondition. This supersedes "Consolidation happens AFTER the single
+  issue-fix deploy and completeness campaign" in DECISION above — that constraint existed
+  to avoid doing the merge twice, and idempotency removes the cost of doing it twice.
+
+  ── D2. Normalise each campaign individually, THEN merge ──────────────────────────
+
+  PI: package individually before merge, because it makes the design simpler. It does,
+  and for a concrete reason: the three campaigns differ in schema version, band-selection
+  rule, location handling and patch level. Resolving those differences *inside* the merge
+  means the merge carries three code paths and three sets of exceptions, and every future
+  campaign adds a fourth. Resolving them *before* means the merge sees one shape.
+
+    PHASE N — NORMALISE   per (campaign, station) -> one contribution shard in the
+                          canonical schema: absolute day grid, units='m', one band per
+                          (band, location) slot, admission predicate applied, exclusions
+                          recorded with reasons, source sha256 stamped.
+                          Embarrassingly parallel. Restartable. One writer per output.
+
+    PHASE M — MERGE       per station -> union the contribution shards on the shared
+                          grid. Pure index arithmetic: no unit conversion, no resampling,
+                          no campaign-specific branching. Precedence (quality-first, then
+                          campaign order) is evaluated on normalised metadata only.
+
+  Phase N is also where every campaign-specific defect is handled ONCE, which is what
+  makes the issue list below tractable.
+
+  ── D3. Every outstanding issue, and where it is handled ──────────────────────────
+
+  This document predates R-21 through R-26. All of them land on this design.
+
+    R-17  result JSON day count != shard day count
+          -> Phase N counts days from `_coverage`, never from the result JSON. The JSON
+             is a report; the bitmap is the artifact (§7).
+    R-18  not every packaged day has a full 3-component set
+          -> advisory. Recorded per station-day in the index as the component slots
+             actually present. Not an exclusion: "clean means units only" (PI).
+    R-19  channels packaged in COUNTS
+          -> exclusion with reason, after the repair pass. **See the correction below:
+             the repairable fraction is now in doubt.**
+    R-22  multiple location codes collide, silently discarding instruments
+          -> Phase N keys band selection by **(band, location)**, not band alone. This
+             fix was written and unit-tested on 2026-10-15 and **never landed in any
+             deployed tree** (verified 2026-11-17: `by_band` is still keyed on
+             `channel[:2]`). Phase N is the right place for it, and it must be the
+             deployed copy, not the tested-and-shelved copy (§4).
+    R-23  merging inventories across providers duplicates channels
+          -> Phase N deduplicates on (network, station, location, channel, epoch) and
+             records which provider supplied each, rather than relying on obspy
+             "returning the first".
+    R-24  a station can package perfectly and still be physically impossible
+          -> the median-daily-RMS blunder guard (1e-10..1e-3 m) runs in Phase N over the
+             whole corpus, which has never been checked. Per PI's "clean means units
+             only", a trip **flags and records**, it does not exclude -- but an archive
+             that silently contains 0.08 m of ground displacement is not usable, so the
+             flag must be prominent in the index and in the shard.
+    R-25  a task that no-ops records COMPLETED
+          -> the build's own progress is counted from **contribution shards on disk**,
+             never from sacct. Applies to the merge driver exactly as it applied to the
+             sweep.
+    R-26  concurrent writers corrupt a shard
+          -> both phases take `lockutil.acquire_station_lock()` on their output station.
+             The merge driver must additionally match its own job names in any liveness
+             check -- that one-word mismatch is what caused R-26, and a merge driver is
+             the same shape of program as the sweep.
+
+  ── D3b. THREE CORRECTIONS to facts asserted above ────────────────────────────────
+
+  1. **"Scratch has 553 TB free, so retention costs nothing" is wrong.** The group quota
+     is what binds, not the filesystem: **93,370 GB used of 104,448 GB hard (89.4%),
+     11,078 GB free.** Retention is still affordable, but it is not free, and the
+     orchestrator's own guard stops all work at 97%.
+
+  2. **The R-19 repairability estimate needs re-measuring.** This document states ~77% of
+     non-metre channel-days are fixable offline from the embedded response. On
+     2026-12-04 four such stations (`5C.IL17`, `5G.D10`, `6K.BRIO`, `YD.3H07`) were
+     re-packaged **end-to-end from raw already on scratch** -- the strongest form of
+     repair available, stronger than offline deconvolution -- and **all four came back
+     `units=counts`**. Four is a small sample, but it is 4 of 4 against a claim of 77%,
+     and it was measured on the real repair path rather than inferred from metadata. The
+     repair scope must be re-measured before P4b is planned around that number.
+
+  3. **atos is 2.5 GbE, not an unknown.** Measured 2026-12-04: `eth0` at 2500 Mb/s,
+     42 TB total with 613 GB used. So ~300 MB/s ceiling and ~1.7 TB ships in under two
+     hours. This matters because the same assumption went unmeasured for terravibranium
+     and cost a day: terra has a single live **1 GbE** port and saturates at 117 MB/s
+     regardless of how many parallel streams are thrown at it. **Ship to atos, not terra.**
+
+  ── D4. Does raw SEED have to move off scratch first? No ──────────────────────────
+
+  Evaluated, since the answer drives whether a 988-station raw migration blocks the merge.
+
+    raw on scratch now              988 stations
+    v2 tree excluding raw           2.7 TB
+    group quota free                11.1 TB
+    consolidated product (est.)     ~1.7-2.0 TB
+
+  Three ways the merge could consume space, and only one of them is a problem:
+
+    (a) Phase N writes contribution shards to scratch      +~2 TB  -> fits in 11.1 TB,
+                                                                     but takes us to ~91%
+    (b) Phase N builds in node-local `/local_scratch/$SLURM_JOB_ID`
+        and ships the finished shard to atos               +0      -> RECOMMENDED
+    (c) merge writes directly to atos over the network     +0      but random HDF5 writes
+                                                                     to a NAS are slow and
+                                                                     failure-prone
+
+  **Recommendation (b): build node-local, ship whole files to atos.** Scratch does not
+  grow, the NAS only ever sees sequential whole-file writes, and a killed job leaves
+  nothing behind because node-local scratch is reclaimed with the job.
+
+  So: **raw does not need to move for the merge.** It must NOT be moved yet for a
+  different reason -- raw is the input to the R-19 repair, and correction (2) above means
+  the repair scope is not yet known. Moving raw to atos is a sensible long-term action
+  (42 TB free, 2.5 GbE) but it is a separate decision, after the repair scope is measured,
+  and it is not on this critical path.
+
+  Verify before relying on (b): `/local_scratch/$SLURM_JOB_ID` exists on BH3 compute
+  nodes per CIRC's docs but has not been tested by us, and a per-node capacity of less
+  than the largest station's shard would break it. The largest v2 shard is ~25 GB.
+
 HARDWARE TIER LOG
 
   | Tier            | Status | Date | Job ID | Log link |
@@ -337,6 +489,22 @@ DECISION
   * Destination atos `/volume1` (PI). The 2026-09-30 archive is retired **after P7
     passes**, not at upload time, with a note recording why (PI).
   * Consolidation happens AFTER the single issue-fix deploy and completeness campaign.
+    **SUPERSEDED 2026-12-04 (D1).** The merge is incremental and idempotent, so running
+    it early costs nothing and running it twice is a no-op. MERGE runs continuously
+    against a live campaign; only RELEASE needs a quiescent input, and only for as long
+    as it takes to checksum.
+
+  ADDED 2026-12-04 (PI directives)
+
+  * **Normalise per campaign, then merge** (D2). Phase N resolves every campaign-specific
+    difference so Phase M sees one shape and contains no per-campaign branching.
+  * **Build node-local, ship whole files to atos** (D4). Scratch does not grow, the NAS
+    sees only sequential whole-file writes, and a killed job leaves nothing behind.
+  * **Raw SEED does not move for the merge**, and must not move yet: it is the input to
+    the R-19 repair whose scope is now in question (D3b.2).
+  * **Ship to atos, never terravibranium**: 2.5 GbE vs a measured 1 GbE ceiling.
+  * Every issue R-17..R-26 is assigned to a phase (D3). R-22's fix exists, was
+    unit-tested, and was never deployed — Phase N is where it must finally land.
 
   ANSWERED 2026-10-08 (PI)
 
@@ -359,6 +527,21 @@ OPEN QUESTIONS FOR PI
      raw SEED and provider rate limits. Worth deciding in advance whether that outcome
      means "re-download them" or "exclude them and record it", because it changes the
      completeness campaign's scope.
+
+  ADDED 2026-12-04
+
+  3. **The R-19 repair scope is no longer known.** Four stations re-packaged end-to-end
+     from raw came back in counts anyway (D3b.2), against a documented estimate that 77%
+     of such days are repairable. Before P4b is scoped, the repairability figure needs
+     re-measuring on the real repair path. If it is close to zero, R-19 becomes an
+     exclusion-and-record population rather than a repair campaign, and the archive ships
+     sooner but smaller. **Recommend measuring on ~30 stations before committing either
+     way** — it is read-mostly work and it changes the plan materially.
+  4. **Does the release include SAmer's 788 non-manifest stations in v1 of the archive,
+     or ship FPS-only first?** FPS-only is simpler to verify and matches the locked
+     manifest; including SAmer makes the archive a superset of the manifest and needs the
+     index to carry a `in_fps_manifest` flag so downstream work can filter. Either is
+     defensible; it should be decided before the index schema is fixed, not after.
 
 APPROVAL LOG
   [ ] Reviewed by PI (tolulope.olugboji@rochester.edu) — date, verdict
