@@ -528,6 +528,27 @@ OPEN QUESTIONS FOR PI
      means "re-download them" or "exclude them and record it", because it changes the
      completeness campaign's scope.
 
+  DECIDED 2026-12-04 (PI): **BUILD THE ARCHIVE FIRST. Shipping is crucial.**
+
+  The ~289 stations short a component (measured, see the validation below) and the ~53
+  with R-22 location collisions are **recorded as known gaps in the index, not repaired
+  before shipping**. The index must therefore state the gap honestly and specifically --
+  which station, which component slot, which window, and why we believe it is absent --
+  so that a later recovery pass has its worklist already written and no downstream user
+  mistakes a gap for an absence of signal (§1).
+
+  Measured basis for those numbers (2026-12-04, 60 flagged + 30 control sampled):
+  TRUE_MISSING 33 / EPOCH 18 / LOCATION 6 / NAMING 3 -- so ~55% of the 526 first-pass
+  flags survive scrutiny, scaling to ~289 stations, and the first-pass figure of 18.9%
+  was inflated roughly 2x by epoch, location and N/E-vs-1/2 naming artefacts.
+
+  **R-22 cannot be repaired in Phase N for already-packaged data.** The packaged shards
+  key channels by code alone (`BHZ`), with no location dimension -- that IS the R-22
+  defect -- so a shard holding `BH1;BH2;BHE;BHN;BHZ` across two location codes cannot
+  have its days re-attributed after the fact. Phase N therefore DETECTS and RECORDS the
+  collision and marks the station as needing re-packaging from raw. It must not pretend
+  to resolve it.
+
   ADDED 2026-12-04
 
   3. **The R-19 repair scope is no longer known.** Four stations re-packaged end-to-end
