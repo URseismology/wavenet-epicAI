@@ -297,14 +297,17 @@ def merge(args):
                         continue
                     moved = 0
                     for s, e in _runs(new):
-                        lo, hi = s * 86400, min(e * 86400, gi[ch].shape[0])
+                        lo, hi = int(s) * 86400, min(int(e) * 86400, gi[ch].shape[0])
                         if hi <= lo:
                             continue
                         dset[lo:hi] = gi[ch][lo:hi]
-                        moved += (e - s)
+                        moved += int(e) - int(s)
                     taken |= new
                     origin[new] = i + 1
-                    counts[camp] = moved
+                    # int(), because _runs() yields numpy integers and the status line is
+                    # JSON. The first run of this at scale wrote 208 correct products and
+                    # then died on json.dumps, which the driver read as 208 failures.
+                    counts[camp] = int(moved)
                 cov_out.create_dataset(ch, data=taken.astype("u1"), compression="gzip")
                 src_out.create_dataset(ch, data=origin, compression="gzip")
                 per_channel[ch] = {"days": int(taken.sum()), "by_campaign": counts}
