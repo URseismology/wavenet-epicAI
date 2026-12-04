@@ -192,6 +192,156 @@ def _days_of(grp, ch):
     return 0
 
 
+def _runs(mask):
+    """Contiguous True runs as (start, stop). Copying a 400-day run as one slice instead of
+    400 slices is the difference between seconds and minutes per channel."""
+    if not mask.any():
+        return []
+    d = np.diff(mask.astype(np.int8))
+    starts = list(np.flatnonzero(d == 1) + 1)
+    stops = list(np.flatnonzero(d == -1) + 1)
+    if mask[0]:
+        starts.insert(0, 0)
+    if mask[-1]:
+        stops.append(mask.size)
+    return list(zip(starts, stops))
+
+
+def merge(args):
+    """Union the contributions for one station onto the shared absolute day grid.
+
+    Pure index arithmetic. No unit conversion, no resampling, no per-campaign branching --
+    Phase N removed every difference, which is the entire reason it exists.
+
+    PRECEDENCE. Admission is units-only, so every admitted day is equally clean and
+    "quality first, campaign second" collapses to campaign order among equals. A day is
+    taken from the first contribution that holds it, in --order, and the winner is recorded
+    per day so the choice is auditable rather than implied.
+    """
+    key = args.station
+    srcs = []
+    order = args.order.split(",")
+    for camp in order:
+        p = os.path.join(args.contrib, "{}__{}.h5".format(camp, key))
+        if os.path.exists(p):
+            srcs.append((camp, p))
+    if not srcs:
+        print(json.dumps({"station": key, "status": "no_contributions"}))
+        return 0
+
+    out_path = os.path.join(args.out, key + ".h5")
+    want = {}
+    for camp, p in srcs:
+        want[camp] = sha256_of(p)
+
+    # Idempotence: if the output already incorporates exactly these contributions, stop.
+    if os.path.exists(out_path):
+        try:
+            with h5py.File(out_path, "r", locking=False) as f:
+                have = json.loads(bytes(f["_contributions"][()]).decode())
+                if {c["campaign"]: c["sha256"] for c in have} == want:
+                    print(json.dumps({"station": key, "status": "already_current",
+                                      "contributions": len(srcs)}))
+                    return 0
+        except Exception:
+            pass
+
+    lock_release = None
+    if args.lock_root:
+        from lockutil import acquire_station_lock       # R-26: one writer per shard
+        lock_release = acquire_station_lock(args.lock_root, key)
+
+    build = args.build_dir or args.out
+    tmp = os.path.join(build, ".tmp_merge_{}.h5".format(key))
+    contributions, exclusions = [], []
+    per_channel = {}
+    t0 = time.time()
+    try:
+        handles = [(camp, h5py.File(p, "r", locking=False), p) for camp, p in srcs]
+        gname = list(handles[0][1].keys())[0]
+
+        with h5py.File(tmp, "w") as fout:
+            gout = fout.create_group(gname)
+            for k, v in handles[0][1][gname].attrs.items():
+                gout.attrs[k] = v
+            fout.attrs["schema_version"] = SCHEMA_VERSION
+            fout.attrs["day_grid_epoch"] = EPOCH_DAY0
+            fout.attrs["built_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            cov_out = gout.create_group("_coverage")
+            src_out = gout.create_group("_day_source")
+
+            channels = sorted({c for _, h, _ in handles for c in h[gname]
+                               if not c.startswith("_")})
+            for ch in channels:
+                members = [(i, camp, h) for i, (camp, h, _) in enumerate(handles)
+                           if ch in h[gname]]
+                n = max(h[gname][ch].shape[0] for _, _, h in members)
+                L = max(h[gname]["_coverage"][ch].shape[0] for _, _, h in members
+                        if "_coverage" in h[gname] and ch in h[gname]["_coverage"])
+                dset = gout.create_dataset(ch, shape=(n,), dtype="f4",
+                                           chunks=(86400,), compression="gzip",
+                                           fillvalue=0.0)
+                for k, v in members[0][2][gname][ch].attrs.items():
+                    dset.attrs[k] = v
+                taken = np.zeros(L, dtype=bool)
+                origin = np.zeros(L, dtype="u1")       # 0 = no day, else index+1 in --order
+                counts = {}
+                for i, camp, h in members:
+                    gi = h[gname]
+                    cv = np.zeros(L, dtype=bool)
+                    a = gi["_coverage"][ch][:].astype(bool)
+                    cv[:a.size] = a
+                    new = cv & ~taken
+                    if not new.any():
+                        counts[camp] = 0
+                        continue
+                    moved = 0
+                    for s, e in _runs(new):
+                        lo, hi = s * 86400, min(e * 86400, gi[ch].shape[0])
+                        if hi <= lo:
+                            continue
+                        dset[lo:hi] = gi[ch][lo:hi]
+                        moved += (e - s)
+                    taken |= new
+                    origin[new] = i + 1
+                    counts[camp] = moved
+                cov_out.create_dataset(ch, data=taken.astype("u1"), compression="gzip")
+                src_out.create_dataset(ch, data=origin, compression="gzip")
+                per_channel[ch] = {"days": int(taken.sum()), "by_campaign": counts}
+
+            for camp, h, p in handles:
+                rep = {}
+                if "_normalise_report" in h[gname]:
+                    rep = json.loads(bytes(h[gname]["_normalise_report"][()]).decode())
+                contributions.append({"campaign": camp, "source": p,
+                                      "sha256": want[camp],
+                                      "incorporated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                      "r22_collision": bool(rep.get("location_collisions"))})
+                for e in rep.get("excluded", []):
+                    exclusions.append(dict(e, campaign=camp))
+
+            fout.create_dataset("_contributions", data=np.frombuffer(
+                json.dumps(contributions).encode(), dtype="u1"))
+            fout.create_dataset("_exclusions", data=np.frombuffer(
+                json.dumps(exclusions).encode(), dtype="u1"))
+            fout.create_dataset("_order", data=np.frombuffer(
+                json.dumps(order).encode(), dtype="u1"))
+        for _, h, _ in handles:
+            h.close()
+        shutil.move(tmp, out_path) if os.path.dirname(tmp) != os.path.dirname(out_path) \
+            else os.replace(tmp, out_path)
+    finally:
+        if lock_release:
+            lock_release()
+
+    print(json.dumps({"station": key, "status": "built", "contributions": len(srcs),
+                      "channels": len(per_channel),
+                      "days_total": int(sum(v["days"] for v in per_channel.values())),
+                      "per_channel": per_channel, "n_exclusions": len(exclusions),
+                      "elapsed_s": round(time.time() - t0, 1), "out": out_path}))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -203,6 +353,19 @@ def main():
     n.add_argument("--build-dir", default=None,
                    help="node-local scratch; the finished file is moved to --out")
     n.set_defaults(func=normalise)
+
+    m = sub.add_parser("merge")
+    m.add_argument("--station", required=True)
+    m.add_argument("--contrib", required=True)
+    m.add_argument("--out", required=True)
+    m.add_argument("--build-dir", default=None)
+    m.add_argument("--order", default="v2,v1,samer",
+                   help="precedence among EQUALLY CLEAN days; admission is units-only so "
+                        "this is the tie-break, not a quality judgement")
+    m.add_argument("--lock-root", default=None,
+                   help="campaign root holding state/station_locks (R-26)")
+    m.set_defaults(func=merge)
+
     a = ap.parse_args()
     return a.func(a)
 
