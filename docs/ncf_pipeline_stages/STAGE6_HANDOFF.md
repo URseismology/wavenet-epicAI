@@ -54,7 +54,37 @@ PURPOSE OF THIS FILE
     STATUS 2026-12-05: the campaign is QUIESCED for Stage 6 (PI approved). `sweep_cron`
     job 31675207 is held on legacy BH; already-running tasks were left to finish.
     Full rationale and the one-command reversal: `wavenet_ncf_production_v2/QUIESCED_FOR_STAGE6.txt`.
-    DO NOT release it mid-6B/6C without re-running the staleness sweep afterwards.
+
+  ┌─────────────────────────────────────────────────────────────────────────────────┐
+  │ DO NOT RELEASE `sweep_cron` — RELEASE GATE, standing until all three are met     │
+  └─────────────────────────────────────────────────────────────────────────────────┘
+
+    This is a STANDING rule, not a Stage-6 convenience. Releasing the hold restarts an
+    hourly loop that re-queues 228 finished stations for ever (R-28) and consumed all five
+    `urseismo` nodes for 24 h while delivering ZERO new stations. Clause T2 says an
+    isolation state must name the condition that ends it, so here it is.
+
+    Release ONLY when ALL THREE hold:
+
+      1. R-28 HAS A TERMINAL STATE. `requeue_sweep.py` must stop re-queueing a station
+         that fails identically: a retry budget plus a quarantine list, reported as a
+         distinct population rather than as pending work. Equivalently, the 228 shards
+         that hold data but carry no `package_ok` must be able to satisfy the done-test
+         (the flag means "did THIS RUN add a day", not "is the shard complete").
+         VERIFY: run `requeue_sweep.py --dry-run` twice an hour apart. If the orphan count
+         and the station names are identical, the terminal state is not there yet.
+      2. NO RELEASE IS IN FLIGHT. 6C is a tagged snapshot and needs the corpus to hold
+         still while it checksums. `stage6_staleness.py` must exit 0 first.
+      3. SCRATCH HAS HEADROOM. Below `WAVENET_QUOTA_STOP_PCT` (97) with real margin; it
+         was 91.55% on 2026-12-05. Above it the guard no-ops cleanly and every task
+         records COMPLETED having done nothing (R-25).
+
+    If a one-off re-package is needed before the gate opens, do NOT release the cron for
+    it. Submit an explicit, terminating list — `repack_tier1.slurm` is the worked example:
+    64 named stations, builds its own index, ends when they are done.
+
+    Releasing anyway is a CROSSING, not a decision: record it in `CAMPAIGN_ISSUES.md`
+    under R-28 with the reason and the date, per PRINCIPLES.md.
 
 ───────────────────────────────────────────────────────────────
 2. STATE AS OF 2026-12-05 (end of 6A)
@@ -139,6 +169,46 @@ PURPOSE OF THIS FILE
        of what a held copy gives. So they are not "slower to fix", they are a different
        operation with a different throttle and a lossy result. Schedule them as a download
        campaign, never as part of a repair sweep.
+
+       *** CLASSIFIED 2026-12-05. MOST OF THEM ARE NOT DOWNLOADABLE. ***
+       Checked against the federated discovery manifest and our own download history
+       (`blocked_download_plan.py`, table at `.../stage6/blocked_download_plan.csv`):
+
+           KNOWN_ZERO_BYTE   217   routed, but a download ALREADY returned 0 bytes (D-6)
+           ROUTABLE           23   real download targets
+           ABSENT              1   no row in discovery at all
+
+       So 217 of the 241 would RE-RUN A KNOWN FAILURE. D-6 is therefore 217 stations, not
+       the 85 on record, and it -- not download capacity -- is the thing standing between
+       us and this data. 218 are now RETIRED (see below); the 23 are in flight.
+
+       THE 23, LAUNCHED 2026-12-05 as job 2660376 (`dl23.slurm`, BH3 `urseismo`,
+       `--array=0-22%5`, 15 d): mostly GSN permanents with long spans -- IU.KEV, IU.TIXI,
+       IU.MBWA, IU.JOHN, IU.MIDW, II.NIL, II.ARTI, IC.HIA, GE.PMG, N4.ABTX, N4.E62A,
+       GB.JSA, GB.LRW and 10 others; 1,040 channel-epochs, spans to 1993. Download ONLY
+       (`WAVENET_SKIP_PACKAGE=1`): it needs no R-22 fix, because only PACKAGING does.
+       %5 with `WAVENET_DOWNLOAD_THREADS=1` is exactly the EarthScope cap -- do not widen
+       it, and do not start another download campaign anywhere while it runs.
+       Their PACKAGING is deliberately deferred until D-4's R-22 keying is deployed:
+       16 of the 23 are R-22 stations, and packaging them first would re-create the
+       collision in a fresh shard.
+
+  D-10 RETIRED STATIONS -- CLOSED WITH A REASON, DO NOT REOPEN  *** NEW 2026-12-05 ***
+       `.../stage6/RETIRED_stations.csv`, 218 rows, written by `retire_217.py`.
+
+       This register exists because the SAME population has now been re-derived from
+       scratch three times through three different lenses -- the sweep's "86 with no raw",
+       the census's "241 blocked", and the plan's "217 known zero-byte" -- each costing an
+       investigation. Every row carries what was tried, what came back, why retrying is
+       worthless, and the NAMED CONDITION that would reopen it.
+
+           D6_ZERO_BYTE       217   reopen ONLY when D-6 is diagnosed
+           NOT_IN_DISCOVERY     1   reopen only if federated discovery later routes it
+
+       Retirement does NOT mean the data is gone. It means the attempt has been made, the
+       outcome is recorded, and repeating it is known to be worthless -- rule 18's terminal
+       state applied to an investigation instead of a retry loop. A later audit noticing
+       these stations missing is NOT grounds to reopen them; the reopen condition is.
 
   D-7  THE SAMPLING-RATE JITTER FIX WAS APPLIED AT ONE CALL SITE   *** NEW 2026-12-05 ***
        Full entry: CAMPAIGN_ISSUES.md R-27.
@@ -322,6 +392,34 @@ PURPOSE OF THIS FILE
        repair campaign.
 
   D-4  R-22 LOCATION COLLISIONS, 206 STATIONS -- NOT ~53   *** RECOUNTED 2026-12-05 ***
+
+       THE FIX IS SMALL AND ALREADY WRITTEN; THE RE-PACKAGING IS THE JOB.
+       Located 2026-12-05 at `terravibranium:/RAID6/lab_archive/brazil_acq/code_r22/`,
+       diffed against `code_pre_r22/`: **41 lines, ONE function**. It is Option 2 from
+       R-22's own entry (pick one location as the function already picks one band):
+
+           by_group.setdefault((tr.stats.channel[:2], tr.stats.location), []).append(tr)
+
+       Lowest rate wins for location exactly as for band. Deliberately NOT most-days --
+       that would select BL.IPNA's loc 01, the one instrument there whose calibration is
+       wrong; and choosing on sensitivity would mean judging data quality from metadata,
+       which that function does not do.
+
+       EFFORT, honestly split:
+         port + verify   SMALL. The diff is 41 lines, but `orchestrator.py` has moved a
+                         long way since 2026-10-15 (R-27, rate admission), so port the
+                         CHANGE, never the file. Verify on a known collision -- CU.GRTK
+                         (BH1;BH2;BHE;BHN;BHZ over two locations) or DK.NEEM (eight
+                         channels over four). Hours.
+         re-package      LARGE. 206 stations, 190 of them with raw in hand. This is the
+                         biggest single repair outstanding and it is ~4x what the plan
+                         assumed.
+       NOTE Option 2 DISCARDS an instrument rather than keeping both. That is a deliberate
+       recorded choice instead of a silent overwrite, which is strictly better than today,
+       but it is not lossless -- Option 1 (key by `LOC.CHA`) keeps everything at the cost
+       of a schema change every consumer must follow. The choice was made for Brazil, where
+       one location was badly calibrated; the global corpus may not be so convenient.
+       Re-confirm before deploying at scale.
        The "~53" below was a sample, not a census. Counting the `r22_collision` flag in
        every product's own `_contributions` table gives 206: 190 of them hold raw and can
        be re-packaged locally, 16 have no raw anywhere and are in D-9's blocked set. This
@@ -467,6 +565,43 @@ PURPOSE OF THIS FILE
   depth 1 for `scratch_work/<STA>` (BlueHive, brazil_acq), depth 2 for
   `2_RoverDB/<NET>/<NET>-<STA>` (SAmerica). Station names normalise `BL_BESB` and `GE-LVC`
   alike to NET.STA, replacing only the FIRST separator.
+
+───────────────────────────────────────────────────────────────
+8. SCRATCH IS FINITE — the relief plan, when it starts to bind
+───────────────────────────────────────────────────────────────
+
+  STATE 2026-12-05: 95,752 GB of 102,400 soft / 104,448 hard = 91.6%. The guard trips at
+  97% (`WAVENET_QUOTA_STOP_PCT`) and when it trips it NO-OPS CLEANLY -- every task records
+  COMPLETED having done nothing (R-25). So headroom is not a comfort question.
+
+  Raw SEED on BlueHive scratch is 916 stations / 17,009.7 GB, and most of it is already
+  safe to release. Measured by `scratch_relief_plan.py` against the merged registry and
+  the verified-product list (table: `.../stage6/scratch_relief_plan.csv`):
+
+      PURGEABLE       456 sta   7,525.3 GB   product verified AND raw held in >=2 places
+      MOVE            372 sta   9,343.8 GB   product verified, scratch holds the ONLY copy
+      KEEP_REPAIR      24 sta      47.5 GB   product not verified -- raw is repair input
+      KEEP_INFLIGHT    64 sta      93.2 GB   a running job is reading it right now
+
+  **7.5 TB can be reclaimed with NO transfer at all**, which more than doubles the current
+  6.6 TB of headroom. Do that before contemplating anything that moves bytes.
+
+  The other 9.3 TB requires copying to terravibranium first. Budget it from the LINK, not
+  the cluster: terravibranium has one live 1 GbE port and saturates at 117 MB/s however
+  many parallel streams are added (measured 2026-10; a day was lost to assuming otherwise).
+  That is ~23.8 h for the full 9.3 TB.
+
+  ORDER, and purge is always last:
+    1. PURGEABLE -- re-verify the second copy still exists, THEN remove. Never trust the
+       registry's copy count without re-checking the specific station.
+    2. MOVE -- rsync to terra, checksum ON TERRA, and only then remove from scratch. A
+       move with a checksum, never a delete (clause T3; R-29's 241 stations are the bill
+       for the last time raw went without one).
+    3. Re-run `raw_seed_registry.py` + `raw_seed_merge.py`. A stale registry turns T3 into
+       a guess, and T3 is the only thing standing between "reclaim space" and "lose data".
+
+  NOT DONE IN THIS SESSION, deliberately: this is a plan, not an execution. Removing raw
+  is irreversible and needs PI sign-off on the specific list.
 
 ───────────────────────────────────────────────────────────────
 5. HANDOFF PROTOCOL — write this block at the end of every stage
