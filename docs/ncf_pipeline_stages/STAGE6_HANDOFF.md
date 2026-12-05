@@ -38,18 +38,55 @@ PURPOSE OF THIS FILE
   `urseismo` (15 d cap) is for anything long. Legacy BlueHive is equally usable and was
   the campaign's home while BH3's scheduler was broken in November.
 
+  LIVE JOBS -- CHECK BOTH CLUSTERS BEFORE DOING ANYTHING  (added 2026-12-05)
+
+      ssh bluehive3 'squeue -u tolugboj'        # Stage 6 work
+      ssh bluehive  'squeue -u tolugboj'        # the PACKAGING campaign lives HERE
+      ls .../wavenet_ncf_production_v2/state/station_locks/      # who holds a shard now
+
+    This section exists because the 2026-12-05 session opened with the handoff asserting
+    the corpus was a finished measurement, and found an hourly `sweep_cron` on LEGACY
+    BlueHive still re-packaging into the very directories Stage 6 reads. Two repair targets
+    (XA.S14, XA.S16) were under an active packaging lock at that moment and a third
+    (TM.SRDT) was rewritten mid-scan. Nothing in §5 asked "what is still RUNNING, and
+    where", and `squeue` on BH3 -- where the file is written -- is empty.
+
+    STATUS 2026-12-05: the campaign is QUIESCED for Stage 6 (PI approved). `sweep_cron`
+    job 31675207 is held on legacy BH; already-running tasks were left to finish.
+    Full rationale and the one-command reversal: `wavenet_ncf_production_v2/QUIESCED_FOR_STAGE6.txt`.
+    DO NOT release it mid-6B/6C without re-running the staleness sweep afterwards.
+
 ───────────────────────────────────────────────────────────────
-2. STATE AS OF 2026-12-05
+2. STATE AS OF 2026-12-05 (end of 6A)
 ───────────────────────────────────────────────────────────────
 
-  CONSOLIDATION BUILD -- COMPLETE, with a tail to close
+  CONSOLIDATION TAIL -- CLOSED. Every station is verified or excluded with a reason.
 
     full build ran 2026-12-04 13:52:59 -> 15:02:06, 69 minutes, 200/200 tasks COMPLETED
+    6A repaired the 19 failures 2026-12-05 and re-merged 23 stations the live campaign
+    had rewritten underneath the build.
 
-    verified consolidated shards        1,693
-    excluded, no admissible channels       30   legitimate; recorded with reasons
-    failing                                19
+    verified consolidated shards        1,674   products counted on disk
+    excluded, no admissible channels       38   legitimate; recorded with reasons
+    failing                                 0
     total stations                      1,712
+
+    channel-days in the product     7,225,367   summed over channels; this is NOT a
+                                                station-day count, see the warning below
+
+    An earlier copy of this block read "1,693 verified / 30 excluded / 19 failing", which
+    sums to 1,742. The 1,693 was ok+excluded, not products, and the excluded figure was
+    already 38 rather than 30. The three numbers above are each measured independently and
+    reconcile exactly: 1,674 + 38 = 1,712, and `ls results/ | grep -c _FAILED_` = 0.
+
+  NOT YET A RELEASABLE SNAPSHOT -- the campaign is still draining
+
+    20 packaging tasks were still running on legacy BlueHive when 6A closed, and they
+    rewrite shards Stage 6 has already consolidated. The staleness sweep (new, §1) reported
+    11 stale stations at 11:04. This is EXPECTED and handled, not a defect:
+    `stage6_task.py` now re-merges a station whose source is newer than its recorded
+    result, so re-running the worklist converges. 6C must re-run the sweep to zero
+    immediately before checksumming, with the campaign quiesced.
 
   THE CORPUS, MEASURED (not estimated)
 
@@ -78,6 +115,76 @@ PURPOSE OF THIS FILE
 3. OPEN DEFECTS, IN PRIORITY ORDER
 ───────────────────────────────────────────────────────────────
 
+  D-7  THE SAMPLING-RATE JITTER FIX WAS APPLIED AT ONE CALL SITE   *** NEW 2026-12-05 ***
+       Full entry: CAMPAIGN_ISSUES.md R-27.
+       FIXED AND VERIFIED IN CODE, DELIBERATELY NOT DEPLOYED. Severity: HIGH -- it is the
+       single largest recoverable data loss currently known, and it is also why the
+       packaging campaign cannot converge.
+
+       9,877 station-days are refused across 8 stations, EVERY one of them for
+       `sampling_rate mismatch`. Split by relative difference:
+
+           <= 5e-06   7,221 channel-days   float epsilon, the SAME rate -> recoverable
+            8.0e-03     709 channel-days   genuine rate change -> correctly refused
+            5.4e-02   8,245 channel-days   genuine rate change -> correctly refused
+
+       The epsilon class is ~5,900 recoverable station-days, 5,839 of them in II.KAPI (a
+       GSN station). Worst: II.KAPI 5,839 · XA.S14 1,733 · XA.S16 1,541 · BL.TRMB 423 ·
+       YS.PL70 286 · II.RAYN 31 · RM.DLV 23 · GE.PSZ 1.
+
+       THE FIX ALREADY EXISTED AND WAS INCOMPLETE. Commit 96e2dea (2026-09-28, "Fix silent
+       data loss from float32 sampling-rate jitter -- II.NIL lost 591 of 4867 days") added
+       `canonical_sampling_rate(sr, rel_tol=1e-4)` and applied it to the INCOMING trace
+       only. Its own message named the line it did not fix:
+
+           "write_channel_day's own 1e-6 ABSOLUTE tolerance is tripped by the larger end
+            of the same jitter"
+
+       `build_master_h5.py` still compared `abs(stored - new) > 1e-6`. Worse, the STORED
+       `ds.attrs["sampling_rate"]` of any shard written before that commit keeps its legacy
+       jittered value for ever, so canonicalising only the arriving value cannot help it.
+       II.KAPI stores 0.999998664855957; days now arrive canonicalised to 1.0; the delta is
+       1.335e-6, just over the threshold; refused, every run, for ever. This is
+       PIPELINE_PRINCIPLES 12 for the sixth time.
+
+       FIX (in `tree_20261205_6a`, NOT in the pinned tree): `canonical_sampling_rate` moved
+       into `build_master_h5.py` as the SINGLE definition, imported by orchestrator, and
+       applied to BOTH SIDES of the comparison. Verified against a table of real and
+       synthetic pairs: all four observed jitter cases collapse to 1.0 and are accepted;
+       1.008065, 0.946429, 1.0/2.0, 20.0/40.0 and 1.0/1.001 all still correctly refuse.
+
+       WHY IT IS NOT DEPLOYED. It changes `orchestrator.py`, which 20 live packaging tasks
+       were using. Deploying needs the campaign stopped, then the 8 stations re-packaged.
+       That is a packaging decision for the PI, not a Stage 6 action.
+
+  D-8  THE RE-QUEUE SWEEP HAS NO TERMINAL STATE            *** NEW 2026-12-05 ***
+       Full entry: CAMPAIGN_ISSUES.md R-28.
+       Diagnosed, not fixed. The hourly `sweep_cron` on legacy BH re-queued the same ~46
+       `r1dec_pk` + exactly 18 `step4_retry` tasks every hour for 24 h with no downward
+       trend, consuming all five `urseismo` nodes. On 2026-12-05 it produced ZERO new
+       stations (25 shards written, all re-writes) against ~3.5/day over the preceding 12
+       days, decaying.
+
+       TWO CAUSES, both deterministic, neither fixable by retrying:
+         a) `orchestrator.py` sets `package_ok = n_days_processed > 0`, i.e. "did THIS RUN
+            add a day", not "is the shard complete". Days already packaged are skipped via
+            the `done_days` checkpoint, so a FINISHED station reports package_ok=false for
+            ever. 228 shards exist on disk with no package_ok result and can never satisfy
+            `requeue_sweep.py`'s done-test. Mostly giants (II.KAPI 35,370 channels,
+            BL.RCLB 24,796), so they hold the nodes for days each.
+         b) 18 stations refuse deterministically with "refusing to package in raw counts:
+            NO instrument response available" (the R-19/D-3 family).
+       Plus D-7: a refused day is deliberately NOT marked done, so it is retried and
+       re-refused every run, at ~2.6 h of preprocessing per attempt for II.KAPI.
+
+       R-25 SAW THIS EXACT HAZARD AND FIXED ONE CAUSE. CAMPAIGN_ISSUES.md:1137 -- "would
+       have produced 126 guaranteed failures, re-submitted hourly forever. The sweep now
+       checks for raw and reports those separately instead." It needs a retry budget and a
+       quarantine list, not a third special case.
+
+       NOT a recurrence of R-26: checked for duplicate array tasks, found none, and the
+       sweep's liveness check correctly matches its own `sweep_` job names.
+
   D-1  COVERAGE CLAIMING DAYS THE FILE DOES NOT HOLD        *** RESOLVED 2026-12-05 ***
        A `_coverage` bit whose day lies beyond the end of its channel array asserts data
        that is not there -- zeros presented as data, which for NCF cross-correlates
@@ -100,7 +207,50 @@ PURPOSE OF THIS FILE
        It never ran (last merge 02:46, bad fix deployed 05:33, verified by sacct). Both
        now use a ceiling and treat a partial day as data.
 
-  D-2  19 FAILING STATIONS -- DIAGNOSED 2026-12-05, ONE ROOT CAUSE PLUS FOUR
+  D-2  19 FAILING STATIONS                                  *** RESOLVED 2026-12-05 ***
+       All 19 now hold a verified product: 183,449 channel-days recovered from stations
+       that were total failures. NONE was excluded; every one produced real data.
+
+       WHAT THE DIAGNOSIS BELOW GOT WRONG, measured by a read-only day-by-day scan of all
+       15 shards (`scan_shard_corruption.py`, validated against a known-good and a
+       known-bad station first, per principle 14):
+
+         * "15 fail with inflate()" -- no. At least two (AT.MID, PQ.NAB2) returned rc=-11,
+           a SIGSEGV with EMPTY stderr that no try/except can catch, and AT.MID's damage
+           is "wrong B-tree signature", a structural fault, not a bad gzip block.
+         * Nobody had seen a real traceback because `stage6_task.py` stored `err[:200]`.
+           A Python traceback puts the exception TYPE on its LAST line, so truncating from
+           the front kept the banner and discarded the only identifying part. Now `err[-600:]`.
+         * THE CORRUPTION IS TINY: 141 bad channel-days out of 179,804 scanned = 0.078%.
+           Option (a) as written -- "merge from the other campaign alone" -- would have
+           discarded ~99.9% good data to avoid 0.1% bad. For AI.BELA it meant dropping
+           v2's 20,000+ days to avoid 3. It was also unavailable far more often than
+           assumed: 3 stations are v2-only, and TM.SRDT's "two campaigns" are ONE FILE
+           (v1 and v2 are hardlinks, same inode -- so is PS.TGY).
+         * THREE STATIONS WERE NOT CORRUPT AT ALL. II.RPN, NU.BILN and PQ.NAB2 looked
+           unopenable because only their `_coverage` BITMAPS would not inflate. Every
+           sample was intact.
+
+       WHAT WAS ACTUALLY DONE -- option (a) applied at the DAY, not the campaign:
+         merge: a run that fails to inflate falls back to the 86,400-sample chunk the shard
+                was written with, so damage costs the day that carries it, not the run that
+                contains it. Days left unclaimed stay available to the next contribution,
+                which gives per-day campaign fallback for free.
+         normalise: `--safe-copy` rebuilds a channel day-wise instead of `h5py.copy()`,
+                which walks the chunk index and segfaults on a damaged B-tree. Applied
+                AUTOMATICALLY as a retry when normalise dies (principle 4), not by hand.
+         coverage: an unreadable bitmap is rebuilt FROM THE SAMPLES (a day is present iff
+                it holds a nonzero sample -- the array is zero-filled, so "all zero" IS
+                "absent" by construction, and a presence test taken from the data cannot
+                fabricate a day). Recovered 8,042 channel-days: II.RPN BHE/BHN/BHZ 3,292,
+                NU.BILN HHE 2,344, PQ.NAB2 HHZ 2,406.
+       Every excluded day is recorded with its DAY INDEX and reason, which 6B needs and
+       which the verifier now checks.
+
+       Per-station scan evidence: `.../stage6/scan_d2/<STA>.json`.
+       Pre-repair failure records kept at `.../stage6/results_failed_20261204/` (19 files).
+
+       ORIGINAL DIAGNOSIS, 2026-12-05, kept for the record:
 
        15 of them fail with `OSError: Can't read data (inflate() failed)`. The gzip
        blocks inside the SOURCE shards are corrupt. Not a code defect, not OOM (all 720
@@ -154,7 +304,7 @@ PURPOSE OF THIS FILE
 4. STAGES — each ends at a VERIFIABLE condition; clear the conversation there
 ───────────────────────────────────────────────────────────────
 
-  STAGE 6A — CLOSE THE CONSOLIDATION TAIL
+  STAGE 6A — CLOSE THE CONSOLIDATION TAIL          *** DONE 2026-12-05, block in §5 ***
     goal      every one of the 1,712 stations is either verified or recorded as excluded
               with a reason; zero unexplained failures
     entry     D-1's corpus scan has returned and its result is written into §3
@@ -237,18 +387,41 @@ PURPOSE OF THIS FILE
   csv: .../stage6/raw_seed_bluehive.csv        (1,141 rows, correct)
        /RAID6/lab_archive/raw_seed_terravibranium.csv
 
-  CAVEAT, UNFINISHED. The first terravibranium pass pointed at tree ROOTS, but those trees
-  nest one level deeper (`wavenet_ncf_raw_seed/{v1,v2}/<STA>`), so it attributed 19.6 TB to
-  "2 stations". Sizes are right; station attribution is not. Re-running at station depth
-  for v1/v2. `brazil_acq` and `PrjXX_SAmericaNoise` have their own layouts
-  (`brazil_acq/code/...`, `PrjXX_SAmericaNoise/2_Data/...`) and still need their station
-  level identified before they can be indexed per station.
+  *** COMPLETE 2026-12-05. All three items done. ***
 
-  TO FINISH (small, belongs in 6A or 6B):
-    1. confirm the re-run v1/v2 csv has sensible station counts
-    2. find the station level under brazil_acq and PrjXX_SAmericaNoise, scan those
-    3. merge the per-host csvs into ONE registry, flagging any station that exists in
-       only one place -- those are the irreplaceable copies
+  MERGED REGISTRY: `.../stage6/raw_seed_registry_merged.csv`  (5,230 stations)
+  built by `raw_seed_merge.py` from the four per-root inventories.
+
+    stations with raw held somewhere     5,230        47.2 TB
+    SINGLE COPY -- irreplaceable         4,675        23.7 TB   <- never purge these
+    held on a single HOST                4,759        25.3 TB   <- lost with that host
+    2 or more copies                       555
+
+    manifest stations                    1,999
+      with raw somewhere                 1,372
+      with NO raw anywhere                 627   <- re-download is the only route
+
+  THE 627 IS THE NUMBER THAT MATTERS FOR 6E. About 340 stations have a packaged shard but
+  no retained raw (the inspector purges raw for verified stations), so R-19's response fix
+  and R-22's location re-keying CANNOT be done offline for those -- they need a
+  re-download, at 5 concurrent connections. Decide that before promising a repair date.
+  Note the sweep's own "86 stations have NO RAW" counts only BH3 scratch; 627 is the
+  figure across every host we hold.
+
+  by root:
+    bluehive-scratch  wavenet_ncf_production_v2/scratch_work          756 sta  17,009.7 GB
+    terravibranium    lab_archive/wavenet_ncf_raw_seed/v2             516 sta  10,796.0 GB
+    terravibranium    lab_archive/PrjXX_SAmericaNoise/2_Data/2_RoverDB 4,061 sta 10,766.1 GB
+    terravibranium    lab_archive/wavenet_ncf_raw_seed/v1             464 sta   8,855.9 GB
+    terravibranium    lab_archive/brazil_acq/scratch_work              14 sta     885.1 GB
+    bluehive-scratch  wavenet_ncf_production/scratch_work             385 sta       0.1 GB
+
+  HOW THE LAYOUT PROBLEM WAS FIXED, generally rather than per tree. `raw_seed_registry.py`
+  took the first path component under its root as the station, which is why pointing it at
+  `wavenet_ncf_raw_seed` attributed 19.6 TB to "2 stations". It now takes `--depth N`:
+  depth 1 for `scratch_work/<STA>` (BlueHive, brazil_acq), depth 2 for
+  `2_RoverDB/<NET>/<NET>-<STA>` (SAmerica). Station names normalise `BL_BESB` and `GE-LVC`
+  alike to NET.STA, replacing only the FIRST separator.
 
 ───────────────────────────────────────────────────────────────
 5. HANDOFF PROTOCOL — write this block at the end of every stage
@@ -258,12 +431,89 @@ PURPOSE OF THIS FILE
   what changed on disk     paths and counts
   what was measured        numbers, with how they were obtained
   what was decided         and by whom
+  what is STILL RUNNING    on WHICH cluster, with the squeue line -- added 2026-12-05
+                           after a whole packaging campaign went unrecorded because the
+                           file was written from the cluster it was not running on
   what is still open       moved into §3 if it outlives the stage
   exit condition           the literal command run and its output
   next stage entry         anything the next stage needs that is not already in §1
 
   Then update §2, update §3, and clear the conversation. The next session reads this
   file and nothing else.
+
+───────────────────────────────────────────────────────────────
+
+## 6A — done — 2026-12-05
+
+  WHAT CHANGED ON DISK
+    stage6/consolidated/            1,663 -> 1,674 products (+19 repaired, -8 n/a)
+    stage6/results/                 0 `_FAILED_`; 1,674 ok + 38 excluded = 1,712
+    stage6/results_failed_20261204/ 19 pre-repair failure records, kept not deleted
+    stage6/results/superseded/      23 prior results kept when a station was re-merged
+    stage6/scan_d2/                 15 per-station corruption scans (evidence for D-2)
+    stage6/raw_seed_registry_merged.csv   5,230 stations, the §7 registry
+    stage6/{scan,repair}_*.txt      work lists used
+    QUIESCED_FOR_STAGE6.txt         why the campaign is held and how to release it
+    code/tree_20261205_6a/          isolated tree; holds the D-7 jitter fix, NOT deployed
+    code/tree_20261013_r20/         pinned tree; Stage 6 code updated, packager untouched
+
+  WHAT WAS MEASURED
+    corruption          141 bad channel-days of 179,804 scanned = 0.078%, by a read-only
+                        day-by-day scan that survives SIGSEGV by reading in a child
+                        process and journalling the day it is about to touch
+    repair yield        183,449 channel-days recovered across the 19
+    coverage rebuild    8,042 channel-days recovered from 3 shards that were NOT corrupt,
+                        only their bitmaps were
+    jitter loss         9,877 station-days refused over 8 stations, ~5,900 recoverable
+    campaign health     0 new stations on 2026-12-05 vs ~3.5/day over the prior 12 days;
+                        228 shards on disk can never satisfy the sweep's done-test
+    raw holdings        47.2 TB over 5,230 stations; 4,675 single-copy; 627 manifest
+                        stations with no raw anywhere
+    product total       7,225,367 CHANNEL-days (not station-days -- see §2's warning)
+
+  WHAT WAS DECIDED, AND BY WHOM
+    PI 2026-12-05   quiesce the packaging campaign for the duration of Stage 6: hold
+                    sweep_cron, let running tasks finish, leave raw untouched.
+    this session    repair D-2 at the DAY, not the campaign. The handoff's option (a)
+                    would have discarded ~99.9% good data to avoid 0.1% bad.
+    this session    do NOT deploy the D-7 jitter fix. It changes orchestrator.py under 20
+                    live tasks, and re-packaging the 8 stations is a PI call (§3 D-7).
+    this session    gate 1 of the verifier was WRONG, not the merge. Relaxed to what a
+                    source can physically deliver, and repaid with a new gate 5.
+
+  WHAT IS STILL RUNNING
+    legacy BlueHive   20 `sweep_r1dec_pk` tasks, oldest 3d17h, draining; they rewrite
+                      shards Stage 6 reads, so the staleness sweep must be re-run.
+    legacy BlueHive   `sweep_cron` 31675207 PENDING/JobHeldUser -- deliberately held.
+    BlueHive3         nothing.
+
+  WHAT IS STILL OPEN
+    D-7 (new, high -- the jitter fix, verified but not deployed)
+    D-8 (new -- the sweep has no terminal state)
+    11 stale stations at 11:04, growing while the packagers drain; converges by re-running
+    the worklist, because `stage6_task.py` now re-merges on a newer source.
+
+  EXIT CONDITION
+    $ ls stage6/results/ | grep -c _FAILED_
+    0
+    $ verified 1,674 + excluded 38 = 1,712          (= worklist, = 1,712)
+    $ products on disk                                1,674
+    Each counted independently; all three reconcile.
+
+  NEXT STAGE ENTRY (6B)
+    * Re-run `stage6_staleness.py` FIRST and re-merge anything it lists. It exits non-zero
+      while the corpus is not releasable, so gate on it rather than reading it.
+    * `_exclusions` now carries `day_index` lists alongside counts, and three reason
+      classes: out-of-bounds coverage, unreadable block, and `campaign="*"` for a day no
+      contribution could deliver. The per-station-channel-day table 6B specifies can be
+      built directly from these; a count-only row means the station predates 6A.
+    * `_normalise_report` carries `coverage_rebuilt_from_samples` -- those stations' day
+      lists are DERIVED, not authoritative, and the index should say so.
+    * TM.SRDT and PS.TGY have v1/v2 HARDLINKED to one inode. They are recorded as two
+      contributions but carry zero redundancy; check `n_copies` in the raw registry before
+      claiming any station is held twice.
+    * PS.TGY now has BHZ with ZERO days (all 31 were fabricated), so it joins D-5's
+      no-vertical set. The 346 figure in §2 needs recounting in 6B.
 
 ───────────────────────────────────────────────────────────────
 6. TRAPS THAT HAVE ALREADY COST TIME IN THIS WORK

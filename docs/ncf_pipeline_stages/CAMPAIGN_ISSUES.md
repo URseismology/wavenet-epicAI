@@ -1215,6 +1215,98 @@ needed. On rebuild:
 
 ---
 
+## R-27 · The sampling-rate jitter fix was applied to the incoming trace and not to the comparison
+
+**Identified** 2026-12-05 · **Status** FIXED and VERIFIED in `tree_20261205_6a`, **deliberately
+NOT deployed** · **Severity** high — the largest recoverable data loss currently known, and the
+reason the packaging campaign cannot converge
+
+**9,877 station-days are refused across 8 stations, every one for `sampling_rate mismatch`.**
+
+| relative difference | channel-days | verdict |
+|---|---:|---|
+| ≤ 5e-06 | **7,221** | float epsilon, the SAME rate — recoverable |
+| 8.0e-03 | 709 | genuine rate change — correctly refused |
+| 5.4e-02 | 8,245 | genuine rate change — correctly refused |
+
+Worst: `II.KAPI` 5,839 · `XA.S14` 1,733 · `XA.S16` 1,541 · `BL.TRMB` 423 · `YS.PL70` 286 ·
+`II.RAYN` 31 · `RM.DLV` 23 · `GE.PSZ` 1. The epsilon class is ~5,900 recoverable station-days,
+almost all in `II.KAPI`, a GSN station.
+
+**The fix already existed.** Commit `96e2dea` (2026-09-28, *"Fix silent data loss from float32
+sampling-rate jitter — II.NIL lost 591 of 4867 days"*) added `canonical_sampling_rate(sr,
+rel_tol=1e-4)` and applied it to the incoming trace. Its own commit message named the line it
+did not fix:
+
+> write_channel_day's own **1e-6 ABSOLUTE tolerance** is tripped by the larger end of the same
+> jitter.
+
+`build_master_h5.py` still compared `abs(ds.attrs["sampling_rate"] - sampling_rate) > 1e-6`.
+
+**Why canonicalising the input alone cannot work.** The *stored* `ds.attrs["sampling_rate"]` of
+any shard written before the fix keeps its legacy jittered value for ever. `II.KAPI` stores
+`0.999998664855957`; days now arrive canonicalised to `1.0`; `|Δ| = 1.335e-6`, just over the
+threshold. Refused, every run, permanently — and because a refused day is deliberately **not**
+marked done (PATCH 2, so a resubmit retries it), the same ~2.6 h of preprocessing is repeated
+every hour to produce the same refusal. This is the direct cause of half of R-28.
+
+**Fix.** `canonical_sampling_rate` moved into `build_master_h5.py` as the single definition,
+imported by `orchestrator.py`, and applied to **both sides** of the comparison — the same
+shape as R-26's `sweep_job_name()`. Verified against real and synthetic pairs: all four
+observed jitter cases collapse to `1.0` and are accepted, while `1.008065`, `0.946429`,
+`1.0/2.0`, `20.0/40.0` and `1.0/1.001` all still correctly refuse.
+
+**Not deployed, on purpose.** It changes `orchestrator.py`, which 20 live packaging tasks were
+using. Deployment needs the campaign stopped and the 8 stations re-packaged — a packaging
+decision, not a Stage 6 one.
+
+**Generalisation:** this is **principle 12** for the sixth time — *a fix applied at one call
+site is not applied*. Canonicalisation is a property of the COMPARISON, not of the input; a
+normaliser applied on only one side of an equality test normalises nothing.
+
+---
+
+## R-28 · The re-queue sweep has no terminal state, and re-packages 228 finished stations for ever
+
+**Identified** 2026-12-05 · **Status** DIAGNOSED, not fixed · **Severity** high — consumed all
+five `urseismo` nodes and delivered zero new stations
+
+Measured on 2026-12-05: the hourly `sweep_cron` re-queued **45–47 `r1dec_pk` and exactly 18
+`step4_retry` tasks every hour for 24 hours with no downward trend**, and the same station
+names each time. **0 new stations completed that day** (25 shards written, all re-writes)
+against ~3.5/day over the preceding 12 days, decaying. Scratch rose 89.39% → 91.55% of hard.
+
+**Cause (a) — the done-test reads a flag that means something else.** `orchestrator.py` sets
+`package_ok = n_days_processed > 0` — *"did this run add a day"*, not *"is the shard
+complete"*. Days already packaged are skipped via the `done_days` checkpoint, so a **finished**
+station reports `package_ok: false` on every later run. `requeue_sweep.py` defines done as
+`package_ok AND shard on disk`, so **228 shards exist on disk with no `package_ok` result and
+can never satisfy it**. They are mostly giants (`II.KAPI` 35,370 channels, `BL.RCLB` 24,796),
+so they hold nodes for days each and starve the 288 genuinely unpackaged stations.
+
+The sweep guarded the *opposite* direction explicitly — its comment reads *"a result can claim
+success while the shard is absent"* — and not this one.
+
+**Cause (b) — deterministic refusals retried for ever.** 18 stations fail with `refusing to
+package … in raw counts: NO instrument response available` (R-19 family), plus R-27's refused
+days. Retrying cannot change either outcome.
+
+**R-25 saw this exact hazard and fixed one cause of it.** From that entry:
+
+> Queueing the other 126 as packaging tasks would have produced 126 guaranteed failures,
+> **re-submitted hourly forever**. The sweep now checks for raw and reports those separately.
+
+It needs a **retry budget and a quarantine list**, not a third special case.
+
+**Not R-26 recurring.** Checked for duplicate array tasks — none — and `sweep_job_name()`
+correctly matches the sweep's own `sweep_` names.
+
+**Action taken 2026-12-05 (PI approved):** campaign quiesced for Stage 6 — `sweep_cron`
+`31675207` held on legacy BlueHive, running tasks left to finish, raw untouched. Reversal in
+`wavenet_ncf_production_v2/QUIESCED_FOR_STAGE6.txt`.
+
+---
+
 ## Closed
 
 

@@ -134,6 +134,55 @@ def covered_days(grp, channel):
     return np.flatnonzero(cg[channel][()])
 
 
+def canonical_sampling_rate(sr, rel_tol=1e-4):
+    """Collapse floating-point jitter in a raw miniSEED header's declared sampling rate.
+
+    Found 2026-09-28, from real production loss: II.NIL (a 30+ year GSN station) lost 591
+    of 4867 processed days -- 1963 individual channel-day REFUSEDs plus 226 outright
+    Stream.merge() crashes -- to "differing sampling rates" between record segments of the
+    SAME channel on the SAME day. Confirmed directly against the raw files: the identical
+    channel reports 1.0000000000 and 1.0000001192 across different segments (delta exactly
+    2**-23, a single float32 ULP), and elsewhere a delta of ~2.67e-6 relative (1.0 vs
+    0.999997329711914). obspy's Stream.merge() requires EXACT sampling_rate equality to
+    merge same-id traces (zero tolerance), so any such jitter crashes the whole day;
+    write_channel_day's own 1e-6 ABSOLUTE tolerance is tripped by the larger end of the
+    same jitter.
+
+    Fix: snap to a grid with ~1e-4 RELATIVE spacing (rel_tol), immediately after reading
+    each raw trace and before any merge/decimate/compare -- so every legitimate reading of
+    the same physical rate becomes numerically identical again. That is ~37x coarser than
+    the worst jitter observed (2.67e-6) and still 2-3 orders of magnitude tighter than any
+    genuine rate distinction, so it cannot plausibly merge two truly different rates.
+
+    Handles the power-of-ten boundary explicitly (this is not an edge case here -- 1 Hz,
+    a nominal rate this pipeline uses constantly, sits exactly on one): a naive
+    digits = N - floor(log10(sr)) gives 0.999997... one MORE digit of precision than
+    1.0000001..., because floor(log10(x)) is genuinely discontinuous at a power of ten --
+    so the two jittered readings of the same physical 1 Hz rate would round to DIFFERENT
+    grid points and the whole fix would silently fail on exactly the case that motivated
+    it. Detecting "within rel_tol of the next power of ten" and using that exponent instead
+    fixes it: both readings then land on the same grid point.
+    """
+    if sr is None or sr <= 0:
+        return sr
+    from math import floor, log10
+    exp = int(floor(log10(abs(sr))))
+    if abs(sr - 10 ** (exp + 1)) / (10 ** (exp + 1)) < rel_tol:
+        exp += 1
+    digits = 4 - exp
+    return round(sr, max(digits, 0))
+
+
+# One SLURM array task = one station = every day of that station's history sharing (almost
+# always) a single response epoch and sampling rate, hence a single nfft. Profiling
+# (2026-09-28, real NU.CORN data) showed 96.5% of remove_response's wall time is ObsPy's
+# evalresp call -- a function of (response epoch, delta, nfft) only, NEVER of the waveform
+# data -- so it's cached per (channel, epoch, nfft, output, water_level) here instead of
+# recomputed every day. Confirmed bit-exact (max abs diff 0.0) against tr.remove_response()
+# on real production data from both this campaign (PS.TGY, II.RAYN) and the separate
+# SAmericaNoise packaging pipeline before being ported in.
+
+
 def write_channel_day(grp, channel, data, sampling_rate, start_time, units,
                        azimuth=None, dip=None):
     """[SCHEMA v2] Write one day's samples at their ABSOLUTE index. O(1) and completely
@@ -162,7 +211,13 @@ def write_channel_day(grp, channel, data, sampling_rate, start_time, units,
             ds.attrs["dip"] = dip
     else:
         ds = grp[channel]
-        if abs(ds.attrs["sampling_rate"] - sampling_rate) > 1e-6:
+        # Compare CANONICAL rates on BOTH sides, never a raw absolute delta. The stored
+        # attribute may predate canonicalisation, so canonicalising only the incoming
+        # value leaves a legacy shard refusing its own data for ever. One definition,
+        # applied at every call site -- a fix applied at one call site is not applied
+        # (PIPELINE_PRINCIPLES 12; this is the same class as R-26's job-name mismatch).
+        if canonical_sampling_rate(ds.attrs["sampling_rate"]) != \
+                canonical_sampling_rate(sampling_rate):
             return (f"REFUSED (sampling_rate mismatch: existing="
                     f"{ds.attrs['sampling_rate']}, new={sampling_rate})")
         if len(ds) < i0 + n:

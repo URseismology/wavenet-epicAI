@@ -97,6 +97,65 @@ def xml_locations_for_band(raw, band):
     return sorted(locs)
 
 
+def read_coverage(gin, ch):
+    """The channel's coverage bitmap, (array, status).
+
+    Reading it FORCES inflation, and that is the point. `h5py.copy()` moves compressed
+    chunks without inflating them, so a corrupt `_coverage` block passes straight through
+    normalise and only detonates in the merge -- which is precisely how three stations
+    (II.RPN, NU.BILN, PQ.NAB2) came to look unopenable when in fact only their bitmaps
+    were damaged and every sample was intact. Verify the artifact, not the label (§7).
+    """
+    if "_coverage" not in gin or ch not in gin["_coverage"]:
+        return None, "absent"
+    try:
+        return gin["_coverage"][ch][:].astype(bool), "read"
+    except Exception:
+        return None, "unreadable"
+
+
+def derive_coverage(dset, n_days, block=64):
+    """Rebuild a lost coverage bitmap from the samples themselves.
+
+    A day is present iff it holds at least one nonzero sample. The array is created with
+    fillvalue=0.0 and never written for an absent day, so "all zero" IS "absent" by
+    construction. The test errs in the safe direction: the failure mode this project cares
+    about is claiming a day that holds nothing (D-1, silently fabricated presence, which
+    cross-correlates rather than failing), and a presence test taken FROM the data cannot
+    make that error. The opposite error -- discarding a genuinely all-zero day -- discards
+    a day that carries no signal to correlate.
+
+    Damage-tolerant: a block that will not inflate is retried day by day, and a day that
+    still will not read is marked absent, because a day that cannot be read cannot be
+    delivered whatever the bitmap says.
+    """
+    cov = np.zeros(n_days, dtype=bool)
+    n = dset.shape[0]
+    for s in range(0, n_days, block):
+        e = min(s + block, n_days)
+        lo, hi = s * 86400, min(e * 86400, n)
+        if hi <= lo:
+            break
+        try:
+            a = dset[lo:hi]
+        except Exception:
+            for d in range(s, e):
+                dlo, dhi = d * 86400, min((d + 1) * 86400, n)
+                if dhi <= dlo:
+                    continue
+                try:
+                    cov[d] = bool(np.any(dset[dlo:dhi]))
+                except Exception:
+                    pass                    # unreadable -> undeliverable -> absent
+            continue
+        for d in range(s, e):
+            o = (d - s) * 86400
+            seg = a[o:o + 86400]
+            if seg.size and np.any(seg):
+                cov[d] = True
+    return cov
+
+
 def normalise(args):
     """One campaign's shard -> one canonical contribution. Never modifies the source."""
     src = args.source
@@ -124,6 +183,7 @@ def normalise(args):
     admitted = {}
     excluded = []
     collisions = {}
+    rebuilt = {}
     t0 = time.time()
 
     with h5py.File(src, "r", locking=False) as fin:
@@ -144,23 +204,61 @@ def normalise(args):
             fout.attrs["built_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
             fout.attrs["built_by"] = os.path.basename(__file__)
 
+            cov = gout.create_group("_coverage")
             for ch in channels:
                 d = gin[ch]
                 units = attr_str(d, "units")
+                n_src = int(d.shape[0])
+                n_days = -(-n_src // 86400)
+                bits, cstat = read_coverage(gin, ch)
+                if cstat == "unreadable":
+                    # The bitmap is corrupt but the samples may be perfectly fine. Rebuild
+                    # presence from the data instead of declaring the station lost: II.RPN,
+                    # NU.BILN and PQ.NAB2 each looked unopenable on this alone, and between
+                    # them hold every sample intact.
+                    bits = derive_coverage(d, n_days)
+                    rebuilt[ch] = int(bits.sum())
                 if units != ADMIT_UNITS:
                     excluded.append({"channel": ch, "reason": "units=" + (units or "?"),
-                                     "days": int(_days_of(gin, ch))})
+                                     "days": int(bits.sum()) if bits is not None else 0})
                     continue
-                # Copy the channel verbatim. The day grid is already absolute, so this is
-                # a byte-level carry-over, not a re-gridding.
-                gin.copy(ch, gout)
-                admitted[ch] = int(_days_of(gin, ch))
-
-            if "_coverage" in gin:
-                cov = gout.create_group("_coverage")
-                for ch in gin["_coverage"]:
-                    if ch in admitted:
-                        gin["_coverage"].copy(ch, cov)
+                if args.safe_copy:
+                    # Day-wise rebuild instead of a bulk copy. `copy()` moves compressed
+                    # chunks by walking the chunk index, so a damaged B-tree kills the
+                    # PROCESS -- AT.MID's v2 shard segfaults h5py outright (rc=-11, empty
+                    # stderr), which no try/except can catch. Reading on the day boundary
+                    # does not walk that index and recovers everything either side of the
+                    # damage. Slower, so it is opt-in rather than the default.
+                    out = gout.create_dataset(ch, shape=(n_src,), dtype="f4",
+                                              chunks=(86400,), compression="gzip",
+                                              fillvalue=0.0)
+                    for k, v in d.attrs.items():
+                        out.attrs[k] = v
+                    got = np.zeros(n_days, dtype=bool)
+                    for day in np.flatnonzero(bits if bits is not None
+                                              else np.ones(n_days, bool)):
+                        lo, hi = int(day) * 86400, min((int(day) + 1) * 86400, n_src)
+                        if hi <= lo:
+                            continue
+                        try:
+                            out[lo:hi] = d[lo:hi]
+                            got[day] = True
+                        except Exception:
+                            pass
+                    dropped = int((bits.sum() if bits is not None else n_days) - got.sum())
+                    if dropped:
+                        excluded.append({"channel": ch, "days": dropped,
+                                         "reason": "unreadable in the source shard "
+                                                   "(recovered day-wise after a bulk-copy "
+                                                   "failure)"})
+                    bits = got
+                else:
+                    # Byte-level carry-over. The day grid is already absolute, so this is
+                    # not a re-gridding.
+                    gin.copy(ch, gout)
+                if bits is not None:
+                    cov.create_dataset(ch, data=bits.astype("u1"), compression="gzip")
+                admitted[ch] = int(bits.sum()) if bits is not None else 0
             if raw_xml is not None:
                 gout.create_dataset("_stationxml_raw", data=gin["_stationxml_raw"][()])
                 # R-22 detection, recorded not repaired
@@ -171,6 +269,7 @@ def normalise(args):
 
             meta = {"admitted": admitted, "excluded": excluded,
                     "location_collisions": collisions,
+                    "coverage_rebuilt_from_samples": rebuilt,
                     "needs_repackage_r22": bool(collisions)}
             gout.create_dataset("_normalise_report",
                                 data=np.frombuffer(json.dumps(meta).encode(), dtype="u1"))
@@ -179,6 +278,7 @@ def normalise(args):
         else (shutil.move(tmp, out_path))
     print(json.dumps({"station": key, "campaign": args.campaign, "status": "built",
                       "sha256": sha, "n_admitted": len(admitted),
+                      "coverage_rebuilt": rebuilt, "safe_copy": bool(args.safe_copy),
                       "n_excluded": len(excluded),
                       "days_admitted": int(sum(admitted.values())),
                       "r22_collision": bool(collisions),
@@ -257,6 +357,10 @@ def merge(args):
     per_channel = {}
     # days a source's coverage claims but whose samples lie beyond its channel array
     short = {}
+    # days a source holds but whose compressed blocks will not inflate (D-2)
+    unreadable = {}
+    # days some source could physically hold that NO source could actually deliver
+    lost = {}
     t0 = time.time()
     try:
         handles = [(camp, h5py.File(p, "r", locking=False), p) for camp, p in srcs]
@@ -288,50 +392,79 @@ def merge(args):
                 taken = np.zeros(L, dtype=bool)
                 origin = np.zeros(L, dtype="u1")       # 0 = no day, else index+1 in --order
                 counts = {}
+                # days SOME contribution both claims and can physically hold -- the only
+                # days whose absence from the product is a real loss
+                holdable = np.zeros(L, dtype=bool)
                 for i, camp, h in members:
                     gi = h[gname]
                     cv = np.zeros(L, dtype=bool)
                     a = gi["_coverage"][ch][:].astype(bool)
-                    cv[:a.size] = a
-                    new = cv & ~taken
-                    if not new.any():
-                        counts[camp] = 0
-                        continue
-                    # Mark ONLY days whose samples were actually copied. Some source shards
-                    # record a day in `_coverage` that lies beyond the end of the channel
-                    # array -- the bitmap claims data the file does not contain. Marking
-                    # those as taken produced a product asserting coverage for days holding
-                    # nothing, which is the worst kind of error here: silently fabricated
-                    # presence. PS.TGY showed it as BHZ days=31 with both campaigns
-                    # contributing 0. Such days are now left unclaimed and recorded.
-                    moved = 0
-                    copied = np.zeros(L, dtype=bool)
+                    cv[:min(a.size, L)] = a[:min(a.size, L)]
                     n_src = gi[ch].shape[0]
                     # Days holding AT LEAST ONE sample. Using n_src // 86400 would drop the
                     # final partial day of every channel -- a day with fewer than 86,400
                     # samples is truncated, not absent, and discarding it would have
                     # silently deleted real data from most channels in the corpus.
                     avail = -(-n_src // 86400)
+                    inb = np.zeros(L, dtype=bool)
+                    inb[:min(avail, L)] = True
+                    # A `_coverage` bit beyond the end of the channel array claims data the
+                    # file does not contain. Admitting it produced a product asserting
+                    # coverage for days holding nothing -- silently fabricated presence,
+                    # which for NCF cross-correlates rather than failing. PS.TGY showed it
+                    # as BHZ days=31 with both campaigns contributing 0 (D-1).
+                    beyond = np.flatnonzero(cv & ~inb)
+                    if beyond.size:
+                        short.setdefault(ch, {})[camp] = [int(d) for d in beyond]
+                    cv &= inb
+                    holdable |= cv
+                    new = cv & ~taken
+                    if not new.any():
+                        counts[camp] = 0
+                        continue
+                    moved = 0
+                    copied = np.zeros(L, dtype=bool)
+                    bad = []
                     for s, e in _runs(new):
                         s, e = int(s), int(e)
-                        e_ok = min(e, avail)
-                        if e_ok <= s:
-                            continue
-                        lo, hi = s * 86400, min(e_ok * 86400, n_src)
+                        lo, hi = s * 86400, min(e * 86400, n_src)
                         if hi <= lo:
                             continue
-                        dset[lo:hi] = gi[ch][lo:hi]
-                        copied[s:e_ok] = True
-                        moved += e_ok - s
-                    beyond = int((new & ~copied).sum())
-                    if beyond:
-                        short.setdefault(ch, {})[camp] = beyond
+                        try:
+                            dset[lo:hi] = gi[ch][lo:hi]
+                            copied[s:e] = True
+                            moved += e - s
+                        except Exception:
+                            # One corrupt gzip block condemns the whole slice, so fall back
+                            # to the 86,400-sample chunk the shard was written with. Damage
+                            # then costs the DAY that carries it instead of the run that
+                            # contains it: measured across the 15 affected stations, 141
+                            # channel-days of 179,804 are unreadable (0.078%), so a run-level
+                            # or campaign-level write-off would discard ~99.9% good data to
+                            # avoid 0.1% bad. Days left unclaimed here stay in `new` for the
+                            # next contribution, which gives per-DAY campaign fallback for
+                            # free -- the right granularity for D-2's option (a).
+                            for d in range(s, e):
+                                dlo, dhi = d * 86400, min((d + 1) * 86400, n_src)
+                                if dhi <= dlo:
+                                    continue
+                                try:
+                                    dset[dlo:dhi] = gi[ch][dlo:dhi]
+                                    copied[d] = True
+                                    moved += 1
+                                except Exception:
+                                    bad.append(int(d))
+                    if bad:
+                        unreadable.setdefault(ch, {})[camp] = bad
                     taken |= copied
                     origin[copied] = i + 1
                     # int(), because _runs() yields numpy integers and the status line is
                     # JSON. The first run of this at scale wrote 208 correct products and
                     # then died on json.dumps, which the driver read as 208 failures.
                     counts[camp] = int(moved)
+                gone = np.flatnonzero(holdable & ~taken)
+                if gone.size:
+                    lost[ch] = [int(d) for d in gone]
                 cov_out.create_dataset(ch, data=taken.astype("u1"), compression="gzip")
                 src_out.create_dataset(ch, data=origin, compression="gzip")
                 per_channel[ch] = {"days": int(taken.sum()), "by_campaign": counts}
@@ -346,11 +479,30 @@ def merge(args):
                                       "r22_collision": bool(rep.get("location_collisions"))})
                 for e in rep.get("excluded", []):
                     exclusions.append(dict(e, campaign=camp))
+            # Exclusions carry DAY INDICES, not just counts. Two reasons: the verifier has
+            # to decide whether a day absent from the product was excluded on purpose or
+            # lost silently, and it cannot do that from a count; and Stage 6B's index is
+            # specified per station-channel-day. The per-campaign rows say WHY a given
+            # campaign could not supply a day; the "*" rows say what the product actually
+            # lacks after every campaign has been tried. A day can appear in both.
             for ch, per in short.items():
-                for camp, n in per.items():
-                    exclusions.append({"channel": ch, "campaign": camp, "days": n,
+                for camp, days in per.items():
+                    exclusions.append({"channel": ch, "campaign": camp, "days": len(days),
+                                       "day_index": days,
                                        "reason": "coverage claims days beyond the end of "
                                                  "the source channel array"})
+            for ch, per in unreadable.items():
+                for camp, days in per.items():
+                    exclusions.append({"channel": ch, "campaign": camp, "days": len(days),
+                                       "day_index": days,
+                                       "reason": "unreadable compressed block in the "
+                                                 "source shard"})
+            for ch, days in lost.items():
+                exclusions.append({"channel": ch, "campaign": "*", "days": len(days),
+                                   "day_index": days,
+                                   "reason": "held by no contribution that could deliver "
+                                             "it; see the per-campaign rows for this "
+                                             "channel"})
 
             fout.create_dataset("_contributions", data=np.frombuffer(
                 json.dumps(contributions).encode(), dtype="u1"))
@@ -390,6 +542,9 @@ def main():
     n.add_argument("--out", required=True)
     n.add_argument("--build-dir", default=None,
                    help="node-local scratch; the finished file is moved to --out")
+    n.add_argument("--safe-copy", action="store_true",
+                   help="rebuild channels day-wise instead of h5py.copy(); slower, but "
+                        "survives a damaged chunk index that would segfault the copy")
     n.set_defaults(func=normalise)
 
     m = sub.add_parser("merge")

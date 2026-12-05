@@ -26,12 +26,31 @@ import sys
 import time
 
 
-def scan(root):
-    """(station_dir, n_files, bytes, newest_mtime) for each immediate child holding files.
+def station_name(leaf):
+    """`BL_BESB` and `GE-LVC` are both NET + STA with one separator. Normalise to NET.STA.
 
-    One `find` per root. Station layout varies between campaigns -- some put SEED under
-    <STA>/mseed, some directly under <STA> -- so this keys on the directory that actually
-    contains files and records its full path rather than assuming a shape.
+    Only the FIRST separator is replaced: station codes legitimately contain neither, but
+    a campaign directory may (`XW-SAUM_retry`), and splitting on all of them would mangle
+    the name into something that matches nothing in the manifest.
+    """
+    for sep in ("_", "-"):
+        if sep in leaf:
+            return leaf.replace(sep, ".", 1)
+    return leaf
+
+
+def scan(root, depth=1):
+    """(station_dir, n_files, bytes, newest_mtime) for each station directory under root.
+
+    One `find` per root. Station layout varies between campaigns, so `depth` says how many
+    path components below `root` identify a station rather than assuming one shape:
+
+        depth 1   scratch_work/<STA>/mseed/...              BlueHive, brazil_acq
+        depth 2   2_RoverDB/<NET>/<NET>-<STA>/datarepo/...  PrjXX_SAmericaNoise
+
+    Getting this wrong is not a cosmetic error. Pointing the scanner at a tree that nests
+    one level deeper than it expects attributed 19.6 TB to TWO stations, which is how §7's
+    first pass came to claim the v1/v2 archives held two stations between them.
     """
     out = {}
     try:
@@ -49,7 +68,13 @@ def scan(root):
             continue
         # fold <STA>/mseed/2011 and <STA>/mseed up to the station directory
         rel = os.path.relpath(d, root)
-        sta = rel.split(os.sep)[0] if rel != "." else os.path.basename(root)
+        if rel == ".":
+            sta = os.path.basename(root)
+        else:
+            parts = rel.split(os.sep)
+            if len(parts) < depth:
+                continue            # a file above the station level is not station data
+            sta = os.sep.join(parts[:depth])
         e = out.setdefault(sta, [0, 0, 0.0, d])
         e[0] += 1
         e[1] += int(size)
@@ -61,6 +86,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", required=True, help="label for where this is, e.g. bluehive3")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--depth", type=int, default=1,
+                    help="path components below ROOT that identify one station "
+                         "(1 for scratch_work/<STA>, 2 for 2_RoverDB/<NET>/<NET>-<STA>)")
     ap.add_argument("roots", nargs="+")
     a = ap.parse_args()
 
@@ -70,13 +98,13 @@ def main():
             print("[registry] absent: {}".format(root), flush=True)
             continue
         t0 = time.time()
-        found = scan(root)
+        found = scan(root, a.depth)
         tot_b = sum(v[1] for v in found.values())
         print("[registry] {:<58} {:>6,} stations {:>9,.1f} GB  ({:.0f}s)".format(
             root, len(found), tot_b / 2 ** 30, time.time() - t0), flush=True)
         for sta, (n, b, mt, sample) in sorted(found.items()):
             rows.append({
-                "station": sta.replace("_", ".", 1),
+                "station": station_name(os.path.basename(sta)),
                 "host": a.host,
                 "root": root,
                 "path": os.path.join(root, sta),
