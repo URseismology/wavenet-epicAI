@@ -127,6 +127,24 @@ Worked example — the 2026-10-05 recovery test:
   would have been applied to production code — the only circumstance in which production
   changes (rule 4).
 
+### Counter-example — Stage 6A, 2026-12-05. Rule 1 was broken, and this is how.
+
+The policy applies to **consolidation and repair work, not only to acquisition tests.** It
+was written during a campaign test, and Stage 6A drifted on exactly that reading: the test
+roots went to `wavenet_ncf_production_v2/stage6/test6a{,_new,_v2}` — 5.8 GB of test products
+sitting beside the real `consolidated/` output — because `stage6/` felt like the working area
+rather than production. It is production. Those directories were indistinguishable from
+campaign output after the fact, which is the precise harm rule 1 names.
+
+Remediated the same day: moved to `wavenet_ncf/run/TEST_stage6a_20261205/`, production root
+clean. Rules 2–4 were met — the tests only migrated code after passing, the pinned tree got
+each change only in response to an observed failure, and changed code was staged in an
+isolated tree (`code/tree_20261205_6a`) with checksums recorded before and after.
+
+**The tell to watch for:** if you are about to write test output under a path that a release
+would ship, you are inside production, whatever the subdirectory is called. Ask where the
+artifact would end up if someone ran the inventory tomorrow.
+
 ## Directory inventory, 2026-10-05
 
 ### Code trees — CONSOLIDATED 2026-10-05

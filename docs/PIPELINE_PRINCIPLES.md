@@ -216,10 +216,46 @@ The real defect was buried among the false ones, which delayed recognising it.
 **Apply:** validate the validator against a known-good case before trusting a failing
 result. A checker that reports 100% failure is more likely broken than the pipeline is.
 
+## 18. A retry without a terminal state is not a retry, it is a leak.
+
+A retry loop assumes failure is transient. When the failure is deterministic, retrying does
+not converge — it burns the same capacity on the same work for ever, and the longer it runs
+the more confidently the queue looks busy.
+
+**The incident (R-28).** The hourly `sweep_cron` re-queued 45–47 `r1dec_pk` and exactly 18
+`step4_retry` tasks every hour for 24 hours, same station names each time, consuming all five
+`urseismo` nodes and producing **zero new stations** on 2026-12-05. Two deterministic causes:
+18 stations refuse without an instrument response, and 228 shards exist on disk whose
+`package_ok` flag can never become true because the packager defines it as *"did this run add
+a day"*. Neither can be changed by trying again.
+
+The sweep had already met this exact hazard once. R-25's entry reads: *"would have produced
+126 guaranteed failures, re-submitted hourly forever. The sweep now checks for raw and reports
+those separately instead."* That fixed one cause. The loop needed a **general** terminal
+state, and got a special case.
+
+**The rule.** Every retry needs a budget and a quarantine. After N attempts producing the same
+outcome, stop retrying, record the station and the reason, and report it as a distinct
+population — not as pending work. "Still queued" and "will never succeed" must never look the
+same from outside. And when you find yourself adding a second special case to a retry
+selector, the selector needs a terminal state, not a third one.
+
 ## Review checklist for any acquisition-stage change
 
 - [ ] If this produces nothing, can the caller tell "service said no" from "we failed to ask"?
 - [ ] Does anything **force** this to run, or does a human have to remember?
+- [ ] **Has this already been half-fixed?** `git log --oneline --all | grep -i <symptom>` and
+      grep `CAMPAIGN_ISSUES.md` BEFORE diagnosing. A prior partial fix is the likeliest prior
+      art, and its commit message often names the gap it left (R-27: the fix was three months
+      old and its own message identified the line it did not touch).
+- [ ] **Does this retry have a terminal state?** If the failure recurs identically, does
+      anything stop it, or does it re-queue for ever? (18)
+- [ ] **Is the completion flag asking what you think it asks?** `package_ok` means "this run
+      added a day", not "the shard is complete". Check both directions: artifact present but
+      flag false is as wrong as flag true but artifact absent (17, R-28).
+- [ ] **Does a truncated diagnostic keep the part that identifies the failure?** A Python
+      traceback puts the exception type on its LAST line; `err[:200]` kept the banner and
+      discarded the cause for all 19 Stage 6 failures.
 - [ ] Is any provider/channel/endpoint list hardcoded, and duplicated in another stage?
 - [ ] Can this write a product that is known-bad? Does it fail instead?
 - [ ] Is there a post-production check that would catch this recurring?

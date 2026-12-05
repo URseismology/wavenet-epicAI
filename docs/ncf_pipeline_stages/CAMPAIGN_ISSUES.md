@@ -1217,9 +1217,9 @@ needed. On rebuild:
 
 ## R-27 · The sampling-rate jitter fix was applied to the incoming trace and not to the comparison
 
-**Identified** 2026-12-05 · **Status** FIXED and VERIFIED in `tree_20261205_6a`, **deliberately
-NOT deployed** · **Severity** high — the largest recoverable data loss currently known, and the
-reason the packaging campaign cannot converge
+**Identified** 2026-12-05 · **Status** FIXED, VERIFIED, and **DEPLOYED 2026-12-05** (PI) ·
+**Severity** high — the largest recoverable data loss currently known, and half the reason the
+packaging campaign cannot converge
 
 **9,877 station-days are refused across 8 stations, every one for `sampling_rate mismatch`.**
 
@@ -1256,9 +1256,57 @@ shape as R-26's `sweep_job_name()`. Verified against real and synthetic pairs: a
 observed jitter cases collapse to `1.0` and are accepted, while `1.008065`, `0.946429`,
 `1.0/2.0`, `20.0/40.0` and `1.0/1.001` all still correctly refuse.
 
-**Not deployed, on purpose.** It changes `orchestrator.py`, which 20 live packaging tasks were
-using. Deployment needs the campaign stopped and the 8 stations re-packaged — a packaging
-decision, not a Stage 6 one.
+**Deployed 2026-12-05** on the PI's decision, with the campaign quiesced and **no PENDING array
+tasks** — the 20 running tasks had already imported their modules, so none could pick the
+change up mid-flight. Rollback copies kept as `*.pre_r27_20261205`.
+
+| file | before | after |
+|---|---|---|
+| `rover_download/build_master_h5.py` | `610662c8…` | `a2595458…` |
+| `production/orchestrator.py` | `9a878316…` | `5cdc489f…` |
+
+**Verified on the deployed artifact, not the file.** `test_r27_deployed.py` drives the real
+`write_channel_day` on a real HDF5 through the real import chain in the real conda env
+(principle 9). Nine cases, all correct: the `II.KAPI` pair and three other observed jitter
+pairs are now written; `0.946429`, `1.008065`, `1.0/2.0`, `20.0/40.0`, `1.0/1.001` still
+refused.
+
+**Still owed.** The fix stops NEW refusals only. The ~5,900 already-refused station-days are
+realised only by re-packaging those 8 stations, which is a campaign action and is deferred to
+issue-testing with R-28.
+
+---
+
+## R-29 · 241 stations cannot be repaired from anything we hold
+
+**Identified** 2026-12-05 · **Status** RECORDED, deferred by PI to issue-testing · **Severity**
+medium — bounded and known, but it is the hard floor on what local compute can deliver
+
+Every outstanding repair (R-19, R-22, R-27, D-2) is a **re-package**, and a re-package needs
+raw SEED. A census of all 1,999 manifest stations against the merged raw registry and each
+product's own `_exclusions` (`unrepairable_census.py`, table at
+`stage6/unrepairable_census.csv`):
+
+| | n | route |
+|---|---:|---|
+| nothing needed | 1,405 | — |
+| re-package from raw | 353 | local compute only, no provider contact |
+| **BLOCKED — no raw anywhere** | **241** | **re-download is the only route** |
+
+The 241, by what is wrong: **218** never packaged · **16** R-22 location collision · **6**
+every channel failed admission · **1** R-19 `units=counts`.
+
+**Why these are categorically different.** They are not "slower to fix". Re-downloading is
+capped at 5 concurrent connections (`PROVIDER_LIMITS.md`) and recovers only ~0.70x of what a
+held copy gives, because daily windows draw throttling and `MassDownloader` drops the
+throttled intervals silently. So this is a different operation, with a different throttle and
+a lossy result, and it must be scheduled as a download campaign rather than swept up in a
+repair pass. Queueing them for packaging buys guaranteed failures — the mistake R-25 caught
+once already.
+
+**Corrected while counting.** R-22 affects **206** stations, not the "~53" the Stage 6 plan
+assumed — 190 repairable from raw, 16 in the blocked set. That makes the R-22 re-packaging
+roughly 4x the job it was scoped as, and the largest outstanding repair item.
 
 **Generalisation:** this is **principle 12** for the sixth time — *a fix applied at one call
 site is not applied*. Canonicalisation is a property of the COMPARISON, not of the input; a

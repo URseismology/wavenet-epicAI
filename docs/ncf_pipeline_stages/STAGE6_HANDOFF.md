@@ -115,11 +115,37 @@ PURPOSE OF THIS FILE
 3. OPEN DEFECTS, IN PRIORITY ORDER
 ───────────────────────────────────────────────────────────────
 
+  D-9  241 STATIONS CANNOT BE REPAIRED FROM ANYTHING WE HOLD   *** NEW 2026-12-05 ***
+       RECORDED, DEFERRED by PI to issue-testing. Do not attempt these locally; no amount
+       of compute will fix them, because the input is not on any disk we own.
+
+       Census of all 1,999 manifest stations against the merged raw registry and each
+       product's own `_exclusions` (`unrepairable_census.py`, full table at
+       `.../stage6/unrepairable_census.csv`):
+
+         nothing needed                1,405
+         re-package from raw             353   local compute only, no provider contact
+         BLOCKED -- no raw anywhere      241   RE-DOWNLOAD IS THE ONLY ROUTE
+
+       The 241, by what is wrong:
+         218  never packaged at all
+          16  R-22 location collision
+           6  every channel failed admission (no metre data)
+           1  R-19 units=counts
+
+       WHY THEY ARE DIFFERENT FROM EVERYTHING ELSE IN §3. Every other repair is a
+       re-package: local, free, no provider contact. These need the download half, which
+       is capped at 5 concurrent connections (PROVIDER_LIMITS.md) and recovers only ~0.70x
+       of what a held copy gives. So they are not "slower to fix", they are a different
+       operation with a different throttle and a lossy result. Schedule them as a download
+       campaign, never as part of a repair sweep.
+
   D-7  THE SAMPLING-RATE JITTER FIX WAS APPLIED AT ONE CALL SITE   *** NEW 2026-12-05 ***
        Full entry: CAMPAIGN_ISSUES.md R-27.
-       FIXED AND VERIFIED IN CODE, DELIBERATELY NOT DEPLOYED. Severity: HIGH -- it is the
-       single largest recoverable data loss currently known, and it is also why the
-       packaging campaign cannot converge.
+       *** DEPLOYED 2026-12-05 (PI). Verified functionally against the deployed artifact.
+       The 8 affected stations still need re-packaging to realise the recovery. ***
+       Severity: HIGH -- the single largest recoverable data loss currently known, and
+       also half the reason the packaging campaign cannot converge.
 
        9,877 station-days are refused across 8 stations, EVERY one of them for
        `sampling_rate mismatch`. Split by relative difference:
@@ -153,9 +179,23 @@ PURPOSE OF THIS FILE
        synthetic pairs: all four observed jitter cases collapse to 1.0 and are accepted;
        1.008065, 0.946429, 1.0/2.0, 20.0/40.0 and 1.0/1.001 all still correctly refuse.
 
-       WHY IT IS NOT DEPLOYED. It changes `orchestrator.py`, which 20 live packaging tasks
-       were using. Deploying needs the campaign stopped, then the 8 stations re-packaged.
-       That is a packaging decision for the PI, not a Stage 6 action.
+       DEPLOYED 2026-12-05 on the PI's decision, with the campaign quiesced and no PENDING
+       array tasks (the 20 running tasks had already imported their modules, so none could
+       pick the change up mid-flight). Rollback copies sit beside the originals as
+       `*.pre_r27_20261205`.
+
+         pinned tree BEFORE   build_master_h5.py 610662c8…  orchestrator.py 9a878316…
+         pinned tree AFTER    build_master_h5.py a2595458…  orchestrator.py 5cdc489f…
+
+       VERIFIED ON THE DEPLOYED ARTIFACT, not just the file: `test_r27_deployed.py` drives
+       the real `write_channel_day` on a real HDF5 through the real import chain in the
+       real conda env (principle 9 -- prove the environment, not just the code). All nine
+       cases correct: the II.KAPI case and three other observed jitter pairs are now
+       WRITTEN, while 0.946429, 1.008065, 1.0/2.0, 20.0/40.0 and 1.0/1.001 are still
+       REFUSED.
+
+       STILL OWED: the fix only stops NEW refusals. The ~5,900 already-refused station-days
+       are realised only when those 8 stations are re-packaged, which is a campaign action.
 
   D-8  THE RE-QUEUE SWEEP HAS NO TERMINAL STATE            *** NEW 2026-12-05 ***
        Full entry: CAMPAIGN_ISSUES.md R-28.
@@ -281,7 +321,12 @@ PURPOSE OF THIS FILE
        measured on the real repair path. Re-measure on ~30 stations before planning any
        repair campaign.
 
-  D-4  R-22 LOCATION COLLISIONS, ~53 STATIONS
+  D-4  R-22 LOCATION COLLISIONS, 206 STATIONS -- NOT ~53   *** RECOUNTED 2026-12-05 ***
+       The "~53" below was a sample, not a census. Counting the `r22_collision` flag in
+       every product's own `_contributions` table gives 206: 190 of them hold raw and can
+       be re-packaged locally, 16 have no raw anywhere and are in D-9's blocked set. This
+       makes D-4 roughly 4x the job the plan assumed, and it is the largest single
+       re-packaging item outstanding. Per-station list: `.../stage6/unrepairable_census.csv`.
        Confirmed live, not theoretical: CU.GRTK holds BH1;BH2;BHE;BHN;BHZ across two
        location codes, DK.NEEM eight channels across four. CANNOT be repaired after the
        fact -- packaged shards have no location dimension, which is the defect itself.

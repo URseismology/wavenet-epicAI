@@ -1,0 +1,2000 @@
+station,has_product,status,raw_copies,defects,excluded_days,route
+.SABA,False,,0,never packaged,0,BLOCKED: re-download only
+12.OBS21,False,,0,never packaged,0,BLOCKED: re-download only
+17.S20,False,,0,never packaged,0,BLOCKED: re-download only
+1A.NE00,True,ok,2,,0,none needed
+1A.NE26,True,ok,0,,0,none needed
+1A.NE48,True,ok,0,,0,none needed
+1C.NASO,True,ok,0,,0,none needed
+1D.ATOL,True,ok,0,,0,none needed
+1D.BREN,True,ok,0,,0,none needed
+1D.ELSW,True,ok,0,,0,none needed
+1D.FOWL,False,,1,never packaged,0,re-package from raw
+1D.KIBB,True,ok,0,,0,none needed
+1D.PIG3,True,ok,1,,0,none needed
+1D.ROTH,True,ok,0,,0,none needed
+1D.WELC,True,ok,0,,0,none needed
+1E.CNF,True,ok,2,,0,none needed
+1E.TQF,True,ok,2,,0,none needed
+1E.WHI,True,ok,2,,0,none needed
+1F.ANIM,True,ok,1,,0,none needed
+1G.EA29,True,ok,0,,0,none needed
+1G.NOP01,True,ok,1,,0,none needed
+1G.WA05,True,ok,0,,0,none needed
+1G.WA08,True,ok,0,,0,none needed
+1G.WA17,True,ok,0,,0,none needed
+1G.WA20,True,ok,0,,0,none needed
+1G.WOP01,True,ok,2,,0,none needed
+1G.WOP11,True,ok,0,,0,none needed
+1G.WOP23,True,ok,0,,0,none needed
+1J.TI4A,True,ok,0,,0,none needed
+1K.GIAN,False,,0,never packaged,0,BLOCKED: re-download only
+1L.ST30,False,,0,never packaged,0,BLOCKED: re-download only
+1L.TIS1,False,,0,never packaged,0,BLOCKED: re-download only
+1P.CURI,True,ok,2,,0,none needed
+1P.EIDA,True,ok,3,,0,none needed
+1P.GUMN,True,ok,2,,0,none needed
+1P.LVAN,True,ok,3,,0,none needed
+1P.MAMA,True,ok,1,,0,none needed
+1P.OHRS,True,ok,1,,0,none needed
+1P.PMOR,True,ok,2,,0,none needed
+1R.BHP8,True,ok,1,,0,none needed
+1U.PAE,False,,0,never packaged,0,BLOCKED: re-download only
+1U.RUC,False,,0,never packaged,0,BLOCKED: re-download only
+1U.SHRD,True,ok,1,,0,none needed
+2A.28,True,ok,0,,0,none needed
+2A.30,True,ok,0,,0,none needed
+2A.32,True,ok,0,,0,none needed
+2A.34,True,ok,0,,0,none needed
+2A.39,True,ok,0,,0,none needed
+2A.44,True,ok,0,,0,none needed
+2A.46,True,ok,0,,0,none needed
+2A.48,True,ok,0,,0,none needed
+2A.REF03,False,,0,never packaged,0,BLOCKED: re-download only
+2C.GS18,False,,0,never packaged,0,BLOCKED: re-download only
+2D.OBS06,True,ok,1,,0,none needed
+2D.OBS08,True,ok,1,,0,none needed
+2D.OBS13,True,ok,1,,0,none needed
+2D.OBS16,True,ok,1,,0,none needed
+2D.OBS21,True,ok,2,,0,none needed
+2F.S04,True,ok,1,,0,none needed
+2H.BTIE,True,ok,0,,0,none needed
+2O.BTL04,True,ok,2,,0,none needed
+2O.BTL07,True,ok,1,,0,none needed
+2P.OBS01,False,,0,never packaged,0,BLOCKED: re-download only
+2P.RD10,True,ok,1,,0,none needed
+2V.PO20,True,ok,1,,0,none needed
+3A.L107,True,ok,2,,0,none needed
+3A.L201,True,ok,2,,0,none needed
+3A.OBS2,False,,0,never packaged,0,BLOCKED: re-download only
+3C.GS02,False,,1,never packaged,0,re-package from raw
+3C.NW09,False,,1,never packaged,0,re-package from raw
+3C.SL09,False,,0,never packaged,0,BLOCKED: re-download only
+3D.MM05,True,ok,1,,0,none needed
+3D.MM15,True,ok,1,,0,none needed
+3H.G01,True,ok,0,,0,none needed
+3H.G06,True,ok,0,,0,none needed
+3H.G08,False,,1,never packaged,0,re-package from raw
+3H.G15,True,ok,1,,0,none needed
+3H.G18,True,ok,0,,0,none needed
+3H.G23,True,ok,0,,0,none needed
+3H.G27,False,,1,never packaged,0,re-package from raw
+3H.G30,True,ok,0,,0,none needed
+3H.G33,True,ok,0,,0,none needed
+3H.G39,True,ok,0,,0,none needed
+3H.G44,True,ok,1,,0,none needed
+3H.G52,True,ok,1,,0,none needed
+3H.G56,True,ok,1,,0,none needed
+3J.OBS01,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS04,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS10,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS11,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS13,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS17,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS19,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS23,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS26,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS28,False,,0,never packaged,0,BLOCKED: re-download only
+3J.OBS30,False,,0,never packaged,0,BLOCKED: re-download only
+3K.NIKI,False,,1,never packaged,0,re-package from raw
+3R.A06,False,,0,never packaged,0,BLOCKED: re-download only
+3R.E05,False,,0,never packaged,0,BLOCKED: re-download only
+3U.AR2,False,,0,never packaged,0,BLOCKED: re-download only
+3Y.SC02,False,,1,never packaged,0,re-package from raw
+4A.MN50,False,,0,never packaged,0,BLOCKED: re-download only
+4J.XB07,True,ok,0,,0,none needed
+4O.GV01,True,ok,1,,0,none needed
+4P.COO21,False,,0,never packaged,0,BLOCKED: re-download only
+4P.COP26,False,,0,never packaged,0,BLOCKED: re-download only
+4P.MAH64,False,,0,never packaged,0,BLOCKED: re-download only
+4P.MED63,False,,0,never packaged,0,BLOCKED: re-download only
+4P.MIC41,False,,0,never packaged,0,BLOCKED: re-download only
+4P.MNB36,False,,0,never packaged,0,BLOCKED: re-download only
+4P.NDB29,False,,0,never packaged,0,BLOCKED: re-download only
+4P.NDC26,False,,0,never packaged,0,BLOCKED: re-download only
+4P.NDD30,False,,0,never packaged,0,BLOCKED: re-download only
+4P.NDE32,False,,0,never packaged,0,BLOCKED: re-download only
+4P.NEK29,False,,0,never packaged,0,BLOCKED: re-download only
+4P.NEL26,False,,0,never packaged,0,BLOCKED: re-download only
+4P.NEN31,False,,0,never packaged,0,BLOCKED: re-download only
+4P.SDG32,False,,0,never packaged,0,BLOCKED: re-download only
+4P.SDI28,False,,0,never packaged,0,BLOCKED: re-download only
+4P.SDJ26,False,,0,never packaged,0,BLOCKED: re-download only
+4P.SDJ31,False,,0,never packaged,0,BLOCKED: re-download only
+4P.TTL24,False,,0,never packaged,0,BLOCKED: re-download only
+4P.WYJ23,False,,0,never packaged,0,BLOCKED: re-download only
+4P.WYM22,False,,0,never packaged,0,BLOCKED: re-download only
+4Q.UT19,False,,0,never packaged,0,BLOCKED: re-download only
+4T.EL08,False,,0,never packaged,0,BLOCKED: re-download only
+5A.ARAWA,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+5A.KAVI,True,ok,1,,0,none needed
+5A.KIMBE,False,,1,never packaged,0,re-package from raw
+5A.LASU,True,ok,0,,0,none needed
+5A.LIHIR,False,excluded_no_admissible_channels,3,every channel failed admission (no metre data),0,re-package from raw
+5C.IL17,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+5G.D10,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+5G.D16,True,ok,1,R-19 units=counts,8406,re-package from raw
+5H.EITE,True,ok,1,,0,none needed
+5H.TIOE,True,ok,1,,0,none needed
+6E.SB04,True,ok,0,,0,none needed
+6H.CHID,True,ok,0,,0,none needed
+6H.FUNH,True,ok,3,,0,none needed
+6H.INCA,True,ok,0,,0,none needed
+6H.MAMB,True,ok,0,,0,none needed
+6H.MASS,True,ok,1,,0,none needed
+6K.AVIO,True,ok,1,,0,none needed
+6K.BRIO,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+6Q.FEC2,True,ok,1,,0,none needed
+6R.MAGE,True,ok,1,,0,none needed
+6R.YABE,True,ok,0,,0,none needed
+7A.BDEG,True,ok,0,,0,none needed
+7A.MUSK,True,ok,1,,0,none needed
+7B.MM04,True,ok,1,,0,none needed
+7B.MM12,True,ok,0,,0,none needed
+7B.NM04,True,ok,0,,0,none needed
+7B.NN01,True,ok,0,,0,none needed
+7B.NN04,True,ok,0,,0,none needed
+7B.SA01,True,ok,0,,0,none needed
+7B.SA02,True,ok,0,,0,none needed
+7B.SA03,True,ok,0,,0,none needed
+7B.SA04,True,ok,0,,0,none needed
+7B.SA05,True,ok,0,,0,none needed
+7B.SA06,True,ok,0,,0,none needed
+7B.SA07,True,ok,0,,0,none needed
+7B.SA08,True,ok,0,,0,none needed
+7B.SB01,True,ok,0,,0,none needed
+7B.SB03,False,excluded_no_admissible_channels,0,every channel failed admission (no metre data),0,BLOCKED: re-download only
+7B.SB04,True,ok,0,,0,none needed
+7B.SB05,True,ok,0,,0,none needed
+7B.SB06,True,ok,0,,0,none needed
+7B.SB09,True,ok,0,,0,none needed
+7B.SB10,True,ok,0,,0,none needed
+7B.SC05,True,ok,0,,0,none needed
+7B.SC06,True,ok,0,,0,none needed
+7B.SC07,True,ok,0,,0,none needed
+7B.SC08,True,ok,0,,0,none needed
+7B.SC09,True,ok,0,,0,none needed
+7B.SC10,True,ok,0,,0,none needed
+7B.SD03,True,ok,0,,0,none needed
+7B.SD04,True,ok,0,,0,none needed
+7B.SD05,True,ok,0,,0,none needed
+7B.SD06,True,ok,0,,0,none needed
+7B.SD07,True,ok,0,,0,none needed
+7B.SD08,True,ok,0,,0,none needed
+7B.SD09,True,ok,0,,0,none needed
+7B.SD10,True,ok,0,,0,none needed
+7B.SS01,True,ok,0,,0,none needed
+7B.SS03,True,ok,0,,0,none needed
+7C.MM17,True,ok,3,,0,none needed
+7C.MM26,True,ok,1,,0,none needed
+7C.MM30,True,ok,1,,0,none needed
+7C.MM40,True,ok,0,,0,none needed
+7D.FN16A,True,ok,1,,0,none needed
+7D.G13B,True,ok,0,,0,none needed
+7D.G26B,True,ok,1,,0,none needed
+7D.G36D,True,ok,1,,0,none needed
+7D.J20B,False,excluded_no_admissible_channels,3,every channel failed admission (no metre data),0,re-package from raw
+7D.J31C,True,ok,0,,0,none needed
+7D.J36C,True,ok,3,,0,none needed
+7D.J48C,True,ok,3,,0,none needed
+7D.J53C,True,ok,3,,0,none needed
+7D.KA05,True,ok,0,,0,none needed
+7D.KA07,True,ok,0,,0,none needed
+7D.KA08,True,ok,0,,0,none needed
+7D.KA09,True,ok,0,,0,none needed
+7D.RIMM,False,,0,never packaged,0,BLOCKED: re-download only
+7E.KB03,True,ok,0,,0,none needed
+7E.KB06,True,ok,0,,0,none needed
+7E.KB08,True,ok,0,,0,none needed
+7F.A15,False,,0,never packaged,0,BLOCKED: re-download only
+7K.AN4,True,ok,0,,0,none needed
+7O.ABNH,False,,0,never packaged,0,BLOCKED: re-download only
+7S.GORG,False,,1,never packaged,0,re-package from raw
+7S.RR06,False,,0,never packaged,0,BLOCKED: re-download only
+7U.TJTJ,True,ok,1,,0,none needed
+8A.AIAI,True,ok,0,,0,none needed
+8A.AROB,True,ok,1,,0,none needed
+8A.BAHE,True,ok,3,,0,none needed
+8A.GAMM,True,ok,3,,0,none needed
+8A.HAO,True,ok,3,,0,none needed
+8A.KANO,True,ok,1,,0,none needed
+8A.KONI,False,,1,never packaged,0,re-package from raw
+8A.MALT,True,ok,0,,0,none needed
+8A.NEPA,True,ok,0,,0,none needed
+8A.OKAM,True,ok,0,,0,none needed
+8A.OMUT,True,ok,2,,0,none needed
+8A.OTJO,True,ok,1,,0,none needed
+8A.SOLI,True,ok,0,,0,none needed
+8A.WAND,True,ok,0,,0,none needed
+8A.WEWE,True,ok,0,,0,none needed
+8B.402,False,,0,never packaged,0,BLOCKED: re-download only
+8B.416,False,,0,never packaged,0,BLOCKED: re-download only
+8B.430,False,,0,never packaged,0,BLOCKED: re-download only
+8E.03023,True,ok,1,,0,none needed
+8F.VIGR,False,,0,never packaged,0,BLOCKED: re-download only
+8G.EC17,True,ok,1,,0,none needed
+8P.AZV14,False,,0,never packaged,0,BLOCKED: re-download only
+8P.CAS04,False,,0,never packaged,0,BLOCKED: re-download only
+8Q.P03,True,ok,1,,0,none needed
+8Q.P09,True,ok,1,,0,none needed
+8Q.P11,True,ok,1,,0,none needed
+8Q.P12,True,ok,1,,0,none needed
+8Q.P13,True,ok,1,,0,none needed
+8Q.P15,True,ok,1,,0,none needed
+8Q.P17,True,ok,1,,0,none needed
+8Q.P18,True,ok,1,,0,none needed
+8Q.P19,True,ok,1,,0,none needed
+8Q.P20,True,ok,1,,0,none needed
+8Q.P21,True,ok,1,,0,none needed
+8Q.P22,True,ok,1,,0,none needed
+8S.FL01,True,ok,1,,0,none needed
+8W.CBHM,True,ok,1,,0,none needed
+9C.2A11,True,ok,0,,0,none needed
+9D.KNS,True,ok,1,,0,none needed
+9G.BC410,False,,0,never packaged,0,BLOCKED: re-download only
+9G.RC030,False,,0,never packaged,0,BLOCKED: re-download only
+9G.SA155,False,,0,never packaged,0,BLOCKED: re-download only
+9G.SA235,False,,0,never packaged,0,BLOCKED: re-download only
+9R.OBS16,False,,0,never packaged,0,BLOCKED: re-download only
+A0.LUS3,True,ok,1,,0,none needed
+A7.CAXIT,True,ok,1,,0,none needed
+A7.LUBAN,True,ok,1,R-22 location collision,0,re-package from raw
+A7.LUENA,True,ok,1,,0,none needed
+AB.HASN,True,ok,0,,0,none needed
+AB.PRLH,True,ok,0,,0,none needed
+AC.VLO,True,ok,1,R-19 units=counts; R-22 location collision,1446,re-package from raw
+AE.TONTO,True,ok,1,,0,none needed
+AF.BLWY,False,,0,never packaged,0,BLOCKED: re-download only
+AF.CVNA,False,,0,never packaged,0,BLOCKED: re-download only
+AF.GRM,True,ok,1,R-19 units=counts,542,re-package from raw
+AF.HARE,False,,0,never packaged,0,BLOCKED: re-download only
+AF.HVD,False,,0,never packaged,0,BLOCKED: re-download only
+AF.IFE,False,excluded_no_admissible_channels,0,every channel failed admission (no metre data),0,BLOCKED: re-download only
+AF.KTWE,False,,0,never packaged,0,BLOCKED: re-download only
+AF.LBB,True,ok,1,,0,none needed
+AF.MONG,False,,0,never packaged,0,BLOCKED: re-download only
+AF.MOPA,False,,0,never packaged,0,BLOCKED: re-download only
+AF.NSU,False,,0,never packaged,0,BLOCKED: re-download only
+AF.PKA,False,,0,never packaged,0,BLOCKED: re-download only
+AF.POGA,True,ok,0,,0,none needed
+AF.PWET,False,,0,never packaged,0,BLOCKED: re-download only
+AF.RUDU,True,ok,1,R-19 units=counts,354,re-package from raw
+AF.SKRH,True,ok,3,,0,none needed
+AF.SNKL,False,,0,never packaged,0,BLOCKED: re-download only
+AF.TEZI,True,ok,2,,0,none needed
+AF.UPI,False,,0,never packaged,0,BLOCKED: re-download only
+AF.WIN,True,ok,1,R-22 location collision,0,re-package from raw
+AF.YNDE,True,ok,0,,0,none needed
+AG.WLAR,True,ok,1,,0,none needed
+AI.BELA,True,ok,3,D-2 unreadable block; R-22 location collision,3,re-package from raw
+AI.ESPZ,True,ok,3,R-22 location collision,0,re-package from raw
+AI.ORCD,True,ok,3,R-22 location collision,0,re-package from raw
+AK.A19K,True,ok,1,,0,none needed
+AK.A22K,True,ok,2,,0,none needed
+AK.ATKA,True,ok,3,,0,none needed
+AK.C16K,True,ok,3,R-19 units=counts,164,re-package from raw
+AK.C18K,True,ok,2,,0,none needed
+AK.C27K,True,ok,2,,0,none needed
+AK.D20K,True,ok,3,R-19 units=counts,85,re-package from raw
+AK.D22K,True,ok,3,R-19 units=counts,59,re-package from raw
+AK.DCPH,True,ok,3,,0,none needed
+AK.E18K,True,ok,1,,0,none needed
+AK.E19K,True,ok,2,,0,none needed
+AK.E24K,True,ok,2,,0,none needed
+AK.E27K,True,ok,2,,0,none needed
+AK.F21K,True,ok,3,R-19 units=counts,326,re-package from raw
+AK.FALS,True,ok,3,,0,none needed
+AK.FYU,True,ok,1,,0,none needed
+AK.G19K,True,ok,2,,0,none needed
+AK.G27K,True,ok,3,,0,none needed
+AK.GAMB,True,ok,3,,0,none needed
+AK.GLB,True,ok,1,,0,none needed
+AK.H21K,True,ok,3,R-19 units=counts,96,re-package from raw
+AK.J17K,True,ok,1,,0,none needed
+AK.J19K,True,ok,2,,0,none needed
+AK.J26L,True,ok,2,D-1 out-of-bounds coverage,1,re-package from raw
+AK.K13K,True,ok,2,R-19 units=counts,64,re-package from raw
+AK.K15K,True,ok,2,R-19 units=counts,161,re-package from raw
+AK.M11K,True,ok,2,,0,none needed
+AK.M14K,True,ok,2,,0,none needed
+AK.M16K,True,ok,3,,0,none needed
+AK.O14K,True,ok,2,,0,none needed
+AK.PAX,True,ok,3,,0,none needed
+AK.PPLA,True,ok,3,,0,none needed
+AK.PS01,True,ok,1,,0,none needed
+AK.PS06,True,ok,1,,0,none needed
+AK.S31K,True,ok,2,,0,none needed
+AK.SPIA,True,ok,3,,0,none needed
+AK.TNA,True,ok,3,,0,none needed
+AK.V35K,True,ok,3,,0,none needed
+AL.A032,False,,0,never packaged,0,BLOCKED: re-download only
+AP.PVFF,False,,0,never packaged,0,BLOCKED: re-download only
+AS.KAAO,True,ok,0,,0,none needed
+AS.ZOBO,True,ok,2,,0,none needed
+AT.MID,True,ok,3,D-2 unreadable block,31,re-package from raw
+AT.SMY,True,ok,3,,0,none needed
+AT.SVW2,True,ok,3,,0,none needed
+AU.WB2,True,ok,1,,0,none needed
+BC.PIX,True,ok,1,,0,none needed
+BC.SPX,True,ok,0,,0,none needed
+BC.TJX,True,ok,1,,0,none needed
+BL.AGVB,True,ok,3,,0,none needed
+BL.AQDA,True,ok,1,R-22 location collision,0,re-package from raw
+BL.BRSB,True,ok,1,,0,none needed
+BL.CAMB,True,ok,3,,0,none needed
+BL.CANB,True,ok,1,R-19 units=counts; R-22 location collision,744,re-package from raw
+BL.CCUB,True,ok,1,R-22 location collision,0,re-package from raw
+BL.CDCB,True,ok,2,,0,none needed
+BL.CDSB,True,ok,1,R-22 location collision,0,re-package from raw
+BL.CMPA,True,ok,2,R-22 location collision,0,re-package from raw
+BL.COR2,True,ok,2,R-22 location collision,0,re-package from raw
+BL.CRJB,True,ok,1,,0,none needed
+BL.CRTA,True,ok,1,R-22 location collision,0,re-package from raw
+BL.FURB,True,ok,3,,0,none needed
+BL.GNSA,True,ok,2,R-22 location collision,0,re-package from raw
+BL.IBIB,True,ok,3,,0,none needed
+BL.IGCB,True,ok,2,,0,none needed
+BL.ITAB,True,ok,1,,0,none needed
+BL.ITPB,True,ok,1,,0,none needed
+BL.JNRB,True,ok,1,R-22 location collision,0,re-package from raw
+BL.NAVB,True,ok,3,,0,none needed
+BL.NUPA,True,ok,2,R-22 location collision,0,re-package from raw
+BL.PAZB,True,ok,1,R-22 location collision,0,re-package from raw
+BL.PDCB,True,ok,2,,0,none needed
+BL.PMNB,True,ok,2,,0,none needed
+BL.POPB,True,ok,2,R-22 location collision,0,re-package from raw
+BL.PORB,True,ok,1,R-22 location collision,0,re-package from raw
+BL.PP1A,True,ok,1,R-22 location collision,0,re-package from raw
+BL.PPDB,True,ok,3,,0,none needed
+BL.PTMB,True,ok,1,R-22 location collision,0,re-package from raw
+BL.RCLB,True,ok,2,R-22 location collision,0,re-package from raw
+BL.SLMB,True,ok,1,R-22 location collision,0,re-package from raw
+BL.SNVB,True,ok,2,,0,none needed
+BL.STMB,True,ok,1,,0,none needed
+BL.TRIB,True,ok,2,,0,none needed
+BL.TRMB,True,ok,2,,0,none needed
+BL.TRSB,True,ok,1,,0,none needed
+BL.UNIA,True,ok,2,R-22 location collision,0,re-package from raw
+BX.KGCAE,True,ok,2,,0,none needed
+BX.KHWEE,True,ok,3,,0,none needed
+BX.KOOLE,True,ok,1,,0,none needed
+BX.LKGWB,True,ok,3,,0,none needed
+BX.PHPEN,True,ok,3,,0,none needed
+BX.XAUDM,True,ok,3,,0,none needed
+C.COCH,True,ok,3,,0,none needed
+C.LMEL,True,ok,2,,0,none needed
+C1.AC02,True,ok,3,R-19 units=counts,1014,re-package from raw
+C1.AF02,True,ok,1,,0,none needed
+C1.CO05,True,ok,2,,0,none needed
+C1.LL02,True,ok,4,,0,none needed
+C1.LL05,True,ok,4,,0,none needed
+C1.LR04,True,ok,4,,0,none needed
+C1.MG02,True,ok,4,,0,none needed
+C1.VA04,True,ok,4,,0,none needed
+C8.BNKB,True,ok,1,,0,none needed
+C8.FORQ,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+C8.LR4Q,True,ok,1,,0,none needed
+C8.MWAB,True,ok,1,,0,none needed
+C8.PCAQ,True,ok,1,,0,none needed
+CA.CARA,True,ok,1,,0,none needed
+CA.CFAR,True,ok,1,,0,none needed
+CA.CPAL,True,ok,1,,0,none needed
+CB.DL2,True,ok,3,,0,none needed
+CB.GYA,True,ok,3,,0,none needed
+CB.GZH,True,ok,3,,0,none needed
+CB.HEH,True,ok,3,,0,none needed
+CB.NJ2,True,ok,3,,0,none needed
+CB.SNY,True,ok,3,,0,none needed
+CB.WHN,True,ok,3,,0,none needed
+CC.YOCR,True,ok,2,,0,none needed
+CD.ENH,True,ok,3,R-19 units=counts,3499,re-package from raw
+CD.KMI,True,ok,3,,0,none needed
+CD.WMQ,True,ok,3,,0,none needed
+CH.FUORN,True,ok,3,,0,none needed
+CH.SLE,True,ok,3,,0,none needed
+CI.CIA,True,ok,3,D-2 unreadable block,53,re-package from raw
+CI.GMR,True,ok,1,,0,none needed
+CI.ISA,True,ok,1,,0,none needed
+CI.PDM,True,ok,3,,0,none needed
+CI.VTV,True,ok,1,,0,none needed
+CK.MNAS,True,ok,1,,0,none needed
+CM.FLO2,True,ok,1,,0,none needed
+CM.LCBC,True,ok,2,R-19 units=counts,1716,re-package from raw
+CM.MAP,True,ok,2,,0,none needed
+CM.PRV,True,ok,1,,0,none needed
+CM.RUS,True,ok,2,,0,none needed
+CM.SJC,True,ok,1,,0,none needed
+CM.TUM,True,ok,2,,0,none needed
+CN.MGMB,True,ok,1,,0,none needed
+CN.PHC,True,ok,1,,0,none needed
+CS.GUM,False,,1,never packaged,0,re-package from raw
+CU.ANWB,True,ok,3,R-22 location collision,0,re-package from raw
+CU.BBGH,True,ok,4,R-22 location collision,0,re-package from raw
+CU.GRGR,True,ok,4,R-22 location collision,0,re-package from raw
+CU.GRTK,True,ok,3,R-19 units=counts; R-22 location collision,632,re-package from raw
+CW.CAIB,True,ok,1,,0,none needed
+CW.CAMR,False,,1,never packaged,0,re-package from raw
+CW.CCCC,True,ok,1,,0,none needed
+CW.CHIV,True,ok,1,,0,none needed
+CW.GNEO,True,ok,1,,0,none needed
+CW.SOR,True,ok,1,,0,none needed
+CY.CBCY,True,ok,1,R-22 location collision,0,re-package from raw
+CZ.BEDC,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+CZ.MORC,True,ok,3,,0,none needed
+CZ.PRIC,True,ok,1,,0,none needed
+CZ.TREC,True,ok,3,,0,none needed
+DA.URKR,True,ok,1,,0,none needed
+DK.ANGG,True,ok,1,R-19 units=counts,10780,re-package from raw
+DK.DBG,True,ok,3,R-22 location collision,0,re-package from raw
+DK.DY2G,True,ok,3,R-19 units=counts; R-22 location collision,3570,re-package from raw
+DK.ICESG,True,ok,3,R-22 location collision,0,re-package from raw
+DK.KULLO,True,ok,1,R-19 units=counts,41333,re-package from raw
+DK.MUD,True,ok,3,R-22 location collision,0,re-package from raw
+DK.NEEM,True,ok,3,R-19 units=counts; R-22 location collision,148,re-package from raw
+DK.NOR,True,ok,3,R-19 units=counts; R-22 location collision,15768,re-package from raw
+DK.NRS,True,ok,3,R-22 location collision,0,re-package from raw
+DK.SCO,True,ok,1,R-22 location collision,0,re-package from raw
+DK.SOEG,True,ok,3,R-19 units=counts; R-22 location collision,5428,re-package from raw
+DT.SWU,False,,1,never packaged,0,re-package from raw
+DW.BER,True,ok,0,,0,none needed
+DW.GDH,True,ok,0,,0,none needed
+DW.LEM,True,ok,0,,0,none needed
+EC.BOSC,True,ok,2,,0,none needed
+EC.MCRA,True,ok,2,,0,none needed
+EC.MILO,False,,1,never packaged,0,re-package from raw
+EC.PUYO,True,ok,2,,0,none needed
+EC.SALI,True,ok,2,,0,none needed
+EC.TULM,True,ok,2,,0,none needed
+EI.DSB,True,ok,3,,0,none needed
+EI.IDGL,True,ok,3,,0,none needed
+EI.IMAC,True,ok,3,,0,none needed
+EI.IMAY,True,ok,2,,0,none needed
+EM.PA765,False,,0,never packaged,0,BLOCKED: re-download only
+EM.PA834,False,,0,never packaged,0,BLOCKED: re-download only
+EM.PA878,False,,0,never packaged,0,BLOCKED: re-download only
+EM.PA970,False,,0,never packaged,0,BLOCKED: re-download only
+EM.TB750,False,,0,never packaged,0,BLOCKED: re-download only
+EM.TS414,False,,0,never packaged,0,BLOCKED: re-download only
+EO.KLRS,False,,1,never packaged,0,re-package from raw
+EP.CHC4,True,ok,1,,0,none needed
+EP.KIDD,True,ok,1,,0,none needed
+ET.CCNC,True,ok,1,R-22 location collision,0,re-package from raw
+ET.FPAL,True,ok,1,,0,none needed
+G.AIS,True,ok,3,R-22 location collision,0,re-package from raw
+G.CCD,True,ok,3,R-22 location collision,0,re-package from raw
+G.CLF,True,ok,3,,0,none needed
+G.CRZF,True,ok,3,"R-22 location collision; units:displacement[M/S**2-derived, not rescaled]",50051,re-package from raw
+G.DRV,True,ok,3,"R-22 location collision; units:displacement[M/S**2-derived, not rescaled]",45456,re-package from raw
+G.EDA,True,ok,3,,0,none needed
+G.FOMA,True,ok,3,,0,none needed
+G.FUTU,True,ok,3,,0,none needed
+G.HYB,True,ok,3,,0,none needed
+G.IVI,True,ok,3,,0,none needed
+G.KOG,True,ok,4,,0,none needed
+G.MATO,True,ok,0,,0,none needed
+G.NOC,False,,0,never packaged,0,BLOCKED: re-download only
+G.PAF,True,ok,3,"R-22 location collision; units:displacement[M/S**2-derived, not rescaled]",45988,re-package from raw
+G.PCR,False,,0,never packaged,0,BLOCKED: re-download only
+G.PPTF,True,ok,3,,0,none needed
+G.ROCAM,True,ok,3,R-22 location collision,0,re-package from raw
+G.SANVU,True,ok,3,R-22 location collision,0,re-package from raw
+G.SEY,True,ok,3,,0,none needed
+G.SOK,True,ok,3,R-22 location collision,0,re-package from raw
+G.SSB,True,ok,3,R-22 location collision,0,re-package from raw
+G.TAM,True,ok,3,R-22 location collision,0,re-package from raw
+G.TAOE,True,ok,3,,0,none needed
+G.TRIS,True,ok,3,R-22 location collision,0,re-package from raw
+GB.CCA1,True,ok,1,R-22 location collision,0,re-package from raw
+GB.DRUM,True,ok,1,R-22 location collision,0,re-package from raw
+GB.GAL1,True,ok,3,R-22 location collision,0,re-package from raw
+GB.GDLE,False,,1,never packaged,0,re-package from raw
+GB.HMNX,True,ok,1,R-22 location collision,0,re-package from raw
+GB.JSA,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+GB.LAWE,False,,1,never packaged,0,re-package from raw
+GB.LEWI,True,ok,1,,0,none needed
+GB.LRW,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+GB.WACR,True,ok,1,R-22 location collision,0,re-package from raw
+GE.APE,True,ok,3,,0,none needed
+GE.CART,True,ok,3,,0,none needed
+GE.DAG,True,ok,3,,0,none needed
+GE.GHAR,True,ok,3,,0,none needed
+GE.HLG,True,ok,3,,0,none needed
+GE.IBBN,True,ok,0,,0,none needed
+GE.MAHO,True,ok,3,,0,none needed
+GE.MELI,True,ok,3,,0,none needed
+GE.MHV,True,ok,0,,0,none needed
+GE.MLR,True,ok,3,,0,none needed
+GE.MRNI,True,ok,3,,0,none needed
+GE.MTE,True,ok,1,,0,none needed
+GE.PMG,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+GE.PSZ,True,ok,3,,0,none needed
+GE.PUL,True,ok,3,,0,none needed
+GE.RGN,True,ok,3,,0,none needed
+GE.RIOB,True,ok,4,,0,none needed
+GE.RUE,True,ok,3,,0,none needed
+GE.SKD,True,ok,0,,0,none needed
+GE.SNAA,True,ok,1,,0,none needed
+GE.SOCY,True,ok,0,,0,none needed
+GE.SUMG,True,ok,3,R-22 location collision,0,re-package from raw
+GE.TIRR,True,ok,3,R-22 location collision,0,re-package from raw
+GE.TRTE,True,ok,0,,0,none needed
+GE.ZKR,True,ok,3,,0,none needed
+GF.TEPE,False,,0,never packaged,0,BLOCKED: re-download only
+GG.SE1,True,ok,1,,0,none needed
+GH.KLEF,True,ok,1,,0,none needed
+GH.MRON,True,ok,1,,0,none needed
+GH.WEIJ,True,ok,1,,0,none needed
+GI.AVPA,True,ok,2,,0,none needed
+GI.HUBA,True,ok,1,,0,none needed
+GI.PETF,False,,2,never packaged,0,re-package from raw
+GO.GHRG,True,ok,0,,0,none needed
+GS.DEC08,True,ok,1,,0,none needed
+GS.KS24,False,,0,never packaged,0,BLOCKED: re-download only
+GS.SJPH,True,ok,1,R-22 location collision,0,re-package from raw
+GS.WWHL,False,,0,never packaged,0,BLOCKED: re-download only
+GT.CPUP,True,ok,4,R-22 location collision,0,re-package from raw
+GT.DBIC,True,ok,3,R-22 location collision,0,re-package from raw
+GT.PLCA,True,ok,4,R-22 location collision,0,re-package from raw
+GY.A11,True,ok,1,,0,none needed
+HG.EIL,True,ok,0,,0,none needed
+HK.HKPS,True,ok,1,R-22 location collision,0,re-package from raw
+HL.ARG,True,ok,1,,0,none needed
+HL.RDO,False,,1,never packaged,0,re-package from raw
+HT.AGG,False,,0,never packaged,0,BLOCKED: re-download only
+HT.LKD,True,ok,0,,0,none needed
+HV.ANDI,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+HV.HSSD,True,ok,1,,0,none needed
+I0.RD179,False,,1,never packaged,0,re-package from raw
+IC.HIA,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+IC.LSA,True,ok,3,R-22 location collision,0,re-package from raw
+IC.QIZ,True,ok,3,R-22 location collision,0,re-package from raw
+IC.SSE,True,ok,1,R-22 location collision,0,re-package from raw
+IC.XAN,True,ok,3,R-22 location collision,0,re-package from raw
+ID.SEY,False,,0,never packaged,0,BLOCKED: re-download only
+IE.BCYI,True,ok,1,,0,none needed
+IE.IRCI,True,ok,1,,0,none needed
+II.AAK,True,ok,3,R-22 location collision,0,re-package from raw
+II.ALE,True,ok,1,R-22 location collision,0,re-package from raw
+II.ARTI,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+II.CMLA,True,ok,3,R-22 location collision,0,re-package from raw
+II.COCO,True,ok,1,R-22 location collision,0,re-package from raw
+II.DGAR,True,ok,1,R-22 location collision,0,re-package from raw
+II.EFI,True,ok,4,R-22 location collision,0,re-package from raw
+II.ERM,True,ok,1,R-22 location collision,0,re-package from raw
+II.FFC,True,ok,3,R-22 location collision,0,re-package from raw
+II.HOPE,True,ok,4,R-22 location collision,0,re-package from raw
+II.KAPI,True,ok,3,R-22 location collision,0,re-package from raw
+II.KWAJ,True,ok,1,R-22 location collision,0,re-package from raw
+II.LVZ,True,ok,3,R-22 location collision,0,re-package from raw
+II.NIL,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+II.NNA,True,ok,4,R-22 location collision,0,re-package from raw
+II.NRIL,True,ok,3,,0,none needed
+II.NVS,True,ok,0,,0,none needed
+II.PALK,True,ok,3,R-22 location collision,0,re-package from raw
+II.RAYN,True,ok,2,R-22 location collision,0,re-package from raw
+II.RPN,True,ok,1,D-2 unreadable block; R-19 units=counts; R-22 location collision,1640,re-package from raw
+II.SHEL,True,ok,3,R-22 location collision,0,re-package from raw
+II.TLY,True,ok,3,,0,none needed
+II.UOSS,True,ok,1,R-22 location collision,0,re-package from raw
+IL.IR3,False,,0,never packaged,0,BLOCKED: re-download only
+IM.CY101,True,ok,1,,0,none needed
+IM.CY302,True,ok,1,,0,none needed
+IM.CY602,True,ok,1,,0,none needed
+IM.H01W2,False,,0,never packaged,0,BLOCKED: re-download only
+IM.H10S2,False,,0,never packaged,0,BLOCKED: re-download only
+IM.I04H3,False,,0,never packaged,0,BLOCKED: re-download only
+IM.I18H7,False,,0,never packaged,0,BLOCKED: re-download only
+IM.TX02,True,ok,1,,0,none needed
+IM.WK30,False,,0,never packaged,0,BLOCKED: re-download only
+IM.WK31,False,,0,never packaged,0,BLOCKED: re-download only
+IN.MNC,True,ok,1,,0,none needed
+IN.PBA,True,ok,1,,0,none needed
+IN.SHL,True,ok,1,,0,none needed
+IO.EVN,True,ok,3,,0,none needed
+IP.MTOR,True,ok,2,,0,none needed
+IU.ADK,True,ok,1,R-22 location collision,0,re-package from raw
+IU.BBSR,True,ok,1,R-22 location collision,0,re-package from raw
+IU.BILL,True,ok,1,R-22 location collision,0,re-package from raw
+IU.CASY,True,ok,1,R-22 location collision,0,re-package from raw
+IU.DAV,True,ok,3,R-22 location collision,0,re-package from raw
+IU.FUNA,True,ok,1,R-22 location collision,0,re-package from raw
+IU.HNR,True,ok,1,R-22 location collision,0,re-package from raw
+IU.INCN,True,ok,1,R-22 location collision,0,re-package from raw
+IU.JOHN,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+IU.KBS,True,ok,3,R-22 location collision,0,re-package from raw
+IU.KEV,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+IU.KIEV,True,ok,1,R-22 location collision,0,re-package from raw
+IU.KNTN,True,ok,1,,0,none needed
+IU.KOWA,True,ok,2,R-22 location collision,0,re-package from raw
+IU.LSZ,True,ok,1,R-22 location collision,0,re-package from raw
+IU.MA2,True,ok,1,R-22 location collision,0,re-package from raw
+IU.MACI,True,ok,4,R-19 units=counts,4149,re-package from raw
+IU.MBWA,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+IU.MIDW,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+IU.MSKU,True,ok,3,R-22 location collision,0,re-package from raw
+IU.PMSA,True,ok,3,R-22 location collision,0,re-package from raw
+IU.PTCN,True,ok,1,R-22 location collision,0,re-package from raw
+IU.PTGA,True,ok,2,R-22 location collision,0,re-package from raw
+IU.RAO,True,ok,1,R-22 location collision,0,re-package from raw
+IU.RAR,True,ok,1,R-22 location collision,0,re-package from raw
+IU.RCBR,True,ok,4,R-22 location collision,0,re-package from raw
+IU.SAML,True,ok,1,R-22 location collision,0,re-package from raw
+IU.TARA,True,ok,1,R-22 location collision,0,re-package from raw
+IU.TATO,True,ok,3,R-22 location collision,0,re-package from raw
+IU.TBT,True,ok,0,,0,none needed
+IU.TEIG,True,ok,3,R-22 location collision,0,re-package from raw
+IU.TIXI,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+IU.TRQA,True,ok,3,R-22 location collision,0,re-package from raw
+IU.ULN,True,ok,3,R-22 location collision,0,re-package from raw
+IU.XMAS,True,ok,1,R-22 location collision,0,re-package from raw
+IU.YAK,True,ok,3,R-22 location collision,0,re-package from raw
+IU.YSS,True,ok,3,R-22 location collision,0,re-package from raw
+JM.CVJB,True,ok,1,,0,none needed
+JM.YHJB,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+JP.ASAJ,True,ok,2,,0,none needed
+JP.CBIJ,True,ok,2,,0,none needed
+JP.JEW,True,ok,3,,0,none needed
+JP.JGF,True,ok,3,,0,none needed
+JP.JHJ2,True,ok,4,,0,none needed
+JP.JHS,True,ok,1,,0,none needed
+JP.JMJ2,True,ok,1,,0,none needed
+JP.JMM,True,ok,3,,0,none needed
+JP.JMN,True,ok,3,,0,none needed
+JP.JMZ,True,ok,3,,0,none needed
+JP.JNU,True,ok,4,,0,none needed
+JP.JOW,True,ok,4,,0,none needed
+JP.JSD,True,ok,3,,0,none needed
+JP.JSU,True,ok,3,,0,none needed
+JP.JTM,True,ok,2,,0,none needed
+JP.JTU,True,ok,3,,0,none needed
+JP.JWT,True,ok,3,,0,none needed
+JW.BRR,True,ok,1,,0,none needed
+K5.MONG,True,ok,1,,0,none needed
+KG.TJN,True,ok,1,,0,none needed
+KN.ULHL,True,ok,3,,0,none needed
+KO.DKL,False,,1,never packaged,0,re-package from raw
+KO.ELL,True,ok,1,,0,none needed
+KO.KARS,True,ok,3,,0,none needed
+KP.UPNV,True,ok,3,R-19 units=counts,7540,re-package from raw
+KR.BTK,True,ok,3,R-19 units=counts,254,re-package from raw
+KR.SFK,True,ok,3,,0,none needed
+KR.TRKS,True,ok,3,,0,none needed
+KS.SH2B,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+KW.MIB,False,,1,never packaged,0,re-package from raw
+KY.LLKY,True,ok,1,R-22 location collision,0,re-package from raw
+KZ.AB06,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+KZ.CHKZ6,True,ok,1,,0,none needed
+KZ.MAKZ,True,ok,3,R-19 units=counts,2061,re-package from raw
+KZ.OTUK,False,,1,never packaged,0,re-package from raw
+LD.FRNY,True,ok,1,,0,none needed
+LO.LOBA2,True,ok,1,,0,none needed
+M8.AI45,True,ok,0,,0,none needed
+M8.AM37,True,ok,0,,0,none needed
+M8.AQ41,True,ok,0,,0,none needed
+M8.AU41,True,ok,0,,0,none needed
+M8.AU52,True,ok,0,,0,none needed
+M8.AY41,True,ok,0,,0,none needed
+M8.AY52,True,ok,1,,0,none needed
+M8.BK45,True,ok,0,,0,none needed
+M8.MOGAR,False,,1,never packaged,0,re-package from raw
+M8.MUKOZ,True,ok,1,,0,none needed
+M8.RUGBY,True,ok,0,,0,none needed
+M8.TEFOZ,True,ok,0,,0,none needed
+M8.WATNG,True,ok,0,,0,none needed
+MB.HRY,True,ok,1,R-22 location collision,0,re-package from raw
+MG.JRQG,True,ok,1,,0,none needed
+MH.P0006,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0007,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0008,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0009,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0010,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0011,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0012,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0013,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0016,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0017,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0018,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0019,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0020,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0021,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0022,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0023,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0024,False,,0,never packaged,0,BLOCKED: re-download only
+MH.P0025,False,,0,never packaged,0,BLOCKED: re-download only
+MM.KTN,True,ok,0,,0,none needed
+MM.MDY,False,,1,never packaged,0,re-package from raw
+MM.NGU,True,ok,1,,0,none needed
+MM.SIM,True,ok,1,,0,none needed
+MM.TGI,True,ok,1,,0,none needed
+MM.YGN,True,ok,0,,0,none needed
+MN.BNI,True,ok,3,,0,none needed
+MN.CLTB,True,ok,0,,0,none needed
+MN.DIVS,True,ok,1,,0,none needed
+MN.GFA,True,ok,0,,0,none needed
+MN.KEG,True,ok,3,,0,none needed
+MN.MEB,True,ok,3,,0,none needed
+MN.PDG,True,ok,3,R-19 units=counts,3515,re-package from raw
+MN.RTC,True,ok,3,,0,none needed
+MN.VSL,True,ok,3,,0,none needed
+MN.VTS,True,ok,3,,0,none needed
+MN.WDD,True,ok,3,,0,none needed
+MP.AMR2,True,ok,1,,0,none needed
+MP.ANB2,True,ok,1,,0,none needed
+MP.DHK1,True,ok,1,,0,none needed
+MP.KAR2,False,,0,never packaged,0,BLOCKED: re-download only
+MP.KUT1,False,,0,never packaged,0,BLOCKED: re-download only
+MP.SAM2,True,ok,1,,0,none needed
+MP.SLY1,False,,0,never packaged,0,BLOCKED: re-download only
+MR.MRIV,False,,1,never packaged,0,re-package from raw
+MU.OXBV,True,ok,0,,0,none needed
+MU.OXET,True,ok,0,,0,none needed
+MU.OXNC,True,ok,0,,0,none needed
+MX.HPIG,True,ok,0,,0,none needed
+MX.MOIG,True,ok,0,,0,none needed
+MX.ZAIG,True,ok,0,,0,none needed
+MY.KOM,True,ok,3,,0,none needed
+MY.KSM,True,ok,3,,0,none needed
+MY.KUM,True,ok,1,,0,none needed
+MY.SBM,True,ok,3,,0,none needed
+MZ.MOCU,True,ok,1,,0,none needed
+N4.060A,True,ok,2,R-22 location collision,0,re-package from raw
+N4.237B,True,ok,1,,0,none needed
+N4.250A,True,ok,1,R-22 location collision,0,re-package from raw
+N4.257A,True,ok,2,R-19 units=counts; R-22 location collision,4948,re-package from raw
+N4.441B,True,ok,1,R-22 location collision,0,re-package from raw
+N4.553A,True,ok,1,,0,none needed
+N4.ABTX,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+N4.E62A,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+N4.G62A,True,ok,1,,0,none needed
+N4.G65A,True,ok,3,R-22 location collision,0,re-package from raw
+N4.K31B,True,ok,1,,0,none needed
+N4.K43A,True,ok,2,R-19 units=counts,119,re-package from raw
+N4.K50A,True,ok,2,R-22 location collision,0,re-package from raw
+N4.L34B,True,ok,2,R-19 units=counts; R-22 location collision,5550,re-package from raw
+N4.L48A,True,ok,1,,0,none needed
+N4.N41A,True,ok,2,R-19 units=counts,5544,re-package from raw
+N4.P38B,True,ok,2,R-19 units=counts; R-22 location collision,5560,re-package from raw
+N4.P48A,True,ok,2,R-22 location collision,0,re-package from raw
+N4.P51A,True,ok,2,,0,none needed
+N4.R32B,True,ok,1,R-19 units=counts; R-22 location collision,5486,re-package from raw
+N4.R40B,True,ok,2,R-19 units=counts; R-22 location collision,4806,re-package from raw
+N4.R50A,True,ok,1,R-22 location collision,0,re-package from raw
+N4.R53A,True,ok,2,,0,none needed
+N4.R61A,True,ok,1,R-22 location collision,0,re-package from raw
+N4.V51A,True,ok,3,,0,none needed
+N4.V58A,True,ok,1,R-22 location collision,0,re-package from raw
+N4.V61A,True,ok,1,R-22 location collision,0,re-package from raw
+N4.X48A,True,ok,1,R-19 units=counts,11068,re-package from raw
+N4.Y45B,True,ok,1,,0,none needed
+N4.Y60A,True,ok,2,R-22 location collision,0,re-package from raw
+N4.Z38B,True,ok,2,R-22 location collision,0,re-package from raw
+NB.AGBR,False,,1,never packaged,0,re-package from raw
+NB.OCBR,False,,1,never packaged,0,re-package from raw
+NB.PFBR,False,,1,never packaged,0,re-package from raw
+NB.SBBR,False,,1,never packaged,0,re-package from raw
+NI.ZOU2,True,ok,1,,0,none needed
+NJ.KAD,True,ok,0,,0,none needed
+NJ.TORO,False,,1,never packaged,0,re-package from raw
+NL.HGN,True,ok,1,R-19 units=counts; R-22 location collision,12984,re-package from raw
+NM.CLTN,True,ok,1,,0,none needed
+NM.EUAL,True,ok,1,,0,none needed
+NM.WADM,True,ok,1,"units:displacement[V-derived, not rescaled]",1736,re-package from raw
+NN.DIX,False,,1,never packaged,0,re-package from raw
+NN.RUB,True,ok,1,,0,none needed
+NN.SLVR,True,ok,1,,0,none needed
+NO.JMIC,True,ok,1,R-22 location collision,0,re-package from raw
+NQ.SANFE,False,,0,never packaged,0,BLOCKED: re-download only
+NR.NE215,True,ok,0,,0,none needed
+NR.NE74,True,ok,0,,0,none needed
+NR.NE75,True,ok,1,,0,none needed
+NR.NE78,True,ok,0,,0,none needed
+NR.NE79,True,ok,0,,0,none needed
+NR.NE80,True,ok,0,,0,none needed
+NR.NE81,True,ok,0,,0,none needed
+NR.NE82,True,ok,0,,0,none needed
+NR.NE83,True,ok,0,,0,none needed
+NU.BILN,True,ok,2,D-2 unreadable block,5,re-package from raw
+NU.CSGN,True,ok,4,R-22 location collision,0,re-package from raw
+NU.ESPN,True,ok,4,,0,none needed
+NU.SIUN,True,ok,2,D-2 unreadable block,1,re-package from raw
+NV.NCBC,True,ok,1,,0,none needed
+NY.MAYO,True,ok,1,,0,none needed
+NY.TGTN,False,,1,never packaged,0,re-package from raw
+NY.WGLY,False,,1,never packaged,0,re-package from raw
+NZ.URZ,True,ok,0,,0,none needed
+O2.SC12,True,ok,1,D-2 unreadable block,1,re-package from raw
+OH.CROH,True,ok,1,,0,none needed
+OK.HEWI,True,ok,1,,0,none needed
+OK.OKCFA,True,ok,1,,0,none needed
+OK.RLO2,True,ok,1,,0,none needed
+OK.WILB,True,ok,1,,0,none needed
+ON.ABR01,False,,2,never packaged,0,re-package from raw
+ON.ALF01,False,,2,never packaged,0,re-package from raw
+ON.ANA01,True,ok,2,,0,none needed
+ON.GDU01,True,ok,2,,0,none needed
+ON.NAN01,False,,2,never packaged,0,re-package from raw
+ON.PET01,False,excluded_no_admissible_channels,2,every channel failed admission (no metre data),0,re-package from raw
+ON.RIB01,False,,2,never packaged,0,re-package from raw
+ON.TER01,False,,2,never packaged,0,re-package from raw
+ON.TIJ01,False,excluded_no_admissible_channels,2,every channel failed admission (no metre data),0,re-package from raw
+ON.VAS01,False,,2,never packaged,0,re-package from raw
+OV.CCOL,False,,2,never packaged,0,re-package from raw
+OZ.AWOON,True,ok,1,,0,none needed
+OZ.BOGA,True,ok,1,,0,none needed
+OZ.CURRY,True,ok,1,,0,none needed
+OZ.DTMM,True,ok,1,,0,none needed
+OZ.GRASY,True,ok,1,R-22 location collision,0,re-package from raw
+OZ.HKER,True,ok,1,R-22 location collision,0,re-package from raw
+OZ.MARG,True,ok,1,,0,none needed
+OZ.MILD,True,ok,1,R-22 location collision,0,re-package from raw
+OZ.MRAT,True,ok,1,R-22 location collision,0,re-package from raw
+OZ.ROBE,True,ok,1,R-22 location collision,0,re-package from raw
+OZ.ROWM,True,ok,1,,0,none needed
+OZ.TOT,True,ok,1,,0,none needed
+PB.B934,True,ok,0,,0,none needed
+PB.GUAX,False,,0,never packaged,0,BLOCKED: re-download only
+PE.PAKC,False,,1,never packaged,0,re-package from raw
+PE.PBL2,False,,0,never packaged,0,BLOCKED: re-download only
+PE.PN1,False,,0,never packaged,0,BLOCKED: re-download only
+PE.PSSK,False,,1,never packaged,0,re-package from raw
+PL.BEL,True,ok,1,,0,none needed
+PL.HSPB,True,ok,1,,0,none needed
+PL.KWP,True,ok,1,,0,none needed
+PL.NIE,True,ok,1,,0,none needed
+PM.PESTR,True,ok,0,,0,none needed
+PM.PFVI,True,ok,0,,0,none needed
+PM.PMOZ,False,,1,never packaged,0,re-package from raw
+PN.PPRMH,True,ok,0,,0,none needed
+PO.ACTO,False,,1,never packaged,0,re-package from raw
+PO.KJKQ,True,ok,1,,0,none needed
+PO.LATQ,True,ok,1,D-2 unreadable block,6,re-package from raw
+PO.MATQ,True,ok,1,,0,none needed
+PO.MEDO,True,ok,1,,0,none needed
+PO.NANL,True,ok,1,,0,none needed
+PO.NWRL,True,ok,1,,0,none needed
+PQ.CMBN,True,ok,1,,0,none needed
+PQ.KLONY,True,ok,1,D-2 unreadable block,2,re-package from raw
+PQ.LHLYB,True,ok,1,,0,none needed
+PQ.NAB2,True,ok,1,D-2 unreadable block,41,re-package from raw
+PQ.NBC3,True,ok,1,,0,none needed
+PQ.NBC8,True,ok,1,,0,none needed
+PQ.RICHY,True,ok,1,,0,none needed
+PQ.TUKN,True,ok,1,,0,none needed
+PQ.ULUN,False,,1,never packaged,0,re-package from raw
+PR.IMPR,True,ok,1,,0,none needed
+PR.SNC1,False,,0,never packaged,0,BLOCKED: re-download only
+PS.CHUK,True,ok,0,,0,none needed
+PS.GTC1,False,,0,never packaged,0,BLOCKED: re-download only
+PS.JAY,True,ok,0,,0,none needed
+PS.KOR,True,ok,0,,0,none needed
+PS.MCSJ,True,ok,0,,0,none needed
+PS.PSI,True,ok,0,,0,none needed
+PS.SYO,True,ok,0,,0,none needed
+PS.TGY,True,ok,2,D-1 out-of-bounds coverage,186,re-package from raw
+PS.TSK,True,ok,3,R-19 units=counts,511,re-package from raw
+PS.VIVO,True,ok,0,,0,none needed
+QC.00877,False,,0,never packaged,0,BLOCKED: re-download only
+QZ.AKST,True,ok,1,,0,none needed
+QZ.ALGA,True,ok,0,,0,none needed
+QZ.BRZS,True,ok,1,,0,none needed
+QZ.CHM,False,,0,never packaged,0,BLOCKED: re-download only
+QZ.FDRN,True,ok,0,,0,none needed
+QZ.INDER,True,ok,0,,0,none needed
+QZ.SEM,False,,0,never packaged,0,BLOCKED: re-download only
+QZ.TDK,False,,0,never packaged,0,BLOCKED: re-download only
+QZ.USHN,True,ok,0,,0,none needed
+QZ.ZHTS,False,,1,never packaged,0,re-package from raw
+QZ.ZSN,True,ok,1,,0,none needed
+RE.BRBY3,False,,0,never packaged,0,BLOCKED: re-download only
+RM.DLV,True,ok,2,,0,none needed
+RM.SLV,True,ok,0,,0,none needed
+RM.SZP,True,ok,3,,0,none needed
+RS.RSNT,True,ok,1,,0,none needed
+RS.RSON,True,ok,0,,0,none needed
+RU.ANN,True,ok,1,,0,none needed
+RU.ERBR,True,ok,2,,0,none needed
+RU.R27,True,ok,3,,0,none needed
+RU.VSLR,True,ok,1,,0,none needed
+RV.ASHMA,True,ok,1,,0,none needed
+RV.DEDWA,True,ok,1,,0,none needed
+RV.KAKWA,False,,1,never packaged,0,re-package from raw
+RV.SWHSA,True,ok,1,,0,none needed
+S1.AUALB,True,ok,3,,0,none needed
+S1.AUALC,True,ok,3,D-2 unreadable block; R-19 units=counts,2280,re-package from raw
+S1.AUAPY,True,ok,1,,0,none needed
+S1.AUAYR,True,ok,3,,0,none needed
+S1.AUBRM,True,ok,3,R-19 units=counts,5,re-package from raw
+S1.AUBUS,True,ok,0,,0,none needed
+S1.AUCAR,True,ok,3,R-19 units=counts,12911,re-package from raw
+S1.AUCAS,True,ok,3,,0,none needed
+S1.AUCSH,True,ok,3,,0,none needed
+S1.AUDCS,True,ok,3,,0,none needed
+S1.AUDHS,True,ok,3,,0,none needed
+S1.AUGRF,True,ok,3,R-19 units=counts,1912,re-package from raw
+S1.AUHPC,True,ok,3,D-2 unreadable block,4,re-package from raw
+S1.AUJCS,True,ok,3,,0,none needed
+S1.AUKAL,True,ok,0,,0,none needed
+S1.AUKAR,True,ok,3,D-2 unreadable block; R-19 units=counts,6679,re-package from raw
+S1.AUKAT,True,ok,3,R-19 units=counts,25,re-package from raw
+S1.AUMAZ,True,ok,3,D-2 unreadable block,6,re-package from raw
+S1.AUMOU,True,ok,1,,0,none needed
+S1.AUMUL,True,ok,1,,0,none needed
+S1.AUNHS,True,ok,3,,0,none needed
+S1.AUPHS,True,ok,3,,0,none needed
+S1.AUROX,True,ok,3,,0,none needed
+S1.AUTAR,True,ok,3,,0,none needed
+S1.AUTKS,True,ok,3,,0,none needed
+S1.AUUHS,True,ok,3,,0,none needed
+SC.DAG,True,ok,1,R-22 location collision,0,re-package from raw
+SN.AMD,True,ok,1,,0,none needed
+SN.WG02,True,ok,1,,0,none needed
+SP.DFORK,True,ok,3,,0,none needed
+SR.BCAO,True,ok,0,,0,none needed
+SR.MAIO,True,ok,0,,0,none needed
+SR.NWAO,True,ok,1,,0,none needed
+SV.RBDL,True,ok,2,,0,none needed
+TA.A10A,True,ok,0,,0,none needed
+TA.B13A,True,ok,1,,0,none needed
+TA.B15A,True,ok,1,,0,none needed
+TA.B18A,True,ok,1,,0,none needed
+TA.B21A,True,ok,1,,0,none needed
+TA.B33A,True,ok,1,,0,none needed
+TA.C06A,True,ok,1,,0,none needed
+TA.C09A,True,ok,1,,0,none needed
+TA.C11A,True,ok,1,,0,none needed
+TA.E41A,True,ok,1,,0,none needed
+TA.F34A,True,ok,1,,0,none needed
+TA.F39A,True,ok,1,,0,none needed
+TA.F44A,True,ok,1,,0,none needed
+TA.G16A,True,ok,1,,0,none needed
+TA.G18A,True,ok,1,,0,none needed
+TA.G42A,True,ok,1,,0,none needed
+TA.I11A,True,ok,0,,0,none needed
+TA.I40A,True,ok,1,,0,none needed
+TA.J36A,True,ok,1,,0,none needed
+TA.J45A,True,ok,1,,0,none needed
+TA.J48A,True,ok,1,,0,none needed
+TA.J59A,True,ok,1,,0,none needed
+TA.K20A,True,ok,1,,0,none needed
+TA.L39A,True,ok,1,,0,none needed
+TA.L41A,True,ok,1,,0,none needed
+TA.M43A,True,ok,1,,0,none needed
+TA.N49A,True,ok,1,,0,none needed
+TA.N63A,True,ok,1,,0,none needed
+TA.O36A,True,ok,1,,0,none needed
+TA.O61A,True,ok,1,,0,none needed
+TA.Q42A,True,ok,1,,0,none needed
+TA.Q56A,True,ok,1,,0,none needed
+TA.R37A,True,ok,1,,0,none needed
+TA.S56A,True,ok,1,,0,none needed
+TA.T39A,True,ok,1,,0,none needed
+TA.Z50A,True,ok,1,,0,none needed
+TA.Z58A,True,ok,1,,0,none needed
+TC.ICC3,True,ok,2,,0,none needed
+TC.TRT1,True,ok,1,,0,none needed
+TD.TD009,True,ok,1,,0,none needed
+TJ.CHGR,True,ok,1,,0,none needed
+TJ.GEZN,True,ok,1,,0,none needed
+TJ.MANEM,True,ok,1,R-22 location collision,0,re-package from raw
+TJ.MURGB,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+TJ.SHAA,False,,1,never packaged,0,re-package from raw
+TM.CHBT,True,ok,3,R-19 units=counts,3288,re-package from raw
+TM.CMAI,True,ok,3,,0,none needed
+TM.CRAI,True,ok,1,,0,none needed
+TM.LOEI,True,ok,1,,0,none needed
+TM.NAYO,True,ok,3,,0,none needed
+TM.NONG,True,ok,3,,0,none needed
+TM.PANO,True,ok,3,R-19 units=counts,136,re-package from raw
+TM.PHRA,True,ok,3,R-19 units=counts,2949,re-package from raw
+TM.PRAC,True,ok,1,,0,none needed
+TM.SKLT,True,ok,3,,0,none needed
+TM.SRDT,True,ok,1,D-2 unreadable block,12,re-package from raw
+TM.SRIT,True,ok,3,,0,none needed
+TM.UBPT,True,ok,3,,0,none needed
+TO.CARR,True,ok,1,R-22 location collision,0,re-package from raw
+TO.CC08,True,ok,1,,0,none needed
+TO.EGIP,True,ok,1,R-22 location collision,0,re-package from raw
+TO.MONT,True,ok,1,R-22 location collision,0,re-package from raw
+TO.MULU,True,ok,1,R-22 location collision,0,re-package from raw
+TO.PE03,True,ok,2,,0,none needed
+TO.PG01,True,ok,2,,0,none needed
+TO.PG20,True,ok,2,,0,none needed
+TO.PH20,True,ok,2,,0,none needed
+TO.SAFR,True,ok,1,R-22 location collision,0,re-package from raw
+TR.DLPL,True,ok,4,,0,none needed
+TR.TOSP,True,ok,1,,0,none needed
+TT.TAMR,True,ok,3,,0,none needed
+TT.TATN,True,ok,3,R-19 units=counts,4265,re-package from raw
+TT.THTN,True,ok,3,,0,none needed
+TW.KMNB,True,ok,0,,0,none needed
+TW.MATB,True,ok,0,,0,none needed
+TW.VDOS,True,ok,1,,0,none needed
+TW.VNAS,True,ok,1,,0,none needed
+TX.435B,True,ok,3,,0,none needed
+TX.BRDY,True,ok,1,,0,none needed
+TX.DKNS,True,ok,1,,0,none needed
+TX.ELG6,False,,0,never packaged,0,BLOCKED: re-download only
+TX.MLDN,True,ok,1,,0,none needed
+TX.PB07,True,ok,1,,0,none needed
+UK.STED,True,ok,3,,0,none needed
+UO.LAIR,True,ok,1,,0,none needed
+UO.RSBO,True,ok,1,,0,none needed
+UO.TOMA,False,,0,never packaged,0,BLOCKED: re-download only
+US.AMTX,True,ok,3,R-22 location collision,0,re-package from raw
+US.DGMT,True,ok,3,R-22 location collision,0,re-package from raw
+US.DUG,True,ok,1,R-22 location collision,0,re-package from raw
+US.ECSD,True,ok,3,R-22 location collision,0,re-package from raw
+US.GLMI,True,ok,1,R-22 location collision,0,re-package from raw
+US.HAWA,True,ok,3,R-22 location collision,0,re-package from raw
+US.JCT,True,ok,1,R-22 location collision,0,re-package from raw
+US.KNB,True,ok,3,,0,none needed
+US.KSU1,True,ok,1,R-22 location collision,0,re-package from raw
+US.LAO,True,ok,1,R-22 location collision,0,re-package from raw
+US.MSO,True,ok,1,R-22 location collision,0,re-package from raw
+US.MVCO,True,ok,3,R-22 location collision,0,re-package from raw
+US.OGNE,True,ok,1,R-22 location collision,0,re-package from raw
+US.VBMS,True,ok,1,R-22 location collision,0,re-package from raw
+UU.BSUT,True,ok,1,R-22 location collision,0,re-package from raw
+UU.CVRU,True,ok,1,R-22 location collision,0,re-package from raw
+UU.HVU,True,ok,1,R-22 location collision,0,re-package from raw
+UU.PSUT,True,ok,1,R-22 location collision,0,re-package from raw
+UU.RDMU,True,ok,1,R-22 location collision,0,re-package from raw
+VE.BAUV,True,ok,1,,0,none needed
+VE.CAIV,True,ok,2,,0,none needed
+VE.ELOV,True,ok,2,,0,none needed
+VE.GUNV,True,ok,2,,0,none needed
+VE.IMOV,True,ok,2,,0,none needed
+VE.JACV,False,,1,never packaged,0,re-package from raw
+VE.LUEV,True,ok,2,,0,none needed
+VE.PAYV,True,ok,2,,0,none needed
+VE.RIOV,True,ok,2,,0,none needed
+VU.RTV,True,ok,1,,0,none needed
+WF.SPG,True,ok,1,,0,none needed
+WI.SLBI,True,ok,2,,0,none needed
+WM.UCM,True,ok,1,,0,none needed
+WU.TOBO,True,ok,1,,0,none needed
+WY.YHR,True,ok,1,,0,none needed
+X1.LW2,False,,0,never packaged,0,BLOCKED: re-download only
+X1.NKF01,True,ok,1,,0,none needed
+X2.260,True,ok,0,,0,none needed
+X2.281,True,ok,0,,0,none needed
+X2.CRAT,True,ok,1,,0,none needed
+X2.PG1,True,ok,1,,0,none needed
+X3.OBS01,False,,0,never packaged,0,BLOCKED: re-download only
+X4.A01,True,ok,1,,0,none needed
+X4.A07,True,ok,0,,0,none needed
+X4.C13,True,ok,3,,0,none needed
+X4.D08,True,ok,1,,0,none needed
+X4.D11,True,ok,0,,0,none needed
+X4.D26,True,ok,0,,0,none needed
+X4.F06,True,ok,0,,0,none needed
+X4.GS01,True,ok,3,,0,none needed
+X4.GS09,True,ok,3,,0,none needed
+X4.GS12,True,ok,3,,0,none needed
+X4.GS18,True,ok,3,,0,none needed
+X4.H01,True,ok,3,,0,none needed
+X4.H05,True,ok,3,,0,none needed
+X4.H13,True,ok,3,,0,none needed
+X4.H19,True,ok,3,,0,none needed
+X4.H22,True,ok,3,,0,none needed
+X4.LR13,True,ok,0,,0,none needed
+X5.CHIN,True,ok,3,,0,none needed
+X5.CTSN,True,ok,3,R-19 units=counts,358,re-package from raw
+X5.JENN,True,ok,3,,0,none needed
+X5.KIMN,True,ok,3,,0,none needed
+X5.MARN,True,ok,3,,0,none needed
+X5.MNGN,True,ok,3,R-19 units=counts,386,re-package from raw
+X5.NOTN,True,ok,1,,0,none needed
+X5.PNGN,True,ok,3,,0,none needed
+X5.SHMN,True,ok,3,R-19 units=counts,400,re-package from raw
+X6.DEAD,True,ok,1,,0,none needed
+X6.NS10,True,ok,2,,0,none needed
+X6.RB1,False,,0,never packaged,0,BLOCKED: re-download only
+X7.MC06,False,,0,never packaged,0,BLOCKED: re-download only
+X7.MC14,False,,0,never packaged,0,BLOCKED: re-download only
+X7.WA33,True,ok,1,,0,none needed
+X8.COSY,True,ok,1,,0,none needed
+X8.QM38,True,ok,0,,0,none needed
+X8.QM58,True,ok,0,,0,none needed
+X8.QM76,True,ok,0,,0,none needed
+X8.QM90,True,ok,0,,0,none needed
+X8.QMM5,True,ok,0,,0,none needed
+X9.BB240,False,,1,never packaged,0,re-package from raw
+X9.BB420,True,ok,0,,0,none needed
+X9.T2S4A,False,,0,never packaged,0,BLOCKED: re-download only
+X9.YA03,True,ok,1,,0,none needed
+XA.AX08,True,ok,0,,0,none needed
+XA.CHUK,True,ok,0,,0,none needed
+XA.EP15,True,ok,0,,0,none needed
+XA.GP03,True,ok,0,,0,none needed
+XA.MM01,True,ok,2,,0,none needed
+XA.O07H,True,ok,2,,0,none needed
+XA.S11,False,,0,never packaged,0,BLOCKED: re-download only
+XA.S12,True,ok,1,R-22 location collision,0,re-package from raw
+XA.S14,True,ok,1,D-1 out-of-bounds coverage; R-22 location collision,441,re-package from raw
+XA.S15,False,,1,never packaged,0,re-package from raw
+XA.S16,True,ok,1,D-1 out-of-bounds coverage; R-22 location collision,351,re-package from raw
+XA.SA01,True,ok,0,,0,none needed
+XA.SA03,True,ok,0,,0,none needed
+XA.SA04,True,ok,0,,0,none needed
+XA.SA10,True,ok,0,,0,none needed
+XA.SA18,True,ok,1,,0,none needed
+XA.SA20,True,ok,1,,0,none needed
+XA.SA26,True,ok,0,,0,none needed
+XA.SA29,False,excluded_no_admissible_channels,0,every channel failed admission (no metre data),0,BLOCKED: re-download only
+XA.SA35,True,ok,0,,0,none needed
+XA.SA38,True,ok,1,,0,none needed
+XA.SA60,True,ok,0,,0,none needed
+XA.SA64,True,ok,0,,0,none needed
+XA.SA71,True,ok,0,,0,none needed
+XA.SA73,True,ok,0,,0,none needed
+XA.SA76,True,ok,1,,0,none needed
+XA.SA80,True,ok,0,,0,none needed
+XA.SA81,True,ok,0,,0,none needed
+XB.ALIE5,True,ok,1,,0,none needed
+XB.CHAZ,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XB.CM01,True,ok,1,,0,none needed
+XB.CM02,True,ok,1,,0,none needed
+XB.CM03,True,ok,1,,0,none needed
+XB.CM06,True,ok,1,,0,none needed
+XB.CM11,True,ok,1,,0,none needed
+XB.CM16,True,ok,1,,0,none needed
+XB.CM17,True,ok,1,,0,none needed
+XB.CM24,True,ok,1,,0,none needed
+XB.CM27,True,ok,1,,0,none needed
+XB.CM29,True,ok,1,,0,none needed
+XB.CM31,True,ok,1,,0,none needed
+XB.ELEF,True,ok,1,R-22 location collision,0,re-package from raw
+XB.FREI,True,ok,1,R-22 location collision,0,re-package from raw
+XB.HAMB,True,ok,1,R-22 location collision,0,re-package from raw
+XB.HT12,False,,0,never packaged,0,BLOCKED: re-download only
+XB.KAPU,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XB.KDVU,True,ok,2,,0,none needed
+XB.LOWI,True,ok,1,,0,none needed
+XB.NIUE,True,ok,0,,0,none needed
+XB.NRT6,False,,0,never packaged,0,BLOCKED: re-download only
+XB.PAPL,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XB.PM04,True,ok,3,,0,none needed
+XB.PM18,True,ok,1,,0,none needed
+XB.PM25,True,ok,1,,0,none needed
+XB.PM35,True,ok,1,,0,none needed
+XB.POP2,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XB.PS16,True,ok,3,,0,none needed
+XB.PS37,True,ok,1,,0,none needed
+XB.PS57,True,ok,0,,0,none needed
+XC.AMDO,True,ok,3,,0,none needed
+XC.FL014,False,,0,never packaged,0,BLOCKED: re-download only
+XC.FL022,False,,0,never packaged,0,BLOCKED: re-download only
+XC.MAQI,True,ok,3,,0,none needed
+XC.NB08,True,ok,1,,0,none needed
+XC.NV009,True,ok,1,,0,none needed
+XC.NV012,True,ok,1,,0,none needed
+XC.OR061,True,ok,1,,0,none needed
+XC.OR088,True,ok,0,,0,none needed
+XC.OR100,True,ok,0,,0,none needed
+XD.C02,True,ok,1,,0,none needed
+XD.DCD,True,ok,1,,0,none needed
+XD.DELB,True,ok,1,,0,none needed
+XD.EBM,True,ok,1,,0,none needed
+XD.HALE,True,ok,0,,0,none needed
+XD.HOT16,True,ok,1,R-19 units=counts; R-22 location collision,1660,re-package from raw
+XD.HOT28,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XD.INZA,True,ok,0,,0,none needed
+XD.JYG,True,ok,1,,0,none needed
+XD.KIBA,True,ok,0,,0,none needed
+XD.KOMO,True,ok,0,,0,none needed
+XD.KUL2,True,ok,1,,0,none needed
+XD.MISC,True,ok,1,,0,none needed
+XD.PSP03,False,,0,never packaged,0,BLOCKED: re-download only
+XD.RUNG,True,ok,0,,0,none needed
+XD.SING,True,ok,0,,0,none needed
+XD.URAM,True,ok,0,,0,none needed
+XD.ZHY,True,ok,1,,0,none needed
+XE.CC07,True,ok,0,,0,none needed
+XE.CC12,True,ok,0,,0,none needed
+XE.CRUZ,True,ok,1,,0,none needed
+XE.EC01,True,ok,0,,0,none needed
+XE.EE02,True,ok,0,,0,none needed
+XE.EE04,True,ok,0,,0,none needed
+XE.ES03,True,ok,1,,0,none needed
+XE.ES11,True,ok,1,,0,none needed
+XE.ES18,True,ok,1,,0,none needed
+XE.ES19,True,ok,1,,0,none needed
+XE.ES28,True,ok,1,,0,none needed
+XE.ES31,True,ok,1,,0,none needed
+XE.LAJO,True,ok,1,,0,none needed
+XE.PACH,True,ok,1,,0,none needed
+XE.RAUL,True,ok,1,,0,none needed
+XE.ROSL,True,ok,1,,0,none needed
+XE.SALI,True,ok,2,,0,none needed
+XE.SNP22,True,ok,1,,0,none needed
+XE.SNPG9,True,ok,1,R-22 location collision,0,re-package from raw
+XE.UYUN,True,ok,1,,0,none needed
+XE.WC02,True,ok,1,,0,none needed
+XE.WW01,True,ok,0,,0,none needed
+XE.WW03,True,ok,1,,0,none needed
+XF.B01,True,ok,1,,0,none needed
+XF.B18,True,ok,1,,0,none needed
+XF.DN3C,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XF.E06,False,,0,never packaged,0,BLOCKED: re-download only
+XF.ET14,False,,0,never packaged,0,BLOCKED: re-download only
+XF.GOAT,True,ok,0,,0,none needed
+XF.H0650,True,ok,1,R-22 location collision,0,re-package from raw
+XF.H1210,True,ok,1,R-22 location collision,0,re-package from raw
+XF.H1415,True,ok,1,R-22 location collision,0,re-package from raw
+XF.H1630,True,ok,1,R-22 location collision,0,re-package from raw
+XF.L02,False,,0,never packaged,0,BLOCKED: re-download only
+XF.MA28,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+XF.MA36,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+XF.MA40,True,ok,1,R-22 location collision,0,re-package from raw
+XF.MA66,True,ok,0,R-22 location collision,0,BLOCKED: re-download only
+XF.NE1,True,ok,1,,0,none needed
+XF.NE2,True,ok,3,,0,none needed
+XF.NE3,True,ok,3,,0,none needed
+XF.NE4,True,ok,0,,0,none needed
+XF.NE5,True,ok,3,,0,none needed
+XF.NE6,True,ok,2,,0,none needed
+XF.NG010,True,ok,1,,0,none needed
+XF.NJANA,True,ok,1,,0,none needed
+XF.NP100,True,ok,1,,0,none needed
+XF.STC5,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XG.BYBT,True,ok,1,,0,none needed
+XG.CES,True,ok,1,R-22 location collision,0,re-package from raw
+XG.DGSU,True,ok,1,,0,none needed
+XG.ELSH,False,,1,never packaged,0,re-package from raw
+XG.ERGN,True,ok,1,,0,none needed
+XG.HUB03,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XG.KTLN,True,ok,1,,0,none needed
+XG.MJPU,False,,1,never packaged,0,re-package from raw
+XG.MSDY,True,ok,1,,0,none needed
+XG.SAB01,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XG.SQUAN,True,ok,1,R-22 location collision,0,re-package from raw
+XG.WSG,True,ok,1,R-22 location collision,0,re-package from raw
+XG.XZHOU,True,ok,1,,0,none needed
+XH.DR02,True,ok,3,,0,none needed
+XH.DR15,False,,0,never packaged,0,BLOCKED: re-download only
+XH.DR16,True,ok,3,,0,none needed
+XH.ESP03,True,ok,2,,0,none needed
+XH.KUL,True,ok,1,,0,none needed
+XH.RS02,True,ok,3,,0,none needed
+XH.RS06,True,ok,1,R-22 location collision,0,re-package from raw
+XH.RS08,False,,1,never packaged,0,re-package from raw
+XH.RS10,True,ok,3,,0,none needed
+XH.RS12,False,,1,never packaged,0,re-package from raw
+XH.RS15,True,ok,1,,0,none needed
+XH.RS17,True,ok,1,,0,none needed
+XH.RTS,True,ok,1,,0,none needed
+XH.S22,True,ok,1,,0,none needed
+XI.AFIF,True,ok,3,,0,none needed
+XI.CHEF,True,ok,1,,0,none needed
+XI.CX111,True,ok,1,,0,none needed
+XI.D55,False,,0,never packaged,0,BLOCKED: re-download only
+XI.DHAA,True,ok,1,,0,none needed
+XI.HALM,True,ok,1,,0,none needed
+XI.HOSA,True,ok,1,,0,none needed
+XI.KITU,True,ok,1,,0,none needed
+XI.KR42,True,ok,1,,0,none needed
+XI.NDEI,True,ok,1,,0,none needed
+XI.RANI,True,ok,0,,0,none needed
+XI.RIYD,False,excluded_no_admissible_channels,0,every channel failed admission (no metre data),0,BLOCKED: re-download only
+XI.SC04,True,ok,0,,0,none needed
+XI.SC09,True,ok,3,,0,none needed
+XI.SC10,True,ok,3,,0,none needed
+XI.SC14,True,ok,0,,0,none needed
+XI.SM37,True,ok,0,,0,none needed
+XI.SN44,True,ok,1,,0,none needed
+XI.SODA,True,ok,1,,0,none needed
+XI.TAIF,True,ok,0,,0,none needed
+XI.TANG,True,ok,1,,0,none needed
+XI.UQSK,True,ok,0,,0,none needed
+XJ.APA,True,ok,0,,0,none needed
+XJ.BNG,True,ok,1,,0,none needed
+XJ.E40,True,ok,1,,0,none needed
+XJ.ESS,True,ok,0,,0,none needed
+XJ.KGB,True,ok,0,,0,none needed
+XJ.LN25,True,ok,3,,0,none needed
+XJ.OSO,True,ok,0,,0,none needed
+XJ.PAN,True,ok,3,,0,none needed
+XJ.PZT,True,ok,0,,0,none needed
+XJ.SBL,True,ok,0,,0,none needed
+XJ.SHO,True,ok,1,,0,none needed
+XJ.SNOW,True,ok,1,,0,none needed
+XJ.TIG,True,ok,0,,0,none needed
+XJ.TKI,True,ok,0,,0,none needed
+XJ.ZUP,True,ok,0,,0,none needed
+XK.5190,True,ok,0,,0,none needed
+XK.B04KH,True,ok,2,,0,none needed
+XK.B07DX,True,ok,3,,0,none needed
+XK.B17CI,True,ok,1,,0,none needed
+XK.HOYT,True,ok,1,,0,none needed
+XK.NOVR,True,ok,1,,0,none needed
+XK.Q05MJ,True,ok,0,,0,none needed
+XK.Q07MR,True,ok,1,,0,none needed
+XK.UT65,True,ok,1,R-22 location collision,0,re-package from raw
+XK.W02NB,True,ok,1,,0,none needed
+XK.W10LW,True,ok,0,,0,none needed
+XK.W12MB,True,ok,1,,0,none needed
+XK.W15SS,True,ok,1,,0,none needed
+XK.Z04NN,True,ok,3,,0,none needed
+XK.Z09CG,True,ok,1,,0,none needed
+XL.AT04,True,ok,1,,0,none needed
+XL.AT13,True,ok,0,,0,none needed
+XL.HD03,True,ok,0,,0,none needed
+XL.HD09,True,ok,0,,0,none needed
+XL.HD21,False,,1,never packaged,0,re-package from raw
+XL.HD25,False,,1,never packaged,0,re-package from raw
+XL.HD41,True,ok,0,,0,none needed
+XL.HD48,True,ok,0,,0,none needed
+XL.HD54,True,ok,1,,0,none needed
+XL.HD68,False,,1,never packaged,0,re-package from raw
+XL.HD72,False,,1,never packaged,0,re-package from raw
+XL.HD73,True,ok,0,,0,none needed
+XL.HD74,True,ok,0,,0,none needed
+XL.HD75,True,ok,1,,0,none needed
+XL.HMP,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XL.HV10,True,ok,0,,0,none needed
+XL.KITT2,True,ok,0,,0,none needed
+XL.MG06,True,ok,1,,0,none needed
+XM.1026,True,ok,1,,0,none needed
+XM.1346,True,ok,1,,0,none needed
+XM.A106,True,ok,0,,0,none needed
+XM.ANB03,True,ok,2,,0,none needed
+XM.ANB07,True,ok,2,,0,none needed
+XM.ANB09,True,ok,1,,0,none needed
+XM.ANB10,True,ok,1,,0,none needed
+XM.ANB11,True,ok,1,,0,none needed
+XM.ANB16,True,ok,1,,0,none needed
+XM.ANB17,True,ok,1,,0,none needed
+XM.ANB18,True,ok,2,,0,none needed
+XM.ANB19,True,ok,1,,0,none needed
+XM.ANB20,True,ok,1,,0,none needed
+XM.ASB04,True,ok,1,,0,none needed
+XM.ASB06,True,ok,1,,0,none needed
+XM.ASB08,True,ok,2,,0,none needed
+XM.ASB11,True,ok,1,,0,none needed
+XM.ASB13,True,ok,2,,0,none needed
+XM.ASB19,True,ok,1,,0,none needed
+XM.ASB20,True,ok,2,,0,none needed
+XM.ASB22,True,ok,1,,0,none needed
+XM.CB01,True,ok,1,,0,none needed
+XM.CB22,True,ok,1,,0,none needed
+XM.HB01,True,ok,1,,0,none needed
+XM.NM24,True,ok,1,,0,none needed
+XM.NM32,True,ok,1,,0,none needed
+XM.UT52,True,ok,1,,0,none needed
+XN.A01,True,ok,1,,0,none needed
+XN.A06,True,ok,1,,0,none needed
+XN.A16,True,ok,1,,0,none needed
+XN.B07,True,ok,1,,0,none needed
+XN.B11,True,ok,1,,0,none needed
+XN.B15,True,ok,1,,0,none needed
+XN.BABAY,False,,0,never packaged,0,BLOCKED: re-download only
+XN.BC03,True,ok,1,,0,none needed
+XN.NUMFO,False,,0,never packaged,0,BLOCKED: re-download only
+XN.SARMI,False,,0,never packaged,0,BLOCKED: re-download only
+XO.EP16,True,ok,1,,0,none needed
+XO.EP23,True,ok,0,,0,none needed
+XO.ET20,True,ok,1,,0,none needed
+XO.GUA3,True,ok,1,,0,none needed
+XO.JSO2,True,ok,3,,0,none needed
+XO.KD02,True,ok,1,,0,none needed
+XO.KH56,True,ok,1,,0,none needed
+XO.LA32,True,ok,1,,0,none needed
+XO.LE17,True,ok,1,,0,none needed
+XO.MG05,True,ok,0,,0,none needed
+XO.SARI,True,ok,1,,0,none needed
+XO.SCCC,True,ok,0,,0,none needed
+XO.SOKY,True,ok,1,,0,none needed
+XO.WD49,True,ok,1,,0,none needed
+XO.WD54,False,,1,never packaged,0,re-package from raw
+XO.WD56,True,ok,1,,0,none needed
+XO.WD58,True,ok,0,,0,none needed
+XO.WD60,True,ok,1,,0,none needed
+XO.WD67,False,,1,never packaged,0,re-package from raw
+XO.WD69,True,ok,1,,0,none needed
+XO.WS72,True,ok,1,,0,none needed
+XP.DIHI,True,ok,1,,0,none needed
+XP.E006,True,ok,1,,0,none needed
+XP.E026,True,ok,1,,0,none needed
+XP.LZAE,True,ok,1,,0,none needed
+XP.MINN,True,ok,1,,0,none needed
+XP.N028,True,ok,1,,0,none needed
+XP.N044,True,ok,1,,0,none needed
+XP.N060,True,ok,1,,0,none needed
+XP.N076,True,ok,1,,0,none needed
+XP.N100,True,ok,1,,0,none needed
+XP.N116,True,ok,1,,0,none needed
+XP.N16,True,ok,0,,0,none needed
+XP.N20,True,ok,0,,0,none needed
+XP.ORTK,False,,1,never packaged,0,re-package from raw
+XP.PLTP,True,ok,1,,0,none needed
+XP.S29,True,ok,0,,0,none needed
+XP.TWRS,True,ok,0,,0,none needed
+XQ.ME10,True,ok,1,,0,none needed
+XQ.ME62,True,ok,1,,0,none needed
+XR.BA07,True,ok,0,,0,none needed
+XR.BB23,True,ok,1,,0,none needed
+XR.FA14,True,ok,1,,0,none needed
+XR.FA23,True,ok,1,,0,none needed
+XR.FA24,True,ok,1,,0,none needed
+XR.FA27,True,ok,1,,0,none needed
+XR.FG01,True,ok,0,,0,none needed
+XR.GTM,True,ok,1,,0,none needed
+XR.MS02,True,ok,0,,0,none needed
+XR.MS05,True,ok,0,,0,none needed
+XR.MS09,True,ok,0,,0,none needed
+XR.NOM,True,ok,1,,0,none needed
+XR.SC25,True,ok,0,,0,none needed
+XR.ST05,True,ok,1,R-22 location collision,0,re-package from raw
+XR.ST40,True,ok,1,,0,none needed
+XR.W1,True,ok,1,,0,none needed
+XS.I04D,True,ok,1,,0,none needed
+XS.I12D,True,ok,1,,0,none needed
+XS.I14D,True,ok,1,,0,none needed
+XS.L02A,True,ok,1,,0,none needed
+XS.L16D,True,ok,1,,0,none needed
+XS.L18D,True,ok,1,,0,none needed
+XS.L37D,True,ok,1,,0,none needed
+XS.L39D,True,ok,1,,0,none needed
+XS.N020,True,ok,1,,0,none needed
+XS.N039,True,ok,1,,0,none needed
+XS.N08,True,ok,3,,0,none needed
+XS.S009,True,ok,1,,0,none needed
+XS.S037,True,ok,1,,0,none needed
+XS.S040,True,ok,1,,0,none needed
+XS.S15D,True,ok,1,,0,none needed
+XS.S24D,True,ok,0,,0,none needed
+XS.S32D,True,ok,0,,0,none needed
+XS.S38D,True,ok,0,,0,none needed
+XT.ABPC,True,ok,4,R-22 location collision,0,re-package from raw
+XT.B151,True,ok,1,,0,none needed
+XT.CMPC,True,ok,1,R-22 location collision,0,re-package from raw
+XT.D58,True,ok,0,,0,none needed
+XT.KOS,True,ok,1,,0,none needed
+XT.LIAH,True,ok,1,,0,none needed
+XT.MHTO,True,ok,1,,0,none needed
+XT.MIPC,True,ok,4,R-22 location collision,0,re-package from raw
+XT.NAU,True,ok,1,,0,none needed
+XT.PNCH,True,ok,1,,0,none needed
+XT.PNI,True,ok,0,,0,none needed
+XT.RPPC2,True,ok,1,R-22 location collision,0,re-package from raw
+XT.SOMB,True,ok,1,,0,none needed
+XT.ST119,False,,0,never packaged,0,BLOCKED: re-download only
+XT.TAUF,True,ok,1,,0,none needed
+XU.CHTA,True,ok,0,,0,none needed
+XU.COVA,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XU.LUMA,True,ok,0,,0,none needed
+XU.MACQ,True,ok,1,,0,none needed
+XV.AMPY,True,ok,1,,0,none needed
+XV.ANLA,True,ok,3,,0,none needed
+XV.ANTS,True,ok,2,R-22 location collision,0,re-package from raw
+XV.BAND,True,ok,1,,0,none needed
+XV.BANJ,True,ok,3,,0,none needed
+XV.BITY,True,ok,1,,0,none needed
+XV.C16D,True,ok,1,,0,none needed
+XV.DGOS,True,ok,1,,0,none needed
+XV.EH,False,,0,never packaged,0,BLOCKED: re-download only
+XV.HNJO,True,ok,1,,0,none needed
+XV.HRAU,True,ok,1,,0,none needed
+XV.LAHA,True,ok,2,,0,none needed
+XV.MAHA,True,ok,2,,0,none needed
+XV.MAJA,True,ok,1,,0,none needed
+XV.MMBE,True,ok,3,,0,none needed
+XV.NAPU,True,ok,0,,0,none needed
+XV.NW140,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XV.NW300,True,ok,1,,0,none needed
+XV.SENA,True,ok,0,,0,none needed
+XV.SKOT,True,ok,1,,0,none needed
+XV.SOLA,True,ok,0,,0,none needed
+XV.SW060,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XV.TETE,True,ok,1,,0,none needed
+XV.VATO,True,ok,0,,0,none needed
+XV.VINA,True,ok,3,,0,none needed
+XV.ZOBE,True,ok,3,,0,none needed
+XW.ADEN,True,ok,3,,0,none needed
+XW.AKSU,True,ok,2,R-19 units=counts,22,re-package from raw
+XW.AMDT,True,ok,0,,0,none needed
+XW.ATUS,True,ok,0,,0,none needed
+XW.BCHU,True,ok,3,,0,none needed
+XW.DAMT,True,ok,3,,0,none needed
+XW.ESG8,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+XW.GHDI,True,ok,0,,0,none needed
+XW.KABG,True,ok,0,,0,none needed
+XW.KHA,True,ok,3,,0,none needed
+XW.KSA,True,ok,1,,0,none needed
+XW.LIRA,True,ok,2,,0,none needed
+XW.MAWI,True,ok,3,,0,none needed
+XW.MOKA,True,ok,0,,0,none needed
+XW.MUKA,True,ok,3,,0,none needed
+XW.PDG,True,ok,3,,0,none needed
+XW.SAUM,True,ok,3,,0,none needed
+XW.SAWQ,True,ok,3,,0,none needed
+XW.SIMA,True,ok,3,,0,none needed
+XW.SS20,False,,0,never packaged,0,BLOCKED: re-download only
+XW.SS21A,False,,0,never packaged,0,BLOCKED: re-download only
+XW.SS61,False,,0,never packaged,0,BLOCKED: re-download only
+XW.SUYR,True,ok,3,,0,none needed
+XW.TAMU,True,ok,3,,0,none needed
+XY.BN23,True,ok,1,,0,none needed
+XY.BS07,True,ok,1,,0,none needed
+XY.INDI,True,ok,2,,0,none needed
+XY.PACW,True,ok,0,,0,none needed
+XY.U06B,True,ok,1,,0,none needed
+XY.U54B,True,ok,1,,0,none needed
+XY.U72B,True,ok,1,,0,none needed
+XZ.S11,True,ok,3,,0,none needed
+Y1.KAEK,True,ok,0,,0,none needed
+Y1.KERK,True,ok,0,,0,none needed
+Y1.N7001,True,ok,3,,0,none needed
+Y1.N7027,True,ok,1,,0,none needed
+Y1.TURK,True,ok,0,,0,none needed
+Y2.GUGE,True,ok,0,,0,none needed
+Y2.IFM03,True,ok,0,,0,none needed
+Y2.KKVN5,True,ok,3,,0,none needed
+Y2.NOCO,True,ok,0,,0,none needed
+Y2.PURG,True,ok,0,,0,none needed
+Y2.WT06,True,ok,0,,0,none needed
+Y2.WT12,True,ok,1,,0,none needed
+Y3.CROE,True,ok,1,,0,none needed
+Y3.MEL01,True,ok,1,,0,none needed
+Y3.NWM01,True,ok,1,,0,none needed
+Y5.CLA,True,ok,1,,0,none needed
+Y5.DOR,True,ok,1,,0,none needed
+Y5.FMC,True,ok,0,,0,none needed
+Y5.HON,True,ok,1,,0,none needed
+Y5.MHB,True,ok,1,,0,none needed
+Y5.PER,True,ok,3,,0,none needed
+Y5.RW1,True,ok,1,R-19 units=counts,1135,re-package from raw
+Y5.RW2,True,ok,1,R-19 units=counts,78,re-package from raw
+Y6.HOLY,True,ok,1,,0,none needed
+Y6.MALY,True,ok,3,,0,none needed
+YA.KV01,True,ok,1,,0,none needed
+YA.LIQ1,False,,0,never packaged,0,BLOCKED: re-download only
+YA.MC02,True,ok,1,,0,none needed
+YA.MC05,True,ok,1,,0,none needed
+YA.MC08,True,ok,1,,0,none needed
+YA.MC10,True,ok,1,,0,none needed
+YA.MC12,True,ok,1,,0,none needed
+YA.MC14,True,ok,1,,0,none needed
+YA.MC16,True,ok,1,,0,none needed
+YA.MC17,True,ok,1,,0,none needed
+YA.MC21,True,ok,1,,0,none needed
+YB.AT06,True,ok,3,,0,none needed
+YB.AT19,True,ok,3,,0,none needed
+YB.AT39,True,ok,0,,0,none needed
+YB.AT44,True,ok,3,,0,none needed
+YB.AT49,True,ok,1,,0,none needed
+YB.AT56,True,ok,0,,0,none needed
+YB.AT63,True,ok,3,,0,none needed
+YB.BB10,True,ok,1,,0,none needed
+YB.CUST,True,ok,1,,0,none needed
+YB.IF01,False,,0,never packaged,0,BLOCKED: re-download only
+YC.HEDI,True,ok,2,,0,none needed
+YC.HUER,True,ok,2,,0,none needed
+YC.MATA,False,,0,never packaged,0,BLOCKED: re-download only
+YC.SBA2,True,ok,0,,0,none needed
+YC.SBA8,True,ok,0,,0,none needed
+YC.SBC5,True,ok,2,,0,none needed
+YC.SBE1,True,ok,3,,0,none needed
+YC.SBF4,False,,0,never packaged,0,BLOCKED: re-download only
+YD.3B13,True,ok,3,,0,none needed
+YD.3D08,False,excluded_no_admissible_channels,2,every channel failed admission (no metre data),0,re-package from raw
+YD.3D14,True,ok,2,,0,none needed
+YD.3F11,True,ok,3,R-19 units=counts,142,re-package from raw
+YD.3H07,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+YD.6C04,True,ok,1,,0,none needed
+YD.GROM,True,ok,1,,0,none needed
+YD.MMNN,True,ok,1,,0,none needed
+YD.OBS10,True,ok,0,,0,none needed
+YD.OBS14,True,ok,0,,0,none needed
+YF.CDLV,True,ok,2,,0,none needed
+YF.DUOK,True,ok,2,,0,none needed
+YF.HVAR,True,ok,3,,0,none needed
+YF.MARJ,True,ok,3,,0,none needed
+YF.N6002,True,ok,0,,0,none needed
+YF.N6017,True,ok,3,,0,none needed
+YF.N6029,True,ok,3,,0,none needed
+YF.PB49,True,ok,1,,0,none needed
+YF.PB60,True,ok,1,,0,none needed
+YF.STN05,False,,0,never packaged,0,BLOCKED: re-download only
+YF.STN10,False,,0,never packaged,0,BLOCKED: re-download only
+YG.CBP2J,True,ok,1,,0,none needed
+YG.CBP4F,True,ok,1,,0,none needed
+YG.CBP4N,True,ok,1,,0,none needed
+YG.GLN4,True,ok,1,,0,none needed
+YG.INC37,False,,0,never packaged,0,BLOCKED: re-download only
+YH.G03,True,ok,1,,0,none needed
+YH.IFAK,True,ok,1,,0,none needed
+YH.KO07,True,ok,1,,0,none needed
+YH.L01,True,ok,0,,0,none needed
+YH.LOBS4,True,ok,1,,0,none needed
+YH.MOHO,True,ok,1,,0,none needed
+YH.MTWA,True,ok,1,,0,none needed
+YH.WALE,True,ok,1,,0,none needed
+YI.BARR,True,ok,1,,0,none needed
+YI.BOB,True,ok,1,,0,none needed
+YI.D35,False,,0,never packaged,0,BLOCKED: re-download only
+YI.GROG,True,ok,1,,0,none needed
+YI.ISDE,True,ok,1,,0,none needed
+YI.QCB01,True,ok,0,,0,none needed
+YJ.BAK01,True,ok,2,,0,none needed
+YJ.VMG01,True,ok,1,,0,none needed
+YK.OCW,True,ok,1,,0,none needed
+YL.A14W,True,ok,0,,0,none needed
+YL.ARSL,True,ok,1,,0,none needed
+YL.B14W,True,ok,0,,0,none needed
+YL.BEKI,True,ok,1,,0,none needed
+YL.F01,True,ok,3,,0,none needed
+YL.ILAM,True,ok,0,,0,none needed
+YL.LBA60,False,,0,never packaged,0,BLOCKED: re-download only
+YL.N01W,True,ok,0,,0,none needed
+YL.ONRN,True,ok,0,,0,none needed
+YL.S02W,True,ok,0,,0,none needed
+YL.WKZ15,True,ok,0,,0,none needed
+YM.12,True,ok,1,,0,none needed
+YM.37,True,ok,3,,0,none needed
+YM.39,True,ok,0,,0,none needed
+YM.KASE,True,ok,0,,0,none needed
+YM.MHCG,False,,0,never packaged,0,BLOCKED: re-download only
+YM.NTW4,True,ok,1,,0,none needed
+YM.UCM,True,ok,1,,0,none needed
+YN.OBS27,False,,0,never packaged,0,BLOCKED: re-download only
+YO.D03,True,ok,0,,0,none needed
+YO.F6,True,ok,2,,0,none needed
+YO.N11,True,ok,2,,0,none needed
+YO.X01,True,ok,0,,0,none needed
+YO.X03,True,ok,0,,0,none needed
+YO.X06,True,ok,0,,0,none needed
+YO.X09,True,ok,0,,0,none needed
+YO.X10,True,ok,0,,0,none needed
+YP.NE32,True,ok,1,,0,none needed
+YP.NE44,True,ok,3,,0,none needed
+YP.NE57,True,ok,1,,0,none needed
+YP.NE59,True,ok,0,,0,none needed
+YP.NE5D,True,ok,1,,0,none needed
+YP.NE61,True,ok,0,,0,none needed
+YP.NE66,False,,0,never packaged,0,BLOCKED: re-download only
+YP.NE6F,True,ok,1,,0,none needed
+YP.NE7D,True,ok,0,,0,none needed
+YP.NE81,True,ok,1,,0,none needed
+YP.NE83,True,ok,2,,0,none needed
+YP.NE8B,True,ok,0,,0,none needed
+YP.NE8I,True,ok,0,,0,none needed
+YP.NE9B,True,ok,2,,0,none needed
+YP.NEA3,True,ok,0,,0,none needed
+YP.NEA5,True,ok,0,,0,none needed
+YP.NEA9,True,ok,2,,0,none needed
+YP.NEAB,True,ok,1,,0,none needed
+YP.NEAD,True,ok,0,,0,none needed
+YP.NEP5,True,ok,3,,0,none needed
+YP.NEP7,True,ok,3,,0,none needed
+YQ.109,False,,0,never packaged,0,BLOCKED: re-download only
+YQ.KIMO,True,ok,1,,0,none needed
+YQ.MATA,True,ok,1,,0,none needed
+YQ.MFRI,True,ok,3,,0,none needed
+YQ.N002,False,,0,never packaged,0,BLOCKED: re-download only
+YQ.N009,True,ok,1,,0,none needed
+YQ.VWZM,True,ok,1,,0,none needed
+YR.BANO,True,ok,0,,0,none needed
+YR.ED15,True,ok,1,,0,none needed
+YR.S021,False,,0,never packaged,0,BLOCKED: re-download only
+YS.BULE,True,ok,3,,0,none needed
+YS.HADA,True,ok,2,,0,none needed
+YS.MRKH,True,ok,1,,0,none needed
+YS.MTNG,True,ok,2,,0,none needed
+YS.NGOK,True,ok,0,,0,none needed
+YS.OLC5,True,ok,1,,0,none needed
+YS.ONIX,True,ok,2,,0,none needed
+YS.PARW,True,ok,4,,0,none needed
+YS.PL03,True,ok,1,,0,none needed
+YS.PL08,True,ok,0,,0,none needed
+YS.PL14,True,ok,0,,0,none needed
+YS.PL19,True,ok,3,,0,none needed
+YS.PL21,True,ok,0,,0,none needed
+YS.PL27,True,ok,0,,0,none needed
+YS.PL37,True,ok,0,,0,none needed
+YS.PL38,True,ok,1,,0,none needed
+YS.PL39,True,ok,0,,0,none needed
+YS.PL40,True,ok,1,,0,none needed
+YS.PL41,True,ok,1,,0,none needed
+YS.PL43,True,ok,1,,0,none needed
+YS.PL44,True,ok,0,,0,none needed
+YS.PL45,True,ok,0,,0,none needed
+YS.PL46,True,ok,1,,0,none needed
+YS.PL50,True,ok,0,,0,none needed
+YS.PL57,True,ok,1,,0,none needed
+YS.PL59,True,ok,0,,0,none needed
+YS.PL61,True,ok,1,,0,none needed
+YS.PL62,True,ok,0,,0,none needed
+YS.PL63,True,ok,0,,0,none needed
+YS.PL67,True,ok,0,,0,none needed
+YS.PL68,True,ok,0,,0,none needed
+YS.PL69,True,ok,0,,0,none needed
+YS.PL70,True,ok,1,,0,none needed
+YS.PL71,True,ok,1,,0,none needed
+YS.SARA,True,ok,3,,0,none needed
+YS.SAVU,True,ok,3,,0,none needed
+YS.TL06,True,ok,2,,0,none needed
+YT.AGO1,True,ok,3,,0,none needed
+YT.AGO3,True,ok,3,,0,none needed
+YT.BENN,True,ok,3,,0,none needed
+YT.CLRK,True,ok,2,,0,none needed
+YT.DEVL,True,ok,3,,0,none needed
+YT.DUFK,True,ok,3,,0,none needed
+YT.EAGL,True,ok,1,,0,none needed
+YT.FALL,True,ok,3,,0,none needed
+YT.GM05,True,ok,0,,0,none needed
+YT.HOWD,False,,1,never packaged,0,re-package from raw
+YT.HOWE,True,ok,3,,0,none needed
+YT.KOLR,True,ok,3,,0,none needed
+YT.LPLY,False,excluded_no_admissible_channels,0,every channel failed admission (no metre data),0,BLOCKED: re-download only
+YT.MA06,False,,1,never packaged,0,re-package from raw
+YT.MA07,True,ok,0,,0,none needed
+YT.MA09,True,ok,0,,0,none needed
+YT.MCRG,True,ok,0,,0,none needed
+YT.MECK,True,ok,1,,0,none needed
+YT.MILR,True,ok,3,,0,none needed
+YT.MPAT,True,ok,3,,0,none needed
+YT.MRTP,False,,1,never packaged,0,re-package from raw
+YT.MTAK,True,ok,3,R-19 units=counts,1953,re-package from raw
+YT.PECA,True,ok,3,,0,none needed
+YT.RMBO,True,ok,0,,0,none needed
+YT.SILY,True,ok,3,,0,none needed
+YT.SIPL,True,ok,3,,0,none needed
+YT.ST01,True,ok,3,,0,none needed
+YT.ST02,True,ok,2,,0,none needed
+YT.ST04,True,ok,0,,0,none needed
+YT.ST07,True,ok,3,,0,none needed
+YT.ST10,True,ok,2,,0,none needed
+YT.ST14,True,ok,2,,0,none needed
+YT.STEW,True,ok,3,,0,none needed
+YT.SURP,True,ok,3,,0,none needed
+YT.SWEI,True,ok,3,,0,none needed
+YT.THRO,True,ok,1,,0,none needed
+YT.THUR,True,ok,3,,0,none needed
+YT.UPTW,True,ok,3,,0,none needed
+YT.WAIS,True,ok,3,,0,none needed
+YT.WILS,True,ok,3,,0,none needed
+YT.WNDY,True,ok,3,,0,none needed
+YU.B01A,True,ok,1,,0,none needed
+YU.GJ03,True,ok,4,,0,none needed
+YU.MD04,True,ok,1,,0,none needed
+YU.NL02,True,ok,1,,0,none needed
+YU.NL10,True,ok,4,,0,none needed
+YU.SL02,True,ok,1,,0,none needed
+YU.SL09,True,ok,1,,0,none needed
+YV.HJO,True,ok,1,,0,none needed
+YV.NSS,True,ok,3,,0,none needed
+YW.MAIO,True,ok,1,,0,none needed
+YW.MSWL3,True,ok,1,,0,none needed
+YW.PATM,True,ok,1,R-19 units=counts,18,re-package from raw
+YW.PJOR,True,ok,3,,0,none needed
+YW.SALA,True,ok,3,,0,none needed
+YY.004,True,ok,0,,0,none needed
+YY.ABMD,True,ok,0,,0,none needed
+YY.CHGE,True,ok,0,,0,none needed
+YY.DAQU,True,ok,0,,0,none needed
+YY.GORE,True,ok,0,,0,none needed
+YY.MGNA,True,ok,2,,0,none needed
+YY.NEKE,True,ok,0,,0,none needed
+YY.NGLE,True,ok,1,,0,none needed
+YY.OBS10,True,ok,0,,0,none needed
+YY.OBS43,True,ok,2,,0,none needed
+YY.OBS55,True,ok,0,,0,none needed
+YY.OBS57,True,ok,0,,0,none needed
+YY.SHER,False,excluded_no_admissible_channels,1,every channel failed admission (no metre data),0,re-package from raw
+YY.SN32,True,ok,1,,0,none needed
+YY.SN34,True,ok,1,,0,none needed
+YY.SW03,True,ok,0,,0,none needed
+YY.SW05,True,ok,3,,0,none needed
+YY.TABO,True,ok,0,,0,none needed
+Z1.LBSA,True,ok,1,,0,none needed
+Z1.MOAL,False,,0,never packaged,0,BLOCKED: re-download only
+Z1.VABL,True,ok,0,,0,none needed
+Z1.VAVP,True,ok,0,,0,none needed
+Z1.Z01J,False,,0,never packaged,0,BLOCKED: re-download only
+Z1.Z09L,False,,0,never packaged,0,BLOCKED: re-download only
+Z1.Z16N,False,,0,never packaged,0,BLOCKED: re-download only
+Z1.Z21G,False,,0,never packaged,0,BLOCKED: re-download only
+Z1.Z34S,False,,0,never packaged,0,BLOCKED: re-download only
+Z4.CP06,True,ok,2,,0,none needed
+Z5.GIMR,False,,0,never packaged,0,BLOCKED: re-download only
+Z5.KAGD,False,,0,never packaged,0,BLOCKED: re-download only
+Z5.LAMW,False,,0,never packaged,0,BLOCKED: re-download only
+Z5.MASD,True,ok,0,,0,none needed
+Z5.NTGM,False,,0,never packaged,0,BLOCKED: re-download only
+Z6.01,True,ok,1,,0,none needed
+Z6.08L,True,ok,1,,0,none needed
+Z6.13,True,ok,0,,0,none needed
+Z6.16,True,ok,0,,0,none needed
+Z6.BRDL,True,ok,1,,0,none needed
+Z7.FAG,False,,0,never packaged,0,BLOCKED: re-download only
+Z7.LA01,False,excluded_no_admissible_channels,0,every channel failed admission (no metre data),0,BLOCKED: re-download only
+Z8.310,True,ok,1,,0,none needed
+Z8.320,True,ok,0,,0,none needed
+Z8.341,True,ok,0,,0,none needed
+Z8.356,True,ok,0,,0,none needed
+Z8.365,True,ok,0,,0,none needed
+Z8.373,True,ok,0,,0,none needed
+Z9.E01,True,ok,1,,0,none needed
+Z9.E07,True,ok,3,,0,none needed
+Z9.E31,True,ok,2,,0,none needed
+Z9.W14,True,ok,2,,0,none needed
+Z9.W315,True,ok,2,,0,none needed
+ZA.A11,False,,1,never packaged,0,re-package from raw
+ZA.A20,False,,1,never packaged,0,re-package from raw
+ZA.B02,True,ok,1,,0,none needed
+ZA.B06,True,ok,1,,0,none needed
+ZA.B20,True,ok,1,,0,none needed
+ZA.B21,True,ok,1,,0,none needed
+ZA.B26,True,ok,1,,0,none needed
+ZB.B01,True,ok,1,,0,none needed
+ZB.L10S,True,ok,2,,0,none needed
+ZB.LAIS,True,ok,3,R-19 units=counts,24,re-package from raw
+ZB.LUNG,True,ok,3,R-19 units=counts,42,re-package from raw
+ZB.MLKN,True,ok,0,R-19 units=counts,76,BLOCKED: re-download only
+ZB.N60B,True,ok,1,,0,none needed
+ZB.PPNG,True,ok,1,,0,none needed
+ZB.PUTR,True,ok,0,,0,none needed
+ZB.TIKU,True,ok,0,,0,none needed
+ZB.Y30S,True,ok,3,,0,none needed
+ZC.HMDR,True,ok,1,R-22 location collision,0,re-package from raw
+ZC.SODR,True,ok,3,R-22 location collision,0,re-package from raw
+ZC.TIN1,True,ok,1,,0,none needed
+ZD.D03,True,ok,1,,0,none needed
+ZD.FM03,True,ok,1,,0,none needed
+ZD.FM06,True,ok,3,,0,none needed
+ZD.FM09,True,ok,1,,0,none needed
+ZD.FN11,True,ok,2,,0,none needed
+ZD.FS07,True,ok,1,,0,none needed
+ZD.G01,True,ok,0,,0,none needed
+ZD.Q10,True,ok,0,,0,none needed
+ZE.BULG,True,ok,0,,0,none needed
+ZE.HOLG,True,ok,0,,0,none needed
+ZF.B001,False,,0,never packaged,0,BLOCKED: re-download only
+ZF.HYNE,True,ok,1,,0,none needed
+ZF.LYDE,True,ok,2,,0,none needed
+ZG.CB14,True,ok,1,,0,none needed
+ZG.CB34,True,ok,2,,0,none needed
+ZG.CP07,True,ok,4,,0,none needed
+ZG.CP12,True,ok,3,,0,none needed
+ZG.CP13,True,ok,4,,0,none needed
+ZG.CP19,True,ok,4,,0,none needed
+ZI.2299,True,ok,1,,0,none needed
+ZI.MB16,True,ok,1,,0,none needed
+ZI.MB19,True,ok,1,,0,none needed
+ZJ.BEBP,True,ok,3,,0,none needed
+ZJ.DONT,True,ok,3,,0,none needed
+ZJ.RKST,True,ok,1,,0,none needed
+ZL.A01,False,,0,never packaged,0,BLOCKED: re-download only
+ZL.A21,False,,0,never packaged,0,BLOCKED: re-download only
+ZL.B01,False,,0,never packaged,0,BLOCKED: re-download only
+ZL.B07,False,,0,never packaged,0,BLOCKED: re-download only
+ZL.BARR,True,ok,4,,0,none needed
+ZL.CHUM,True,ok,4,,0,none needed
+ZL.COLO,True,ok,3,,0,none needed
+ZL.I02,True,ok,0,,0,none needed
+ZL.JYCE,True,ok,1,R-22 location collision,0,re-package from raw
+ZL.N06,True,ok,0,,0,none needed
+ZL.N06M,True,ok,0,,0,none needed
+ZL.N07A,True,ok,1,,0,none needed
+ZL.NOQE,True,ok,2,,0,none needed
+ZL.S05,True,ok,0,,0,none needed
+ZM.ALYS,True,ok,0,,0,none needed
+ZM.D21,False,,0,never packaged,0,BLOCKED: re-download only
+ZM.GM01,True,ok,1,,0,none needed
+ZM.GM02,True,ok,3,,0,none needed
+ZM.GM03,True,ok,3,,0,none needed
+ZM.GM04,True,ok,1,,0,none needed
+ZM.GM06,True,ok,3,,0,none needed
+ZM.GM07,True,ok,3,,0,none needed
+ZM.N140,True,ok,3,,0,none needed
+ZM.N156,True,ok,1,,0,none needed
+ZM.N173,True,ok,0,,0,none needed
+ZM.N190,True,ok,3,,0,none needed
+ZM.N215,True,ok,3,,0,none needed
+ZM.P061,True,ok,3,,0,none needed
+ZM.P080,True,ok,1,,0,none needed
+ZM.P124,True,ok,3,,0,none needed
+ZN.DC34,True,ok,1,,0,none needed
+ZN.KAW2,True,ok,3,,0,none needed
+ZN.PMNI,True,ok,1,,0,none needed
+ZN.SA2G,True,ok,3,,0,none needed
+ZO.A07,False,,0,never packaged,0,BLOCKED: re-download only
+ZP.BKBA,True,ok,1,,0,none needed
+ZP.GEIT,True,ok,1,,0,none needed
+ZP.ISOK,True,ok,1,,0,none needed
+ZP.JNJA,True,ok,1,,0,none needed
+ZP.KAMZ,True,ok,1,,0,none needed
+ZP.KASM,True,ok,1,,0,none needed
+ZP.KIBO,True,ok,1,,0,none needed
+ZP.KISH,True,ok,1,,0,none needed
+ZP.LAEL,True,ok,1,,0,none needed
+ZP.MGOR,True,ok,1,,0,none needed
+ZP.MKUS,True,ok,1,,0,none needed
+ZP.MPIK,True,ok,1,,0,none needed
+ZP.MWEN,True,ok,1,,0,none needed
+ZP.PNDA,True,ok,1,,0,none needed
+ZQ.103,True,ok,1,,0,none needed
+ZQ.159,True,ok,1,,0,none needed
+ZQ.184,True,ok,1,,0,none needed
+ZQ.AAM2,True,ok,1,,0,none needed
+ZQ.ETIP,False,,0,never packaged,0,BLOCKED: re-download only
+ZR.N1306,True,ok,0,,0,none needed
+ZR.N1312,True,ok,1,,0,none needed
+ZR.N1317,False,,0,never packaged,0,BLOCKED: re-download only
+ZS.W05,False,,0,never packaged,0,BLOCKED: re-download only
+ZT.ALST0,True,ok,0,,0,none needed
+ZT.CRAIL,True,ok,1,,0,none needed
+ZT.DULL,True,ok,1,,0,none needed
+ZT.NHAM,True,ok,1,R-19 units=counts,3810,re-package from raw
+ZT.WEST,True,ok,0,,0,none needed
+ZT.WTBG,True,ok,2,,0,none needed
+ZU.101,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.134,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.214,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.227,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.ALD48,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.ARV39,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.ARY43,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.AZB19,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.COS28,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.E118,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.GGIL,False,,1,never packaged,0,re-package from raw
+ZU.LAB43,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.MSW46,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.NMV26,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.NMW20,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.NMX25,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.NMY20,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.NZ01,True,ok,0,,0,none needed
+ZU.NZ04,True,ok,3,,0,none needed
+ZU.NZ05,True,ok,0,,0,none needed
+ZU.NZ12,True,ok,3,,0,none needed
+ZU.NZ18,True,ok,0,,0,none needed
+ZU.NZ21,True,ok,0,,0,none needed
+ZU.NZ22,True,ok,0,,0,none needed
+ZU.NZ24,True,ok,3,,0,none needed
+ZU.NZ26,True,ok,3,,0,none needed
+ZU.NZ29,True,ok,3,,0,none needed
+ZU.PA69,True,ok,1,,0,none needed
+ZU.TXC31,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.TXD38,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.TXE30,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.TXH36,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.TXJ34,False,,0,never packaged,0,BLOCKED: re-download only
+ZU.TXK37,False,,0,never packaged,0,BLOCKED: re-download only
+ZV.CHAA,True,ok,1,,0,none needed
+ZV.GUNA,True,ok,1,,0,none needed
+ZV.LORI,True,ok,0,,0,none needed
+ZV.MAQU,True,ok,0,,0,none needed
+ZV.OBS02,False,,0,never packaged,0,BLOCKED: re-download only
+ZV.WKZ05,True,ok,0,,0,none needed
+ZV.WKZ07,True,ok,0,,0,none needed
+ZV.WKZ09,True,ok,0,,0,none needed
+ZV.XWAN,True,ok,1,,0,none needed
+ZW.AZCF,True,ok,1,,0,none needed
+ZX.215,True,ok,1,,0,none needed
+ZX.230,True,ok,3,,0,none needed
+ZZ.FWU17,False,,0,never packaged,0,BLOCKED: re-download only
+ZZ.XSJN,True,ok,1,,0,none needed
