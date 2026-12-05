@@ -327,8 +327,14 @@ def merge(args):
                 json.dumps(contributions).encode(), dtype="u1"))
             fout.create_dataset("_exclusions", data=np.frombuffer(
                 json.dumps(exclusions).encode(), dtype="u1"))
+            # The campaigns actually PRESENT, in precedence order -- not the requested
+            # order. `origin` stores an index into the handles list, which only contains
+            # contributions that exist. Writing the full requested order mislabels every
+            # day for any station missing an earlier campaign: a v1-only station recorded
+            # origin=1 and `order[0]` read "v2", so every day claimed a source that does
+            # not hold it. Data was never wrong; provenance was. The verifier caught it.
             fout.create_dataset("_order", data=np.frombuffer(
-                json.dumps(order).encode(), dtype="u1"))
+                json.dumps([c for c, _ in srcs]).encode(), dtype="u1"))
         for _, h, _ in handles:
             h.close()
         shutil.move(tmp, out_path) if os.path.dirname(tmp) != os.path.dirname(out_path) \
