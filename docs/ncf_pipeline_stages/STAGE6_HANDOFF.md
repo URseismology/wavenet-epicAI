@@ -182,16 +182,34 @@ PURPOSE OF THIS FILE
        the 85 on record, and it -- not download capacity -- is the thing standing between
        us and this data. 218 are now RETIRED (see below); the 23 are in flight.
 
-       THE 23, LAUNCHED 2026-12-05 as job 2660376 (`dl23.slurm`, BH3 `urseismo`,
-       `--array=0-22%5`, 15 d): mostly GSN permanents with long spans -- IU.KEV, IU.TIXI,
-       IU.MBWA, IU.JOHN, IU.MIDW, II.NIL, II.ARTI, IC.HIA, GE.PMG, N4.ABTX, N4.E62A,
-       GB.JSA, GB.LRW and 10 others; 1,040 channel-epochs, spans to 1993. Download ONLY
-       (`WAVENET_SKIP_PACKAGE=1`): it needs no R-22 fix, because only PACKAGING does.
-       %5 with `WAVENET_DOWNLOAD_THREADS=1` is exactly the EarthScope cap -- do not widen
-       it, and do not start another download campaign anywhere while it runs.
-       Their PACKAGING is deliberately deferred until D-4's R-22 keying is deployed:
-       16 of the 23 are R-22 stations, and packaging them first would re-create the
-       collision in a fresh shard.
+       THE 23: mostly GSN permanents with long spans -- IU.KEV, IU.TIXI, IU.MBWA,
+       IU.JOHN, IU.MIDW, II.NIL, II.ARTI, IC.HIA, GE.PMG, N4.ABTX, N4.E62A, GB.JSA,
+       GB.LRW and 10 others; 1,040 channel-epochs, spans back to 1993.
+
+       *** A DOWNLOAD WAS LAUNCHED AND DID NOTHING. Job 2660376, 23 tasks, all COMPLETED
+       in ~44 s each with exit 0, zero bytes fetched. Read the artifact, not the exit
+       code (rule 17) -- this is R-25's signature exactly, caught only because the raw
+       directories never appeared. ***
+
+       WHY, and it is not a bug. `orchestrator.py:445` skips any station whose prior
+       result carries `package_ok: true` -- the idempotent-resume guard that lets a failed
+       array range be re-submitted without re-downloading what already succeeded. All 23
+       have a successful v1 result carried into v2's results dir, so the skip fires BEFORE
+       the download stage and `WAVENET_SKIP_PACKAGE=1` never gets a chance to apply.
+
+       SO THE CORRECTED SEQUENCING -- download and R-22 are NOT independent in practice,
+       though they are in principle:
+         1. deploy + verify D-4's (band, location) keying
+         2. move the 23 prior results aside, NOT delete (the documented pattern; R-22's
+            own entry did exactly this for its 6 stations)
+         3. re-run with download AND package together
+       Forcing the download alone first would park ~690 GB of raw (II.NIL alone reports
+       31.9 GB) on a filesystem at 91.6% of hard, waiting on a fix that has not landed.
+       Do the scratch relief in §8 before this, not after.
+
+       %5 with `WAVENET_DOWNLOAD_THREADS=1` is exactly the EarthScope cap -- when this is
+       re-run, do not widen it and do not start another download campaign anywhere while
+       it runs.
 
   D-10 RETIRED STATIONS -- CLOSED WITH A REASON, DO NOT REOPEN  *** NEW 2026-12-05 ***
        `.../stage6/RETIRED_stations.csv`, 218 rows, written by `retire_217.py`.
