@@ -255,6 +255,8 @@ def merge(args):
     tmp = os.path.join(build, ".tmp_merge_{}.h5".format(key))
     contributions, exclusions = [], []
     per_channel = {}
+    # days a source's coverage claims but whose samples lie beyond its channel array
+    short = {}
     t0 = time.time()
     try:
         handles = [(camp, h5py.File(p, "r", locking=False), p) for camp, p in srcs]
@@ -295,15 +297,30 @@ def merge(args):
                     if not new.any():
                         counts[camp] = 0
                         continue
+                    # Mark ONLY days whose samples were actually copied. Some source shards
+                    # record a day in `_coverage` that lies beyond the end of the channel
+                    # array -- the bitmap claims data the file does not contain. Marking
+                    # those as taken produced a product asserting coverage for days holding
+                    # nothing, which is the worst kind of error here: silently fabricated
+                    # presence. PS.TGY showed it as BHZ days=31 with both campaigns
+                    # contributing 0. Such days are now left unclaimed and recorded.
                     moved = 0
+                    copied = np.zeros(L, dtype=bool)
                     for s, e in _runs(new):
-                        lo, hi = int(s) * 86400, min(int(e) * 86400, gi[ch].shape[0])
-                        if hi <= lo:
+                        s, e = int(s), int(e)
+                        avail = gi[ch].shape[0] // 86400
+                        e_ok = min(e, avail)
+                        if e_ok <= s:
                             continue
+                        lo, hi = s * 86400, e_ok * 86400
                         dset[lo:hi] = gi[ch][lo:hi]
-                        moved += int(e) - int(s)
-                    taken |= new
-                    origin[new] = i + 1
+                        copied[s:e_ok] = True
+                        moved += e_ok - s
+                    beyond = int((new & ~copied).sum())
+                    if beyond:
+                        short.setdefault(ch, {})[camp] = beyond
+                    taken |= copied
+                    origin[copied] = i + 1
                     # int(), because _runs() yields numpy integers and the status line is
                     # JSON. The first run of this at scale wrote 208 correct products and
                     # then died on json.dumps, which the driver read as 208 failures.
@@ -322,6 +339,11 @@ def merge(args):
                                       "r22_collision": bool(rep.get("location_collisions"))})
                 for e in rep.get("excluded", []):
                     exclusions.append(dict(e, campaign=camp))
+            for ch, per in short.items():
+                for camp, n in per.items():
+                    exclusions.append({"channel": ch, "campaign": camp, "days": n,
+                                       "reason": "coverage claims days beyond the end of "
+                                                 "the source channel array"})
 
             fout.create_dataset("_contributions", data=np.frombuffer(
                 json.dumps(contributions).encode(), dtype="u1"))
