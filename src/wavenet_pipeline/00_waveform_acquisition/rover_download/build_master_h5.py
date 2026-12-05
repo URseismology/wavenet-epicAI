@@ -134,6 +134,23 @@ def covered_days(grp, channel):
     return np.flatnonzero(cg[channel][()])
 
 
+# Relative tolerance for admitting a sampling-rate disagreement onto a channel's existing
+# grid. 0.0 keeps the previous strict behaviour, so nothing changes unless a caller opts in.
+# Set WAVENET_RATE_REL_TOL=0.1 to admit the known SEED rate-factor artifacts (53/56 = 5.4%
+# and 125/124 = 0.8%) while still refusing a genuine band difference such as 1.0 vs 0.01.
+RATE_ADMIT_REL_TOL = float(os.environ.get("WAVENET_RATE_REL_TOL", "0.0"))
+
+# Admissions recorded during this process, drained by the orchestrator into the result JSON.
+_RATE_ADMITTED = []
+
+
+def drain_rate_admissions():
+    """Hand back and clear what has been admitted, so the caller can log it."""
+    out = list(_RATE_ADMITTED)
+    del _RATE_ADMITTED[:]
+    return out
+
+
 def canonical_sampling_rate(sr, rel_tol=1e-4):
     """Collapse floating-point jitter in a raw miniSEED header's declared sampling rate.
 
@@ -216,10 +233,23 @@ def write_channel_day(grp, channel, data, sampling_rate, start_time, units,
         # value leaves a legacy shard refusing its own data for ever. One definition,
         # applied at every call site -- a fix applied at one call site is not applied
         # (PIPELINE_PRINCIPLES 12; this is the same class as R-26's job-name mismatch).
-        if canonical_sampling_rate(ds.attrs["sampling_rate"]) != \
-                canonical_sampling_rate(sampling_rate):
-            return (f"REFUSED (sampling_rate mismatch: existing="
-                    f"{ds.attrs['sampling_rate']}, new={sampling_rate})")
+        stored = float(ds.attrs["sampling_rate"])
+        if canonical_sampling_rate(stored) != canonical_sampling_rate(sampling_rate):
+            rel = abs(stored - sampling_rate) / max(abs(stored), abs(sampling_rate), 1e-30)
+            if rel > RATE_ADMIT_REL_TOL:
+                return (f"REFUSED (sampling_rate mismatch: existing="
+                        f"{ds.attrs['sampling_rate']}, new={sampling_rate})")
+            # ADMIT AND RECORD (PI 2026-10-08: admission is units only; rate jitter is
+            # accepted and recorded). Index with the channel's EXISTING rate so the day
+            # lands on the same grid as every other day of this channel -- one time base
+            # per channel. The arriving rate is logged, never acted on.
+            i0 = absolute_index(start_time, stored)
+            prior = ds.attrs.get("rate_jitter_admitted", 0)
+            ds.attrs["rate_jitter_admitted"] = int(prior) + 1
+            ds.attrs["rate_jitter_last"] = f"{sampling_rate} onto {stored} (rel={rel:.3e})"
+            _RATE_ADMITTED.append({"channel": channel, "day": str(start_time)[:10],
+                                   "stored": stored, "arrived": sampling_rate,
+                                   "rel": rel})
         if len(ds) < i0 + n:
             ds.resize((i0 + n,))
 

@@ -46,7 +46,7 @@ from obspy.signal.invsim import cosine_taper, cosine_sac_taper, invert_spectrum
 from lockutil import scratch_quota, acquire_station_lock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "rover_download"))
 from build_master_h5 import (write_channel_day, align_to_integer_second,
-                             canonical_sampling_rate)  # schema v2 absolute-grid writer
+                             canonical_sampling_rate, drain_rate_admissions)  # schema v2 absolute-grid writer
 
 ROOT = os.environ["WAVENET_PROD_ROOT"]
 STATIONS_CSV = os.environ.get("WAVENET_STATIONS_CSV", os.path.join(ROOT, "manifest", "fps_stations.csv"))
@@ -982,6 +982,13 @@ if result["download_ok"] and not SKIP_PACKAGE:
                        n_processed=len(channel_meta), channel_meta=channel_meta,
                        h5_size_bytes=os.path.getsize(h5_path) if os.path.exists(h5_path) else 0,
                        packaged_h5_path=h5_path, n_days_refused=n_days_refused,
+                       # Rate-jitter admissions (PI 2026-10-08 policy, applied at the
+                       # packager from 2026-12-05). Recorded so an admitted day can be
+                       # found again if its timing is ever questioned -- the shard also
+                       # stamps rate_jitter_admitted on the channel itself.
+                       rate_admissions=(lambda _a: dict(
+                           n_days_rate_admitted=len(_a), sample=_a[:20]))(
+                           drain_rate_admissions()),
                        n_days_qc_flagged=sum(1 for v in qc_all.values() if any(c.get("flag") for c in v.values())),
                        qc_sidecar=qc_path, day_notes=day_notes,
                        patch_level=PIPELINE_PATCH_LEVEL,

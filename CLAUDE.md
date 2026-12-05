@@ -399,50 +399,51 @@ Push: `GIT_SSH_COMMAND="ssh -i ~/.ssh/id_ed25519" git push`
 
 ---
 
-## Pipeline principles (added 2026-10-01) — read before changing any acquisition stage
+## Principles — SESSION PRECONDITION (restructured 2026-12-05)
 
-`docs/PIPELINE_PRINCIPLES.md` is mandatory reading before modifying or reviewing any stage
-of the NCF acquisition pipeline, and during any handoff. Each principle came from a defect
-that silently destroyed or withheld real data while the pipeline reported success. The
-short form, with the full reasoning and the incident behind each one in that document:
+Three documents, and **all three must be reachable from every session.** Only this block is
+loaded every time; the other two are one link away and read on demand. Loading all three by
+default would rebuild the bloat the 2026-12-05 restructure removed.
 
-1. **Silence is not success.** Distinguish "the service said no" from "we failed to ask";
-   a zero result against an asserted precondition is a contradiction, not an answer.
-2. **No case is benign until retrieval is exhausted** (PI). 213 of 360 stations written off
-   as "benign" turned out to hold real, routable data.
-3. **A fixed list of providers/channels/endpoints will be wrong.** Prefer an authoritative
-   lookup (the FDSN federator); keep lists as fallback, never duplicated across stages.
-4. **A fix is not deployed until something forces it to run.** Stage 1.5 was correct and
-   documented for a week while every new campaign silently skipped it.
-5. **Never package data you cannot correct** (PI) — fail the unit of work instead.
-6. **Keep raw until the product is verified.** The inspector purges raw SEED and is now
-   OFF by default.
-7. **Verify the artifact, not the label** — amplitude, inode, bytes; not the flag.
-8. **Keep testing after production** (PI). Every defect here was found while the campaign
-   was reporting healthy.
-9. **Prove the environment, not just the code** (`--export=NONE`, `--wrap`/sh, `set -u`,
-   MaxArraySize, size-sorted manifest indices).
-10. **Isolate changed pipeline code** beside the running copy, with checksums recorded.
-11. **When a defect appears right after you changed something, audit your own change
-    first.** Four external mechanisms were hypothesised and disproved before the cause
-    turned out to be a one-line gap in that morning's own commit — pinning applied at
-    construction but not in the retry loop. Grep your diff's call sites before theorising.
-12. **A fix applied at one call site is not applied.** This recurred five times in a single
-    day across `CHANNELS`, Stage 1.5, the resample guard, provider pinning, and a verbatim
-    port across a different obspy/scipy pair.
-13. **Bound the test, not the dataset.** `WAVENET_START`/`WAVENET_END` exist so a check
-    covers a week; take the window from the discovery manifest's real epochs rather than
-    guessing a year.
-14. **A check that cannot fail cleanly will produce false findings.** Validate the
-    validator against a known-good case before trusting a failing result.
-15. **Measure and log before you patch.** A speculative fix destroys the baseline.
-16. **Production changes only on a verified diagnosis** — all five conditions (observed
-    failure, written hypothesis, evidence, isolated verification, limited scope). A failure
-    authorizes an investigation, not a change.
-17. **The scheduler's exit status describes the process, never the product.** A job that
-    exits 0 having done nothing is indistinguishable from success in `sacct`. Decide what
-    remains from the artifact on disk; read the scheduler only to explain what happened.
-    Cost: 302 stations sat unpackaged while the sweep reported "nothing to re-queue" (R-25).
+| | | read when |
+|---|---|---|
+| `docs/PRINCIPLES.md` | the four principles + resolution clauses T1–T5 | **before any pipeline change or review** |
+| `docs/PIPELINE_PRINCIPLES.md` | the detailed rules 1–18, grouped under the four, numbers permanent | when a rule is cited, or before a stage change |
+| `docs/PRINCIPLES_ASSESSMENT.md` | why four not eighteen, which rules contradict, and whether any of it has helped | when deciding whether to add or cross a rule |
+
+**A. Judge the artifact, never a proxy for it.** Exit codes, status flags, empty results and
+checkers can all be satisfied without the work having happened. (rules 1, 2, 7, 8, 14, 17)
+
+**B. A change exists only where something forces it to run** — at every call site, in the
+real environment. (rules 3, 4, 9, 10, 12)
+
+**C. Preserve what you cannot reconstruct** — the data, and the evidence that explains it.
+(rules 5, 6, 11, 15, 16)
+
+**D. Bound the work, and make every loop terminate.** (rules 13, 18)
+
+**When two rules pull apart, these decide it** — full text and the incident behind each in
+`docs/PRINCIPLES.md`:
+
+- **T1 Granularity** — fail the *smallest* unit that isolates the defect: the day, not the
+  channel; the channel, not the station; the station, not the campaign.
+- **T2 Deployment** — isolation is staging with an expiry. A verified-but-undeployed fix is
+  an OPEN DEFECT; log it with the condition that will release it.
+- **T3 Retention** — keep raw until the product is verified *and* a second copy exists;
+  purge only what the registry shows held in ≥2 places.
+- **T4 Trust** — validate a checker once per checker, not once per reading.
+- **T5 Policy consistency** — a decision binds every layer that can enforce it; recording it
+  in one module's docstring is not adopting it.
+
+**Rules are append-only and numbers are permanent.** ~106 places cite them by number. New
+rules take the next free number; none is ever reused or renumbered. A rule may be *crossed*
+when a principle or a T-clause says so, provided the crossing is recorded. A principle may
+not be crossed silently.
+
+**And the thing this document cannot do for you:** every rule that has held was compiled into
+tooling; every rule that was violated lived only in prose — including the testing policy,
+broken on 2026-12-05 by the session that had quoted it hours earlier. When a rule matters,
+make something fail without it rather than restating it.
 
 ## Data-provider limits (added 2026-10-06) — read before changing download concurrency
 

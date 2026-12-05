@@ -1,14 +1,33 @@
-# Pipeline principles — read before changing or reviewing any acquisition stage
+# Pipeline rules — the detailed list, grouped under the four principles
 
-These are not style preferences. Each one was learned from a defect that silently destroyed
-or withheld real data in this project, and each cost days to find because the pipeline
-reported success while doing the wrong thing. They apply to any stage of the NCF
-acquisition pipeline, and to review of any change to it.
+These are not style preferences. Each was learned from a defect that silently destroyed or
+withheld real data in this project, and each cost days to find because the pipeline reported
+success while doing the wrong thing. Source incidents are named so the reasoning can be
+re-checked rather than taken on trust.
 
-Source incidents are named so the reasoning can be re-checked rather than taken on trust.
+> **Read [`PRINCIPLES.md`](PRINCIPLES.md) first.** It holds the four principles these are
+> grouped under, and the resolution clauses T1–T5 for the cases where two rules below pull
+> in opposite directions. This file is the detail; that file is the decision procedure.
+
+**Numbering is permanent.** Around 106 places in `src/` and `docs/` cite these by number.
+Rules are therefore append-only: new ones take the next free number, and no number is ever
+reused or reassigned. The 2026-12-05 restructure moved sections under headings and changed
+no number and no rule text.
+
+**Genre matters.** Most entries below are *rules* — atomic, checkable, specific to this
+pipeline. Rule 9 is mostly *facts* about the environment and is marked as such. The
+distinction, and why conflating it caused the list to feel unreadable, is in
+[`PRINCIPLES_ASSESSMENT.md`](PRINCIPLES_ASSESSMENT.md).
 
 ---
 
+# A. Judge the artifact, never a proxy for it
+
+Exit codes, status flags, empty results and checkers can every one of them be satisfied without the work having happened.
+
+Rules: 1, 2, 7, 8, 14, 17
+
+---
 ## 1. Silence is not success. A clean return proves nothing.
 
 The most expensive defects here all reported *no error*.
@@ -39,6 +58,82 @@ written off.
 channel or epoch as unavailable, exhaust: a different provider, a different channel band,
 a different time window, and the federator's own routing.
 
+## 7. Verify on the real artifact, not the label.
+
+`units='counts'` could have been a mislabelling. It was not: sampling mid-coverage days
+showed `units='m'` stations at RMS 1.68e-06 and `units='counts'` at 1.62e+02 — **eight
+orders of magnitude** apart. The tag was telling the truth.
+
+Equally, a station's success record can belong to a different campaign: 646 of v2's
+"successes" are v1 results carried forward, their shards **hard links to v1's files** (same
+inode). v2's own response-correction rate was 3%, not 64%.
+
+**Apply:** check the data, the inode, the amplitude — not the flag. When a number looks
+good, ask which run actually produced it.
+
+## 8. Test, then keep testing after production.
+
+PI, 2026-10-01: *"perfect case of making sure you test, test, test... and afterwards
+continue to test even post production."*
+
+Every defect above was found *after* the campaign was running and reporting healthy. The
+36.9% raw-counts rate was measured once, fixed, and then recurred at 36.2% in the next
+campaign because nothing re-measured it.
+
+**Apply:** the coverage gate (`fetch_station_metadata.py --report`) and an amplitude spot
+check are **post-production** checks, not pre-flight only. Re-run them against a live
+campaign periodically. A number that was right once is not right forever.
+
+## 14. A check that cannot fail cleanly will produce false findings.
+
+The hour-one sampler reported 14 of 14 stations with findings. Two of its checks were wrong:
+
+- It flagged an "all-zero day" on every station because it inspected only the first hour of
+  each covered day, and first days often start late. `N4.V58A` day 0 has 15,900 nonzero
+  samples of 86,400; days 1-4 have 86,399.
+- It compared packaged components against a station's **all-time** channel availability
+  rather than the window actually downloaded, which would have been wrong had epochs
+  differed.
+
+The real defect was buried among the false ones, which delayed recognising it.
+
+**Apply:** validate the validator against a known-good case before trusting a failing
+result. A checker that reports 100% failure is more likely broken than the pipeline is.
+
+## 17. The scheduler's exit status describes the PROCESS, never the PRODUCT.
+
+A job that exits 0 having done nothing is indistinguishable, in `sacct`, from a job that did
+the work. So any check asking *"did the task finish?"* rather than *"does the artifact
+exist?"* will eventually be satisfied by a task that finished without producing anything.
+
+**The incident (R-25).** The orchestrator's quota guard is correct: above
+`WAVENET_QUOTA_STOP_PCT` it stops in ~30 s rather than writing into a full filesystem. It
+exits cleanly, because stopping deliberately is not an error. On 2026-11-17 that ran for 73
+re-queued tasks, and SLURM recorded `COMPLETED` for every one.
+
+`requeue_sweep.py` — the tool written to enforce principle 4 — selected work by last `sacct`
+state. Those 73 were now `COMPLETED`, so it saw no orphans and reported **"nothing to
+re-queue"** hourly through the night while **302 stations sat unpackaged**. The guard and
+the selector were each correct in isolation; nobody asked what footprint the guard's own
+success left in the scheduler's record.
+
+**The rule.** Completion is a property of the output, not of the exit code. Decide from the
+artifact — the shard, its bytes, its contents. Read the scheduler to *explain* what happened,
+never to *decide* what remains.
+
+**The tell.** Any clean state whose cause includes a deliberate early exit. Guards, skips,
+dry-runs, `--limit`, idempotent "already done" short-circuits: each produces exit 0 with no
+product, and each will be misread as success by anything counting exit codes. If a code path
+can succeed at doing nothing, nothing downstream may infer success from it.
+
+
+# B. A change exists only where something forces it to run
+
+At every call site, in the real environment. Code that is correct, committed and unreferenced does nothing.
+
+Rules: 3, 4, 9, 10, 12
+
+---
 ## 3. A fixed list of providers, channels or endpoints will be wrong.
 
 Three separate incidents, all the same shape:
@@ -68,56 +163,11 @@ v2 was a new root, so it had none, and packaged 36.2% of its stations in raw cou
 human has to remember it, it will be skipped, and the skip will be silent. Review question:
 *what would happen if nobody ran this?*
 
-## 5. Never package data you cannot correct.
-
-PI, 2026-10-01: *"data that is not correct is not useful data. raw packaged SEED is useless.
-it has to be packaged correctly."*
-
-Raw counts are not amplitude-comparable across stations, so they cannot be cross-correlated.
-Recording the degradation (`response_ok=False`) was not enough — it filled the archive with
-unusable shards marked complete, and by the time it was noticed the inspector had purged
-the raw they came from, so repair meant re-downloading.
-
-**Apply:** fail the unit of work rather than writing a product that is known-bad. An
-explicit failure stays visible and re-runnable; a recorded degradation does not.
-
-## 6. Keep the raw until the product is verified.
-
-The inspector purges verified raw SEED to reclaim scratch. That is only safe once packaging
-is trusted. It was not, and the purge turned a re-packaging job into a re-download.
-
-**Apply:** the inspector is **off by default**. Turn it on per-campaign, once that
-campaign's packaging has been verified end to end. Be aware some delivered data is no
-longer retrievable at all — `BL.CDCB` holds 20 days from 1992 that no provider now serves —
-so never discard packaged output until a verified replacement exists.
-
-## 7. Verify on the real artifact, not the label.
-
-`units='counts'` could have been a mislabelling. It was not: sampling mid-coverage days
-showed `units='m'` stations at RMS 1.68e-06 and `units='counts'` at 1.62e+02 — **eight
-orders of magnitude** apart. The tag was telling the truth.
-
-Equally, a station's success record can belong to a different campaign: 646 of v2's
-"successes" are v1 results carried forward, their shards **hard links to v1's files** (same
-inode). v2's own response-correction rate was 3%, not 64%.
-
-**Apply:** check the data, the inode, the amplitude — not the flag. When a number looks
-good, ask which run actually produced it.
-
-## 8. Test, then keep testing after production.
-
-PI, 2026-10-01: *"perfect case of making sure you test, test, test... and afterwards
-continue to test even post production."*
-
-Every defect above was found *after* the campaign was running and reporting healthy. The
-36.9% raw-counts rate was measured once, fixed, and then recurred at 36.2% in the next
-campaign because nothing re-measured it.
-
-**Apply:** the coverage gate (`fetch_station_metadata.py --report`) and an amplitude spot
-check are **post-production** checks, not pre-flight only. Re-run them against a live
-campaign periodically. A number that was right once is not right forever.
-
 ## 9. Prove the environment, not just the code.
+
+> *Genre: mostly FACTS, not a rule.* The list below is environment reference —
+> true of this cluster and this stack, not an invariant. It is kept at this number
+> because it is cited, but read it as a lookup table.
 
 Verified-correct code still failed repeatedly for environmental reasons that produced
 confusing errors:
@@ -145,6 +195,54 @@ checksums of both.
 
 ---
 
+## 12. A fix applied at one call site is not applied.
+
+This is principle 3's sibling and it recurred five separate times in one day:
+
+- `CHANNELS` widened in `orchestrator.py`, not in `fetch_station_metadata.py` → 77 stations
+  could never obtain a response.
+- Stage 1.5 built and consumed, never produced by `master.py` → 36.2% raw counts.
+- The non-integer-rate `resample` guard present in terravibranium's packager, absent in
+  BH3's orchestrator → 54 channels on a wrong time grid.
+- Provider pinning applied at construction, not at retry → the campaign above.
+- `resample(1.0)` ported verbatim across a different obspy/scipy pair → crashed every day
+  of every affected station.
+
+**Apply:** when changing a constant, a client construction, or a selection rule, grep the
+whole acquisition tree for other uses *before* committing. Prefer one shared definition
+over a correct copy.
+
+
+# C. Preserve what you cannot reconstruct
+
+The data, and the evidence that explains it. Raw you discard may be unavailable at any price; a baseline you overwrite cannot be recovered at all.
+
+Rules: 5, 6, 11, 15, 16
+
+---
+## 5. Never package data you cannot correct.
+
+PI, 2026-10-01: *"data that is not correct is not useful data. raw packaged SEED is useless.
+it has to be packaged correctly."*
+
+Raw counts are not amplitude-comparable across stations, so they cannot be cross-correlated.
+Recording the degradation (`response_ok=False`) was not enough — it filled the archive with
+unusable shards marked complete, and by the time it was noticed the inspector had purged
+the raw they came from, so repair meant re-downloading.
+
+**Apply:** fail the unit of work rather than writing a product that is known-bad. An
+explicit failure stays visible and re-runnable; a recorded degradation does not.
+
+## 6. Keep the raw until the product is verified.
+
+The inspector purges verified raw SEED to reclaim scratch. That is only safe once packaging
+is trusted. It was not, and the purge turned a re-packaging job into a re-download.
+
+**Apply:** the inspector is **off by default**. Turn it on per-campaign, once that
+campaign's packaging has been verified end to end. Be aware some delivered data is no
+longer retrievable at all — `BL.CDCB` holds 20 days from 1992 that no provider now serves —
+so never discard packaged output until a verified replacement exists.
+
 ## 11. When a defect appears right after you changed something, audit your own change first.
 
 The costliest hour of 2026-10-01 was spent here. The corrected campaign launched at 01:33
@@ -168,123 +266,6 @@ fetches 3,696 files across all six channels.
 **Apply:** before theorising about ObsPy, the provider, or the cluster, `grep` every call
 site of whatever you most recently touched. A plausible external mechanism is far more
 expensive to disprove than your own diff is to re-read.
-
-## 12. A fix applied at one call site is not applied.
-
-This is principle 3's sibling and it recurred five separate times in one day:
-
-- `CHANNELS` widened in `orchestrator.py`, not in `fetch_station_metadata.py` → 77 stations
-  could never obtain a response.
-- Stage 1.5 built and consumed, never produced by `master.py` → 36.2% raw counts.
-- The non-integer-rate `resample` guard present in terravibranium's packager, absent in
-  BH3's orchestrator → 54 channels on a wrong time grid.
-- Provider pinning applied at construction, not at retry → the campaign above.
-- `resample(1.0)` ported verbatim across a different obspy/scipy pair → crashed every day
-  of every affected station.
-
-**Apply:** when changing a constant, a client construction, or a selection rule, grep the
-whole acquisition tree for other uses *before* committing. Prefer one shared definition
-over a correct copy.
-
-## 13. Bound the test, not the dataset.
-
-`orchestrator.py` has `WAVENET_START`/`WAVENET_END` and `WAVENET_DAY_START`/`DAY_END`
-precisely so a test can cover a week. They went unused for most of a day: canaries
-downloaded entire multi-year station histories to answer questions five days would settle —
-`3D.MM05` pulled 32 GB to demonstrate it returns three components, and `7B.SA01` fetched
-104 days to show `units='m'`. Bounded, the same checks ran in minutes.
-
-Related: pick test windows **from the discovery manifest's real epochs**. Guessing a year
-produced three separate zero-byte runs that looked like failures and were not.
-
-**Apply:** every verification run gets an explicit window. If a test needs a station's whole
-history, say why.
-
-## 14. A check that cannot fail cleanly will produce false findings.
-
-The hour-one sampler reported 14 of 14 stations with findings. Two of its checks were wrong:
-
-- It flagged an "all-zero day" on every station because it inspected only the first hour of
-  each covered day, and first days often start late. `N4.V58A` day 0 has 15,900 nonzero
-  samples of 86,400; days 1-4 have 86,399.
-- It compared packaged components against a station's **all-time** channel availability
-  rather than the window actually downloaded, which would have been wrong had epochs
-  differed.
-
-The real defect was buried among the false ones, which delayed recognising it.
-
-**Apply:** validate the validator against a known-good case before trusting a failing
-result. A checker that reports 100% failure is more likely broken than the pipeline is.
-
-## 18. A retry without a terminal state is not a retry, it is a leak.
-
-A retry loop assumes failure is transient. When the failure is deterministic, retrying does
-not converge — it burns the same capacity on the same work for ever, and the longer it runs
-the more confidently the queue looks busy.
-
-**The incident (R-28).** The hourly `sweep_cron` re-queued 45–47 `r1dec_pk` and exactly 18
-`step4_retry` tasks every hour for 24 hours, same station names each time, consuming all five
-`urseismo` nodes and producing **zero new stations** on 2026-12-05. Two deterministic causes:
-18 stations refuse without an instrument response, and 228 shards exist on disk whose
-`package_ok` flag can never become true because the packager defines it as *"did this run add
-a day"*. Neither can be changed by trying again.
-
-The sweep had already met this exact hazard once. R-25's entry reads: *"would have produced
-126 guaranteed failures, re-submitted hourly forever. The sweep now checks for raw and reports
-those separately instead."* That fixed one cause. The loop needed a **general** terminal
-state, and got a special case.
-
-**The rule.** Every retry needs a budget and a quarantine. After N attempts producing the same
-outcome, stop retrying, record the station and the reason, and report it as a distinct
-population — not as pending work. "Still queued" and "will never succeed" must never look the
-same from outside. And when you find yourself adding a second special case to a retry
-selector, the selector needs a terminal state, not a third one.
-
-## Review checklist for any acquisition-stage change
-
-- [ ] If this produces nothing, can the caller tell "service said no" from "we failed to ask"?
-- [ ] Does anything **force** this to run, or does a human have to remember?
-- [ ] **Has this already been half-fixed?** `git log --oneline --all | grep -i <symptom>` and
-      grep `CAMPAIGN_ISSUES.md` BEFORE diagnosing. A prior partial fix is the likeliest prior
-      art, and its commit message often names the gap it left (R-27: the fix was three months
-      old and its own message identified the line it did not touch).
-- [ ] **Does this retry have a terminal state?** If the failure recurs identically, does
-      anything stop it, or does it re-queue for ever? (18)
-- [ ] **Is the completion flag asking what you think it asks?** `package_ok` means "this run
-      added a day", not "the shard is complete". Check both directions: artifact present but
-      flag false is as wrong as flag true but artifact absent (17, R-28).
-- [ ] **Does a truncated diagnostic keep the part that identifies the failure?** A Python
-      traceback puts the exception type on its LAST line; `err[:200]` kept the banner and
-      discarded the cause for all 19 Stage 6 failures.
-- [ ] Is any provider/channel/endpoint list hardcoded, and duplicated in another stage?
-- [ ] Can this write a product that is known-bad? Does it fail instead?
-- [ ] Is there a post-production check that would catch this recurring?
-- [ ] Has it been verified against the artifact (amplitude, inode, bytes) or only the flag?
-- [ ] Is the changed code isolated from the running code, with checksums recorded?
-- [ ] Have you grepped **every** call site of what you changed, not just the one you edited?
-- [ ] Does your verification run have an explicit bounded window, with the epoch taken from
-      the discovery manifest rather than guessed?
-- [ ] If a check reports everything failing, have you validated the check itself first?
-
-## How long this took, and why
-
-Recorded because the time cost is the argument for the checklist above.
-
-| | |
-|---|---|
-| Measuring the delivered network, finding 910 "no data" stations | ~1 h |
-| Diagnosing it (obspy's `http://` vs `https://`, federator routing) | ~1 h |
-| Finding the raw-counts defect and that Stage 1.5 was never wired | ~1.5 h |
-| Dead channels, sampling rates, guards, canaries | ~2 h |
-| **Diagnosing a one-line gap in my own change** | **~2 h, four wrong hypotheses** |
-
-The last row is the outlier, and it is the cheapest one to have avoided: the answer was a
-`grep` of the function I had edited that morning. Every other defect that day was someone
-else's unwired fix or a genuine external surprise; that one was self-inflicted and then
-self-obscured by looking outward first.
-
-The second largest avoidable cost was unbounded test downloads — hours of wall-clock spent
-fetching multi-year histories to answer questions that five days of data settle.
 
 ## 15. Measure and log before you patch. A speculative fix destroys the baseline.
 
@@ -367,28 +348,97 @@ justify them.
 
 ---
 
-## 17. The scheduler's exit status describes the PROCESS, never the PRODUCT.
 
-A job that exits 0 having done nothing is indistinguishable, in `sacct`, from a job that did
-the work. So any check asking *"did the task finish?"* rather than *"does the artifact
-exist?"* will eventually be satisfied by a task that finished without producing anything.
+# D. Bound the work, and make every loop terminate
 
-**The incident (R-25).** The orchestrator's quota guard is correct: above
-`WAVENET_QUOTA_STOP_PCT` it stops in ~30 s rather than writing into a full filesystem. It
-exits cleanly, because stopping deliberately is not an error. On 2026-11-17 that ran for 73
-re-queued tasks, and SLURM recorded `COMPLETED` for every one.
+A test with no window and a retry with no terminal state both consume without converging, and both look like progress from outside.
 
-`requeue_sweep.py` — the tool written to enforce principle 4 — selected work by last `sacct`
-state. Those 73 were now `COMPLETED`, so it saw no orphans and reported **"nothing to
-re-queue"** hourly through the night while **302 stations sat unpackaged**. The guard and
-the selector were each correct in isolation; nobody asked what footprint the guard's own
-success left in the scheduler's record.
+Rules: 13, 18
 
-**The rule.** Completion is a property of the output, not of the exit code. Decide from the
-artifact — the shard, its bytes, its contents. Read the scheduler to *explain* what happened,
-never to *decide* what remains.
+---
+## 13. Bound the test, not the dataset.
 
-**The tell.** Any clean state whose cause includes a deliberate early exit. Guards, skips,
-dry-runs, `--limit`, idempotent "already done" short-circuits: each produces exit 0 with no
-product, and each will be misread as success by anything counting exit codes. If a code path
-can succeed at doing nothing, nothing downstream may infer success from it.
+`orchestrator.py` has `WAVENET_START`/`WAVENET_END` and `WAVENET_DAY_START`/`DAY_END`
+precisely so a test can cover a week. They went unused for most of a day: canaries
+downloaded entire multi-year station histories to answer questions five days would settle —
+`3D.MM05` pulled 32 GB to demonstrate it returns three components, and `7B.SA01` fetched
+104 days to show `units='m'`. Bounded, the same checks ran in minutes.
+
+Related: pick test windows **from the discovery manifest's real epochs**. Guessing a year
+produced three separate zero-byte runs that looked like failures and were not.
+
+**Apply:** every verification run gets an explicit window. If a test needs a station's whole
+history, say why.
+
+## 18. A retry without a terminal state is not a retry, it is a leak.
+
+A retry loop assumes failure is transient. When the failure is deterministic, retrying does
+not converge — it burns the same capacity on the same work for ever, and the longer it runs
+the more confidently the queue looks busy.
+
+**The incident (R-28).** The hourly `sweep_cron` re-queued 45–47 `r1dec_pk` and exactly 18
+`step4_retry` tasks every hour for 24 hours, same station names each time, consuming all five
+`urseismo` nodes and producing **zero new stations** on 2026-12-05. Two deterministic causes:
+18 stations refuse without an instrument response, and 228 shards exist on disk whose
+`package_ok` flag can never become true because the packager defines it as *"did this run add
+a day"*. Neither can be changed by trying again.
+
+The sweep had already met this exact hazard once. R-25's entry reads: *"would have produced
+126 guaranteed failures, re-submitted hourly forever. The sweep now checks for raw and reports
+those separately instead."* That fixed one cause. The loop needed a **general** terminal
+state, and got a special case.
+
+**The rule.** Every retry needs a budget and a quarantine. After N attempts producing the same
+outcome, stop retrying, record the station and the reason, and report it as a distinct
+population — not as pending work. "Still queued" and "will never succeed" must never look the
+same from outside. And when you find yourself adding a second special case to a retry
+selector, the selector needs a terminal state, not a third one.
+
+
+---
+## Review checklist for any acquisition-stage change
+
+- [ ] If this produces nothing, can the caller tell "service said no" from "we failed to ask"?
+- [ ] Does anything **force** this to run, or does a human have to remember?
+- [ ] **Has this already been half-fixed?** `git log --oneline --all | grep -i <symptom>` and
+      grep `CAMPAIGN_ISSUES.md` BEFORE diagnosing. A prior partial fix is the likeliest prior
+      art, and its commit message often names the gap it left (R-27: the fix was three months
+      old and its own message identified the line it did not touch).
+- [ ] **Does this retry have a terminal state?** If the failure recurs identically, does
+      anything stop it, or does it re-queue for ever? (18)
+- [ ] **Is the completion flag asking what you think it asks?** `package_ok` means "this run
+      added a day", not "the shard is complete". Check both directions: artifact present but
+      flag false is as wrong as flag true but artifact absent (17, R-28).
+- [ ] **Does a truncated diagnostic keep the part that identifies the failure?** A Python
+      traceback puts the exception type on its LAST line; `err[:200]` kept the banner and
+      discarded the cause for all 19 Stage 6 failures.
+- [ ] Is any provider/channel/endpoint list hardcoded, and duplicated in another stage?
+- [ ] Can this write a product that is known-bad? Does it fail instead?
+- [ ] Is there a post-production check that would catch this recurring?
+- [ ] Has it been verified against the artifact (amplitude, inode, bytes) or only the flag?
+- [ ] Is the changed code isolated from the running code, with checksums recorded?
+- [ ] Have you grepped **every** call site of what you changed, not just the one you edited?
+- [ ] Does your verification run have an explicit bounded window, with the epoch taken from
+      the discovery manifest rather than guessed?
+- [ ] If a check reports everything failing, have you validated the check itself first?
+
+## How long this took, and why
+
+Recorded because the time cost is the argument for the checklist above.
+
+| | |
+|---|---|
+| Measuring the delivered network, finding 910 "no data" stations | ~1 h |
+| Diagnosing it (obspy's `http://` vs `https://`, federator routing) | ~1 h |
+| Finding the raw-counts defect and that Stage 1.5 was never wired | ~1.5 h |
+| Dead channels, sampling rates, guards, canaries | ~2 h |
+| **Diagnosing a one-line gap in my own change** | **~2 h, four wrong hypotheses** |
+
+The last row is the outlier, and it is the cheapest one to have avoided: the answer was a
+`grep` of the function I had edited that morning. Every other defect that day was someone
+else's unwired fix or a genuine external surprise; that one was self-inflicted and then
+self-obscured by looking outward first.
+
+The second largest avoidable cost was unbounded test downloads — hours of wall-clock spent
+fetching multi-year histories to answer questions that five days of data settle.
+
