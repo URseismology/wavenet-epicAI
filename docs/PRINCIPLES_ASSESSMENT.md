@@ -128,9 +128,17 @@ it is the specification, not the enforcement.
 2. **Split principle / rule / fact.** Done. Rule 9's environment list is reference material and
    is labelled as such.
 3. **Write the resolution clauses.** Done — T1–T5. T1 and T5 would each have saved real data.
-4. **Make the top items executable.** Partly done, and the outstanding half of the work:
-   - a preflight that refuses to run when an output path resolves under a production root
-     (would have caught this session's violation at the moment it mattered);
+4. **Make the top items executable.** Started 2026-12-05 with `preflight.py`, which refuses
+   rather than advises and is verified against the exact violation this session committed:
+   - `test_outside_production` refuses when an output path resolves under a production root.
+     Tested against `.../wavenet_ncf_production_v2/stage6/test6a` — the literal path used
+     wrongly today — and it refuses, having resolved the symlink first;
+   - `bounded_window` (rule 13) and the rule 9 environment assertions;
+   - crossings must be NAMED (`WAVENET_PREFLIGHT_ALLOW=...`) and are recorded in the report,
+     because a silent bypass is prose with extra steps;
+   - roughly half the rules cannot be mechanised — 11, 16's five conditions, T1's
+     granularity judgement — and saying so is better than implying cover that is not there.
+   Still outstanding:
    - `stage6_staleness.py` already gates releases mechanically — more of that shape;
    - the review checklist as a script, not a list to remember.
 5. **Load the four principles every session, link the rest.** The four are inline in

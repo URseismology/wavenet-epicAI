@@ -122,3 +122,28 @@ by the same session that had quoted it hours earlier.
 That is rule 4 applied to this document: *a fix is not deployed until something forces it to
 run*, and a document is not a forcing function. When a rule matters, the next step is not to
 restate it more firmly. It is to make something fail without it.
+
+### `preflight.py` — the first of those
+
+`src/wavenet_pipeline/00_waveform_acquisition/production/preflight.py` refuses, rather than
+advises. It runs in the entry point, so it applies to every invocation including by someone
+who never read this file, and it returns the same verdict regardless of how the caller reads
+a directory name — the 2026-12-05 violation happened because `stage6/` was interpreted as a
+working area, and a path check has no interpretation. It resolves symlinks first, so a path
+that reaches production without naming it is still caught.
+
+| check | rule |
+|---|---|
+| `test_outside_production` | testing policy rule 1 |
+| `bounded_window` | 13 |
+| `environment.squeue`, `environment.h5py` | 9 |
+| `code_provenance` (stamps, never refuses) | 10, R-8 |
+
+**It fails closed, and a crossing must be named:**
+`WAVENET_PREFLIGHT_ALLOW=bounded_window`. The crossing is then written into the report and
+from there into the result — recorded, not skipped. A bypass that leaves no trace would put
+us back to prose with extra steps.
+
+**About half the rules cannot be mechanised at all** — 11 (audit your own diff), 16's five
+conditions, T1's granularity judgement. Those stay prose, and it is better to say so than to
+imply a cover that does not exist.
