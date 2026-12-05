@@ -78,24 +78,51 @@ PURPOSE OF THIS FILE
 3. OPEN DEFECTS, IN PRIORITY ORDER
 ───────────────────────────────────────────────────────────────
 
-  D-1  COVERAGE CLAIMING DAYS THE FILE DOES NOT HOLD        *** blocks the index ***
+  D-1  COVERAGE CLAIMING DAYS THE FILE DOES NOT HOLD        *** RESOLVED 2026-12-05 ***
        A `_coverage` bit whose day lies beyond the end of its channel array asserts data
-       that is not there. Found via PS.TGY (BHZ days=31, both campaigns contributed 0).
-       The merge marked such days taken without copying samples; fixed in consolidate.py
-       so they are left unclaimed and recorded as exclusions.
-       UNRESOLVED QUESTION: does the defect originate in the SOURCE shards? If v1/v2
-       carry out-of-bounds coverage bits then it predates Stage 6 and may sit inside
-       products that passed verification, because verify samples ~8 days per channel.
-       Scan: `check_coverage_bounds.py <consolidated> <v1> <v2>`  (job 2655375)
-       >>> RECORD THE RESULT HERE BEFORE PROCEEDING <<<
+       that is not there -- zeros presented as data, which for NCF cross-correlates
+       silently rather than failing. Found via PS.TGY (BHZ days=31, both campaigns
+       contributing 0).
 
-  D-2  19 FAILING STATIONS
-         11  merge rc=1 (traceback truncated in the record; re-run one to see it).
-                 largest CI.CIA 13.4 GB, then S1.AUHPC / AUALC / AUMAZ ~5-6 GB
-          4  task died with neither merge nor verify recorded (NU.BILN, AT.MID,
-                 II.RPN, PQ.NAB2) -- check for OOM; merge decompresses into memory
-          4  verify FAIL -- expected to clear once D-1's fix is applied (PS.TGY, XA.S16,
-                 AK.J26L, XA.S14)
+       MEASURED across all 2,786 source shards (job 2655573):
+           5 shards affected, 979 fabricated day-claims, in FOUR stations:
+           XA.S14 441 d · XA.S16 351 d · PS.TGY 93 d (both campaigns) · AK.J26L 1 d
+       All four were already among the 19 failures. 1,708 stations are unaffected.
+
+       The defect does originate in the SOURCES, not in Stage 6, but it is bounded to
+       these four. The merge now admits a day only when its samples were actually copied
+       and records the shortfall as an exclusion naming the reason.
+
+       NEAR MISS, recorded because it was worse than the defect. The first version of
+       both the fix and the checker used `len // 86400`, which treats every channel's
+       final PARTIAL day as out of bounds. 6,851 channels end on a partial day -- real
+       truncated data. That fix would have silently deleted it across most of the corpus.
+       It never ran (last merge 02:46, bad fix deployed 05:33, verified by sacct). Both
+       now use a ceiling and treat a partial day as data.
+
+  D-2  19 FAILING STATIONS -- DIAGNOSED 2026-12-05, ONE ROOT CAUSE PLUS FOUR
+
+       15 of them fail with `OSError: Can't read data (inflate() failed)`. The gzip
+       blocks inside the SOURCE shards are corrupt. Not a code defect, not OOM (all 720
+       tasks COMPLETED), and not R-26: these stations are not in the concurrent-writer
+       set. It is corruption at rest in v1/v2.
+
+       WHY NORMALISE DID NOT CATCH IT. `h5py`'s `copy()` moves compressed chunks without
+       inflating them, so a corrupt block passes straight through. The merge inflates and
+       dies. This means corruption is INVISIBLE to any step that only copies -- worth
+       knowing before trusting a shard that has only ever been copied.
+
+       THESE ARE RECOVERABLE, NOT LOST. We hold the raw SEED (see §7). Re-packaging from
+       raw regenerates the shard. Do NOT purge raw for these stations.
+
+       The other 4 (XA.S14, XA.S16, PS.TGY, AK.J26L) are D-1's fabricated-coverage set
+       and clear with the corrected merge.
+
+       6A OPTIONS for the 15, in increasing cost:
+         a) if only ONE campaign's copy is corrupt, merge from the other alone
+         b) re-package from raw SEED (no provider contact; raw is on scratch/terra)
+         c) exclude and record with the reason
+       Decide per station; (a) is free and may cover most of them.
 
   D-3  R-19, UNITS=COUNTS, SCOPE UNKNOWN
        138 shards are affected. The design assumed ~77% repairable offline from embedded
@@ -185,6 +212,43 @@ PURPOSE OF THIS FILE
     D-6 diagnose the 85 zero-byte downloads
     Each is independently schedulable. Raw SEED must NOT be purged from scratch until
     D-3 and D-4 are resolved -- raw is their only input.
+
+───────────────────────────────────────────────────────────────
+7. RAW SEED REGISTRY — where every copy lives
+───────────────────────────────────────────────────────────────
+
+  WHY IT MATTERS. Raw SEED is the input to every repair still owed (R-19's response fix,
+  R-22's location re-keying, and now D-2's corrupt shards). Re-downloading recovers only
+  ~0.70x of what we already hold, because daily windows draw throttling and
+  MassDownloader drops the throttled intervals silently (measured 2026-10-06). A copy on
+  disk is worth MORE than the provider's copy, so losing track of one is equivalent to
+  losing data. DO NOT PURGE until D-2, D-3 and D-4 are resolved.
+
+  MEASURED 2026-12-05 by `raw_seed_registry.py` (read-only, one `find` pass per root):
+
+    host            root                                        stations        size
+    bluehive        wavenet_ncf_production_v2/scratch_work            756   17,009.7 GB
+    bluehive        wavenet_ncf_production/scratch_work               385        0.1 GB
+    terravibranium  lab_archive/wavenet_ncf_raw_seed/{v1,v2}            -   19,651.9 GB
+    terravibranium  lab_archive/brazil_acq                             -      966.1 GB
+    terravibranium  lab_archive/PrjXX_SAmericaNoise                    -   10,773.3 GB
+                                                                      TOTAL ~48.4 TB
+
+  csv: .../stage6/raw_seed_bluehive.csv        (1,141 rows, correct)
+       /RAID6/lab_archive/raw_seed_terravibranium.csv
+
+  CAVEAT, UNFINISHED. The first terravibranium pass pointed at tree ROOTS, but those trees
+  nest one level deeper (`wavenet_ncf_raw_seed/{v1,v2}/<STA>`), so it attributed 19.6 TB to
+  "2 stations". Sizes are right; station attribution is not. Re-running at station depth
+  for v1/v2. `brazil_acq` and `PrjXX_SAmericaNoise` have their own layouts
+  (`brazil_acq/code/...`, `PrjXX_SAmericaNoise/2_Data/...`) and still need their station
+  level identified before they can be indexed per station.
+
+  TO FINISH (small, belongs in 6A or 6B):
+    1. confirm the re-run v1/v2 csv has sensible station counts
+    2. find the station level under brazil_acq and PrjXX_SAmericaNoise, scan those
+    3. merge the per-host csvs into ONE registry, flagging any station that exists in
+       only one place -- those are the irreplaceable copies
 
 ───────────────────────────────────────────────────────────────
 5. HANDOFF PROTOCOL — write this block at the end of every stage

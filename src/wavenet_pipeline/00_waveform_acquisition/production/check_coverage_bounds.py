@@ -23,7 +23,7 @@ warnings.filterwarnings("ignore")
 import h5py
 import numpy as np
 
-tot_files = tot_bad_files = tot_bad_days = 0
+tot_files = tot_bad_files = tot_bad_days = tot_partial = 0
 worst = []
 for root in sys.argv[1:]:
     files = sorted(glob.glob(os.path.join(root, "*.h5")))
@@ -38,13 +38,26 @@ for root in sys.argv[1:]:
                 if "_coverage" not in g:
                     continue
                 n_bad = 0
+                n_partial = 0
                 for ch in g["_coverage"]:
                     if ch not in g:
                         continue
-                    avail = g[ch].shape[0] // 86400
+                    n = g[ch].shape[0]
+                    # A day is FABRICATED only when the array holds not one sample of it.
+                    # The final day is usually PARTIAL -- fewer than 86,400 samples --
+                    # which is truncated data, not missing data. The first version of this
+                    # check used n // 86400 and counted every channel's last partial day as
+                    # a defect, which inflated the count and would have justified deleting
+                    # real samples. Fourth validator on this project to be stricter than
+                    # the thing it validates (principle 14).
+                    full = n // 86400
+                    any_data = -(-n // 86400)
                     cov = g["_coverage"][ch][:]
-                    if cov.size > avail:
-                        n_bad += int(np.count_nonzero(cov[avail:]))
+                    if cov.size > any_data:
+                        n_bad += int(np.count_nonzero(cov[any_data:]))
+                    if any_data > full and cov.size > full and cov[full]:
+                        n_partial += 1
+                tot_partial += n_partial
                 if n_bad:
                     bad_files += 1
                     bad_days += n_bad
@@ -57,8 +70,10 @@ for root in sys.argv[1:]:
     tot_bad_days += bad_days
 
 print()
-print("TOTAL: {:,} files checked, {:,} affected, {:,} fabricated day-claims".format(
+print("TOTAL: {:,} files checked, {:,} affected, {:,} FABRICATED day-claims".format(
     tot_files, tot_bad_files, tot_bad_days))
+print("       {:,} channels end on a PARTIAL day -- real truncated data, not a defect, "
+      "and must not be dropped".format(tot_partial))
 worst.sort(reverse=True)
 for n, s, r in worst[:10]:
     print("   {:<14} {:>6,} days   ({})".format(s, n, os.path.basename(r.rstrip('/'))))

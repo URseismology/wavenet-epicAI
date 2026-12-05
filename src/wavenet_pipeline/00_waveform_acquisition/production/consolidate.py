@@ -306,13 +306,20 @@ def merge(args):
                     # contributing 0. Such days are now left unclaimed and recorded.
                     moved = 0
                     copied = np.zeros(L, dtype=bool)
+                    n_src = gi[ch].shape[0]
+                    # Days holding AT LEAST ONE sample. Using n_src // 86400 would drop the
+                    # final partial day of every channel -- a day with fewer than 86,400
+                    # samples is truncated, not absent, and discarding it would have
+                    # silently deleted real data from most channels in the corpus.
+                    avail = -(-n_src // 86400)
                     for s, e in _runs(new):
                         s, e = int(s), int(e)
-                        avail = gi[ch].shape[0] // 86400
                         e_ok = min(e, avail)
                         if e_ok <= s:
                             continue
-                        lo, hi = s * 86400, e_ok * 86400
+                        lo, hi = s * 86400, min(e_ok * 86400, n_src)
+                        if hi <= lo:
+                            continue
                         dset[lo:hi] = gi[ch][lo:hi]
                         copied[s:e_ok] = True
                         moved += e_ok - s
