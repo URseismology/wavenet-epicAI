@@ -1357,6 +1357,74 @@ correctly matches the sweep's own `sweep_` names.
 
 ## R-30 · 22 stations lost their ONLY raw copy today, by an unidentified mechanism
 
+**Identified** 2026-12-05 · **CLOSED 2026-12-06, cause identified, NO DATA WAS LOST** ·
+**Severity, revised** low — the raw was archived, not destroyed; the defect was in the
+MEASUREMENT, not in the pipeline
+
+> [!IMPORTANT]
+> **RESOLUTION 2026-12-06 — read this before the original entry below.**
+>
+> **All 25 stations' raw is intact on terravibranium**, at
+> `/RAID6/lab_archive/wavenet_ncf_raw_seed/v2/<NET>.<STA>`, totalling **21.0 GB** against
+> the 20.96 GB this entry recorded as lost. Verified by opening the directories and
+> counting files and bytes, not by reading a registry (principle A). `XO.WD54` holds 42
+> files / 0.47 GB on terra against the 42 files / 509,067,264 B its own repack log read
+> from scratch — the same data, moved.
+>
+> **It is 25 stations, not 22.** `ON.RIB01`, `ON.VAS01` and `OV.CCOL` belong to the same
+> population and were missed because they were not single-copy by the registry's reckoning.
+>
+> **WHAT DID IT: a detached `inspector.py` running on the BlueHive3 LOGIN NODE for 18 days
+> 20 hours**, started 2026-11-17 as
+> `setsid nohup ... inspector.py --poll-interval 300 --archive-host tolugboj@terravibranium
+> --archive-root /RAID6/lab_archive/wavenet_ncf_raw_seed/v2 ... & disown`. It did exactly
+> what it is built to do, and did it correctly: rsync the station's raw to terravibranium,
+> verify the remote copy by file count AND byte total, and only then free the local copy —
+> clause T3, enforced in code. Its own log says so per station:
+>
+> ```
+> [inspector] XO.WD54 -> archived to tolugboj@terravibranium...:/RAID6/.../v2/XO.WD54 and freed locally
+> [inspector] XO.WD54 -> verified (patch_level=3) + purged
+> ```
+>
+> Log: `wavenet_ncf_production_v2/logs/inspector_poll.log`. **Gracefully stopped 2026-12-06**
+> (PI instruction) by placing `state/STOP`, which the poll loop checks BETWEEN passes so an
+> in-flight rsync always completes; the file records why and how to restart it.
+>
+> **THE ENTRY BELOW EXONERATES THE INSPECTOR. THAT WAS WRONG**, and the reason it was wrong
+> is the lesson: the check was `sacct` by job name, and **a detached login-node process is
+> in no scheduler's records at all**. It never appeared in `squeue` or `sacct` on either
+> cluster, which is why three separate investigations ruled it out.
+>
+> **HOW THE "LOSS" WAS MANUFACTURED — two snapshots, different times, differenced as if
+> they were one.** `raw_seed_terravibranium.csv` was written **2026-12-05 06:56**. The
+> inspector added these 25 directories to terra at **17:42 the same day** (the parent
+> directory's own mtime says so; `rsync -a` preserved the inner files' original
+> 2026-09-30/10-02 timestamps, which is why they look older than they are). The diff
+> therefore compared a BlueHive scan taken AFTER the archive against a terravibranium scan
+> taken BEFORE it, and read the gap as destruction. Terra's v2 tree holds **541** station
+> directories; the registry credits it with **516**. The 25 missing rows are exactly this
+> population.
+>
+> **PRINCIPLE VIOLATED: A — "judge the artifact, never a proxy for it", including its own
+> clause "read the scheduler to EXPLAIN, never to DECIDE".** Both halves were broken in one
+> finding: raw holdings were decided from a stored CSV instead of from the hosts, and "what
+> is running" was decided from `sacct` instead of from the process table. This entry's own
+> closing note had already guessed the first half ("these 22 may well have been gone before
+> the purge ran, with the stale CSV simply still listing them") — the guess was right and
+> was filed under "also", beneath a conclusion already written as fact.
+>
+> **WHAT CHANGED SO IT CANNOT RECUR**, because a lesson in prose is not a forcing function:
+> `live_jobs.py` now enumerates BOTH clusters' queues AND both login nodes' process tables,
+> and the Stage 6 handoff's live-jobs gate calls it instead of naming `squeue`.
+>
+> **Consequence for R-29/D-9:** these 25 are NOT in the blocked population. They hold raw
+> and can be re-packaged offline. More generally the registry UNDERCOUNTS terra, so other
+> stations currently filed as "no raw anywhere" may also be holdable — re-scan before
+> planning any download campaign.
+
+### Original entry, 2026-12-05 — kept because the reasoning is the lesson
+
 **Identified** 2026-12-05 · **Status** OPEN, cause unknown · **Severity** medium — no data
 lost (all 22 are packaged), but 21 GB of single-copy raw is gone and those stations can
 never be re-packaged offline

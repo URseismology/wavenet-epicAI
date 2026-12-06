@@ -40,8 +40,34 @@ PURPOSE OF THIS FILE
 
   LIVE JOBS -- CHECK BOTH CLUSTERS BEFORE DOING ANYTHING  (added 2026-12-05)
 
+    RUN THIS, from axon-1. Do not hand-roll `squeue` -- see why immediately below.
+
+      python3 src/wavenet_pipeline/00_waveform_acquisition/production/live_jobs.py
+
+    It checks BOTH clusters' queues, BOTH login nodes' PROCESS TABLES, and the station
+    locks, and exits non-zero if anything is live OR if any host could not be checked
+    ("I could not look" must never be reported as "nothing is there"). Exit 0 is the only
+    thing that means quiet.
+
+    *** WHY THE PROCESS TABLE, AND NOT JUST `squeue` (added 2026-12-06) ***
+    On 2026-12-06 the `squeue`-only gate below was satisfied and still missed an
+    `inspector.py` that had been running **18 days 20 hours** on the BlueHive3 LOGIN NODE,
+    started with `setsid nohup ... & disown`. It was archiving raw SEED to terravibranium
+    and freeing the local copies the entire time. A detached login-node process is in NO
+    scheduler record -- not `squeue`, not `sacct`, not now and not retrospectively -- so
+    three separate investigations ruled it out "because no inspector job ran", and R-30
+    spent a day concluding 25 stations had lost their only raw copy. They had not.
+    PRINCIPLES.md principle A already said it: *read the scheduler to EXPLAIN, never to
+    DECIDE*. The scheduler is a proxy; the process table is the artifact.
+    Full account: CAMPAIGN_ISSUES.md R-30. The inspector was gracefully stopped 2026-12-06
+    via `state/STOP`, which the poll loop checks between passes.
+
+    The raw commands, for when the script cannot run:
+
       ssh bluehive3 'squeue -u tolugboj'        # Stage 6 work
       ssh bluehive  'squeue -u tolugboj'        # the PACKAGING campaign lives HERE
+      ssh bluehive3 'ps -eo pid,etime,args -u $USER | grep -E "inspector|orchestrator"'
+      ssh bluehive  'ps -eo pid,etime,args -u $USER | grep -E "inspector|orchestrator"'
       ls .../wavenet_ncf_production_v2/state/station_locks/      # who holds a shard now
 
     This section exists because the 2026-12-05 session opened with the handoff asserting
@@ -87,7 +113,7 @@ PURPOSE OF THIS FILE
     under R-28 with the reason and the date, per PRINCIPLES.md.
 
 ───────────────────────────────────────────────────────────────
-2. STATE AS OF 2026-12-05 (end of 6A)
+2. STATE AS OF 2026-12-06 (end of 6B)
 ───────────────────────────────────────────────────────────────
 
   CONSOLIDATION TAIL -- CLOSED. Every station is verified or excluded with a reason.
@@ -95,41 +121,74 @@ PURPOSE OF THIS FILE
     full build ran 2026-12-04 13:52:59 -> 15:02:06, 69 minutes, 200/200 tasks COMPLETED
     6A repaired the 19 failures 2026-12-05 and re-merged 23 stations the live campaign
     had rewritten underneath the build.
+    6B merged a further 63 on 2026-12-06 (job 2677683): 25 stale + 40 the worklist had
+    never seen, minus 2 under a packaging lock.
 
-    verified consolidated shards        1,674   products counted on disk
-    excluded, no admissible channels       38   legitimate; recorded with reasons
-    failing                                 0
-    total stations                      1,712
+    consolidated products              1,711   counted on disk
+    excluded, no admissible channels      40   legitimate; recorded with reasons
+    failing                                0   `ls results/ | grep -c _FAILED_`
+    in the work list                   1,752   KZ.OTUK is the 1,752nd, still packaging
 
-    channel-days in the product     7,225,367   summed over channels; this is NOT a
-                                                station-day count, see the warning below
+    channel-days in the product    7,248,371   summed over channels; this is NOT a
+                                               station-day count, see the warning below
 
-    An earlier copy of this block read "1,693 verified / 30 excluded / 19 failing", which
-    sums to 1,742. The 1,693 was ok+excluded, not products, and the excluded figure was
-    already 38 rather than 30. The three numbers above are each measured independently and
-    reconcile exactly: 1,674 + 38 = 1,712, and `ls results/ | grep -c _FAILED_` = 0.
+    1,711 + 40 = 1,751; the missing one is KZ.OTUK, which held a packaging lock through
+    the whole of 6B and so was deliberately not merged. The corpus grew 1,712 -> 1,752
+    because the tier-1 re-package created stations that had never been packaged at all.
+
+  *** THE DAY TOTALS BELOW WERE DOUBLE-COUNTED. CORRECTED 2026-12-06. ***
+
+    `usable_days.py` writes ONE ROW PER (campaign, station) -- 2,783 rows covering only
+    1,709 distinct stations -- and then reports `sum(r["days_any"] for r in rows)`. Every
+    one of the 1,074 stations present in both campaigns was therefore counted TWICE, and
+    "stations with NO vertical day" counted ROWS, not stations. Re-running that script
+    reproduces the old figures exactly, which is how this was confirmed rather than
+    guessed.
+
+    Worse, "present in both campaigns" overstates even what it claims: 596 of the 1,056
+    two-campaign products are v1 and v2 HARDLINKED TO ONE INODE (verified by `stat`,
+    `st_nlink=2`). Those two "contributions" are the same bytes on the same disk -- they
+    were counted twice and they carry zero redundancy.
+
+                              old (per-shard sum)   CORRECT (per-station union)
+      days_any                        2,762,232              2,019,463
+      days_Z   (Z-Z NCF)              2,391,321              1,787,529    88.5%
+      days_3c  (3-component)          2,330,075              1,725,222    85.4%  <- QUOTE THIS
+      stations with NO vertical day         346                    214
+
+    USE THE RIGHT-HAND COLUMN EXTERNALLY. The old days_3c overstates by 35%. The new
+    figures come from `stations.parquet`, which unions each station's coverage on the
+    shared absolute day grid, so a day held by both campaigns is one day.
+
+    Still true, and still the reason both columns exist: do NOT quote a per-shard maximum
+    over channels -- the older figure of 1,299,727 was exactly that and describes a
+    dataset nobody can cross-correlate.
+
+  THE MASTER INDEX -- BUILT AND VERIFIED (6B)
+
+    stage6/stations.parquet        1,999 rows, 913,643 B
+                                   sha256 b35922b401fe0d053e11109be1f0c77a7ae9c5c5cb674e69
+    stage6/station_days.parquet    7,249,874 rows, 27,078,705 B
+                                   sha256 4b8d3251ca20d0447413d2566e817a63db345a946510a099
+    stage6/index_manifest.json     row counts, digests and every total above
+
+    Rebuilt from the shards by `stage6_index.py`; authoritative for nothing. 1,999 rows =
+    the full manifest, so a station we do NOT hold is a row carrying a reason, not an
+    absence the reader has to notice.
 
   NOT YET A RELEASABLE SNAPSHOT -- the campaign is still draining
 
-    20 packaging tasks were still running on legacy BlueHive when 6A closed, and they
-    rewrite shards Stage 6 has already consolidated. The staleness sweep (new, §1) reported
-    11 stale stations at 11:04. This is EXPECTED and handled, not a defect:
-    `stage6_task.py` now re-merges a station whose source is newer than its recorded
-    result, so re-running the worklist converges. 6C must re-run the sweep to zero
-    immediately before checksumming, with the campaign quiesced.
+    13 `sweep_r1dec_pk` tasks are still running on LEGACY BlueHive with 15-day walltimes,
+    only ~2 days elapsed. They APPEND to 13 shards Stage 6 has already consolidated, so
+    those products go stale again within ~30 min of any merge. Measured, not assumed: the
+    two index passes are 45 min apart and all 14 affected shards GREW (+27.6 MB total), so
+    this is real progress, NOT R-28's rewrite loop.
 
-  THE CORPUS, MEASURED (not estimated)
-
-    source shards            2,786   (v1 1,090 + v2 1,696), 3.15 TB
-    stations                 1,712   of which 1,074 appear in BOTH campaigns
-    days_any                 2,762,232
-    days_Z   (Z-Z NCF)       2,391,321   86.6%
-    days_3c  (3-component)   2,330,075   84.4%   <- THE HEADLINE NUMBER
-    stations with NO vertical day  346
-
-    Use days_3c or days_Z externally. Do NOT quote a per-shard maximum over channels --
-    the older figure of 1,299,727 was exactly that and describes a dataset nobody can
-    cross-correlate.
+    CONSEQUENCE FOR 6C: `stage6_staleness.py` cannot reach 0 while those 13 tasks run, and
+    re-merging them is a loop that does not terminate (principle D) -- each merge is
+    overtaken within the hour. 6C's gate is therefore the CAMPAIGN DRAINING, not more
+    merging. Either wait for the 13 to end, or ask the PI to cancel them; do not keep
+    re-merging in the meantime.
 
   ADMISSION COSTS LITTLE
 
@@ -148,6 +207,22 @@ PURPOSE OF THIS FILE
   D-9  241 STATIONS CANNOT BE REPAIRED FROM ANYTHING WE HOLD   *** NEW 2026-12-05 ***
        RECORDED, DEFERRED by PI to issue-testing. Do not attempt these locally; no amount
        of compute will fix them, because the input is not on any disk we own.
+
+       > [!WARNING]
+       > **THE "WE HOLD NOTHING" CLAIM RESTS ON A REGISTRY THAT UNDERCOUNTS. 2026-12-06.**
+       > `raw_seed_terravibranium.csv` lists 516 station directories under the v2 archive;
+       > that tree actually holds **541**. The 25 missing rows are real raw -- 21.0 GB,
+       > confirmed by opening the directories -- and they are what R-30 spent a day
+       > reporting as permanently lost. The CSV was simply written (2026-12-05 06:56)
+       > BEFORE the detached inspector archived them (17:42 the same day).
+       >
+       > So every figure derived from that registry is a LOWER BOUND on what we hold:
+       > the 241 blocked, the 627 "manifest stations with no raw anywhere" (§7), and the
+       > single-copy counts. Before scheduling ANY re-download campaign -- which recovers
+       > only ~0.70x of a held copy and is capped at 5 connections -- re-run
+       > `raw_seed_registry.py` against terravibranium and re-check the specific stations
+       > by opening their directories, not by reading the CSV. The 25 found this way were
+       > free; a re-download of them would not have been.
 
        Census of all 1,999 manifest stations against the merged raw registry and each
        product's own `_exclusions` (`unrepairable_census.py`, full table at
@@ -422,7 +497,12 @@ PURPOSE OF THIS FILE
        measured on the real repair path. Re-measure on ~30 stations before planning any
        repair campaign.
 
-  D-4  R-22 LOCATION COLLISIONS, 206 STATIONS -- NOT ~53   *** RECOUNTED 2026-12-05 ***
+  D-4  R-22 LOCATION COLLISIONS, 210 STATIONS -- NOT ~53   *** RE-RECOUNTED 2026-12-06 ***
+
+       210, not 206: the four extra are among the 63 stations 6B merged. The authoritative
+       list is now a query, not a file -- `stations.parquet` carries `r22_collision` per
+       station, recomputed on every index rebuild, so this number cannot drift again.
+
 
        THE FIX IS SMALL AND ALREADY WRITTEN; THE RE-PACKAGING IS THE JOB.
        Located 2026-12-05 at `terravibranium:/RAID6/lab_archive/brazil_acq/code_r22/`,
@@ -462,9 +542,18 @@ PURPOSE OF THIS FILE
        Needs re-packaging from raw with (band, location) keying, which was written and
        unit-tested on 2026-10-15 and has never been deployed.
 
-  D-5  346 STATIONS WITH NO VERTICAL DAY
+  D-5  214 STATIONS WITH NO VERTICAL DAY   *** RECOUNTED 2026-12-06, WAS "346" ***
        PI decision 2026-12-04: record as known gaps in the index, do not repair before
-       shipping. The worklist for a later recovery pass is already written.
+       shipping. DONE -- `stations.parquet` carries `has_vertical`, `slot_Z/H1/H2` and
+       `days_Z` per station, so the set is a query rather than a list that goes stale.
+
+       346 was never a station count. It counted ROWS of `usable_days.csv`, which has one
+       row per (campaign, station), so a station lacking a vertical in v1 but holding one
+       in v2 contributed 1. Collapsing that same file to one row per station gives 184;
+       the product-side count is 214, the difference being days the merge legitimately
+       removed (units != m at admission, and D-1's fabricated coverage -- PS.TGY lost its
+       BHZ entirely and so JOINED this set). 214 is the number to use; it is measured on
+       what we actually hold. See §2 for the same error in the headline day totals.
 
   D-6  85 STATIONS THAT DOWNLOAD NOTHING
        Of 126 re-downloads, 41 produced data and 85 returned 0 bytes while the pipeline's
@@ -494,7 +583,7 @@ PURPOSE OF THIS FILE
     trap      do NOT delete a product without clearing its result JSON too; the merge's
               idempotence will otherwise skip the rebuild
 
-  STAGE 6B — MASTER INDEX
+  STAGE 6B — MASTER INDEX                          *** DONE 2026-12-06, block in §5 ***
     goal      `stations.parquet` + `station_days.parquet`, rebuildable from the shards,
               authoritative for nothing
     entry     6A exits clean
@@ -562,6 +651,21 @@ PURPOSE OF THIS FILE
        /RAID6/lab_archive/raw_seed_terravibranium.csv
 
   *** COMPLETE 2026-12-05. All three items done. ***
+
+  > [!WARNING]
+  > **EVERY NUMBER BELOW IS A LOWER BOUND. 2026-12-06.** The terravibranium scan lists
+  > **516** station directories under `wavenet_ncf_raw_seed/v2`; that tree holds **541**.
+  > The 25 missing are real raw (21.0 GB, confirmed by opening the directories) and are
+  > exactly the population R-30 reported as permanently lost. Nothing is wrong with
+  > `raw_seed_registry.py` -- the CSV was written 2026-12-05 06:56 and a detached
+  > inspector archived those 25 at 17:42 the same day, so the registry is simply OLDER
+  > than the filesystem it describes.
+  >
+  > The practical rule, which §8 already states for purging and which applies just as much
+  > to planning a download: **re-scan immediately before use, and confirm the specific
+  > station by opening its directory.** "627 manifest stations with no raw anywhere" means
+  > "627 the last scan did not see". A station wrongly in that set costs a re-download that
+  > returns ~0.70x of a copy we already own.
 
   MERGED REGISTRY: `.../stage6/raw_seed_registry_merged.csv`  (5,230 stations)
   built by `raw_seed_merge.py` from the four per-root inventories.
@@ -687,6 +791,115 @@ PURPOSE OF THIS FILE
 
 ───────────────────────────────────────────────────────────────
 
+## 6B — done — 2026-12-06
+
+  WHAT CHANGED ON DISK
+    stage6/stations.parquet          1,999 rows, 913,643 B      *** THE DELIVERABLE ***
+    stage6/station_days.parquet      7,249,874 rows, 27,078,705 B
+    stage6/index_manifest.json       digests, row counts, every total in §2
+    stage6/index_{a,b}/              the two independent rebuilds the exit test compares
+    stage6/index_parts_{a,b}/        48 shards each, kept as evidence
+    stage6/consolidated/             1,674 -> 1,711 products (+37)
+    stage6/results/                  1,711 ok + 40 excluded; 0 `_FAILED_`
+    stage6/worklist.txt              1,712 -> 1,752 (prev kept as worklist.prev_*.txt)
+    stage6/worklist_6b_converge.txt  the 63-station terminating merge list
+    code/.../stage6_index.py         NEW -- builds the index, part/reduce
+    stage6_index.slurm, s6reduce.slurm, stage6_converge.slurm   NEW
+    src/.../production/live_jobs.py  NEW -- the live-jobs gate, in the repo, not on scratch
+    state/STOP                       stops the detached inspector; says why and how to undo
+
+  WHAT WAS MEASURED
+    index determinism   two FULLY UNCACHED rebuilds (~4.9 TB re-read and re-hashed each).
+                        All 56 product-derived columns identical for all 1,999 stations;
+                        station_days digest AND file sha256 identical over 7,249,874 rows.
+                        12 source-stat columns differ for exactly 14 stations, every one
+                        with a shard rewritten between the passes. 0 unexplained.
+    DAY TOTALS WERE DOUBLE-COUNTED, 35% high. §2's days_3c 2,330,075 is a sum over
+                        per-(campaign, station) rows; 1,074 stations were counted twice.
+                        True per-station union: 1,725,222. Confirmed by reproducing all
+                        four old numbers exactly from `usable_days.csv`, then collapsing.
+    596 of 1,056        two-campaign products have v1 and v2 HARDLINKED to one inode
+                        (`st_nlink=2`, re-checked by stat). The handoff knew of 2. Those
+                        stations carry ZERO redundancy despite recording 2 contributions.
+    no-vertical          346 -> 214 (346 counted rows, not stations)
+    R-22 collisions      206 -> 210
+    merge cost           the 25 stale stations' own prior results: 1.2 h SERIAL, 12.5 min
+                        worst single. An estimate from the 2026-12-04 average had said
+                        7 h for BL.TRMB alone -- it is 3 min, because 97 GB of source is
+                        only 850 days. Ask the artifact before sizing a job.
+    campaign drain      14 shards grew +27.6 MB over the 45 min between index passes --
+                        real appends, NOT R-28's rewrite loop.
+    terravibranium      /RAID6 160 TB, 95 TB used, 57 TB free (63%). BlueHive scratch
+                        holds 12.2 TB of raw over 761 dirs, so archiving ALL of it would
+                        reach 67%. No capacity risk.
+
+  WHAT WAS DECIDED, AND BY WHOM
+    PI 2026-12-06   stop the detached login-node inspector gracefully. Done via
+                    `state/STOP`; it logged "stop file found, exiting" and the process is
+                    gone. NOT because it was wrong -- it never deleted a local copy it had
+                    not first verified remotely -- but because it was invisible.
+    this session    merge the 63 convergent stations as a parallel array now rather than
+                    wait for `s6close`, which is blocked behind KZ.OTUK and then runs
+                    serially. s6close is left queued; it is idempotent and harmless.
+    this session    do NOT merge a station under a packaging lock. `acquire_station_lock`
+                    raises SystemExit for a holder on another cluster, which would record
+                    a `_FAILED_` for a station that is merely busy, and normalise reads
+                    the source with no lock at all.
+    this session    do NOT keep re-merging the 13 stale stations. They are overtaken
+                    within the hour; that loop does not terminate (principle D).
+
+  WHAT IS STILL RUNNING  (verified 2026-12-06 08:20 by live_jobs.py, BOTH clusters AND
+                          both login-node process tables)
+
+    BlueHive3   `repack_t1` 2658907_56 R 15:54:38 bhd0103 -- KZ.OTUK, the last of 64,
+                now PAST its 1-day walltime window by elapsed time. Still appending
+                (+2.3 MB over 45 min). It is the reason KZ.OTUK has no product.
+    BlueHive3   `s6close` 2659918 PD (Dependency) -- fires on afterany when KZ.OTUK ends,
+                INCLUDING on a walltime kill. It rebuilds the worklist, re-merges, sweeps.
+                Nothing needs a human. 6B already did its work once; this repeats it.
+    legacy BH   13 x `sweep_r1dec_pk` R, 1d06h to 4d15h elapsed of a 15-DAY walltime.
+                These are what keeps the staleness sweep non-zero. They are progressing.
+    legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- still held, release gate unchanged.
+    NOWHERE     the detached inspector is STOPPED. It will not come back unless
+                `state/STOP` is deleted.
+
+  WHAT IS STILL OPEN
+    R-30 CLOSED -- cause found, no data lost (CAMPAIGN_ISSUES.md). It leaves one thing
+         open: the raw registry UNDERCOUNTS terravibranium by at least 25 stations, so
+         D-9's 241 and §7's 627 are lower bounds. Re-scan before any download campaign.
+    D-7  the 8 jitter stations: 5 of them (II.KAPI, XA.S14, XA.S16, BL.TRMB, YS.PL70)
+         were re-packaged and ARE now merged, so that recovery is realised in the index.
+    D-8  unchanged -- the sweep still has no terminal state.
+    13 stale + 1 missing (KZ.OTUK). Converges only when the legacy campaign drains.
+
+  EXIT CONDITION
+    $ python3 compare6b.py
+    product-derived index identical across two uncached rebuilds : PASS
+    station_days digest identical                                : PASS
+    source columns differ only for shards rewritten between runs : PASS
+    COMPARE_RC=0
+
+    $ ls stage6/results/ | grep -c _FAILED_
+    0
+    $ products 1,711 + excluded 40 = 1,751   (worklist 1,752; KZ.OTUK still packaging)
+
+  NEXT STAGE ENTRY (6C)
+    * 6C's gate is the CAMPAIGN DRAINING, not more merging. `stage6_staleness.py` returns
+      1 with 13 stale + 1 missing and CANNOT reach 0 while the 13 legacy tasks run. Decide
+      with the PI: wait, or cancel them. Re-merging in the meantime is a non-terminating
+      loop.
+    * Ship the PRODUCTS to atos, and verify against `stations.parquet.product_sha256`,
+      which is exactly what 6C's exit condition needs and is already recorded per station.
+      Note `product_bytes` sums to 2,256,165,855,126 (2.05 TiB), not the ~1.7 TB §4 est.
+    * REBUILD THE INDEX IMMEDIATELY BEFORE SHIPPING. It is a function of the products, so
+      any merge between now and then invalidates the hashes. One command:
+      `sbatch --export=ALL,NSHARD=48,PASS=c --array=0-47 stage6_index.slurm` then
+      `sbatch --export=ALL,PASS=c s6reduce.slurm`.
+    * Do NOT claim a station is "held twice" from the contribution count. 596 products
+      have v1/v2 hardlinked to one inode; use `hardlinked_sources` in the index.
+
+───────────────────────────────────────────────────────────────
+
 ## 6A — done — 2026-12-05
 
   WHAT CHANGED ON DISK
@@ -779,6 +992,25 @@ PURPOSE OF THIS FILE
 ───────────────────────────────────────────────────────────────
 6. TRAPS THAT HAVE ALREADY COST TIME IN THIS WORK
 ───────────────────────────────────────────────────────────────
+
+  * `squeue` DOES NOT ENUMERATE WHAT IS RUNNING. It enumerates what was SCHEDULED. A
+    detached login-node process (`setsid nohup ... & disown`) is in no scheduler record at
+    all, now or retrospectively. One such `inspector.py` ran for 18 days 20 hours mutating
+    the corpus, and R-30 spent a day concluding 25 stations had lost their only raw --
+    they were on terravibranium, put there by the invisible process. Run `live_jobs.py`,
+    which checks the queues AND both login nodes' process tables (added 2026-12-06).
+
+  * A TOTAL SUMMED OVER THE WRONG ROWS. §2's headline "2,330,075 three-component days"
+    was `sum()` over a CSV with one row per (campaign, station); the 1,074 stations in both
+    campaigns were counted twice, and the "346 stations with no vertical" counted rows, not
+    stations. Overstated by 35%. Before quoting a total, check what one ROW of its source
+    is -- and check whether the two "copies" are even distinct files: 596 of them are
+    hardlinks to one inode.
+
+  * A COST ESTIMATE FROM AN AVERAGE. Scaling the 2026-12-04 build's aggregate rate said
+    BL.TRMB (97 GB) would take 7 hours; its own prior result JSON said 3 minutes, because
+    97 GB of source holds only 850 days. The artifact had the answer and did not need
+    estimating (principle A).
 
   * A JOB THAT EXITS 0 MAY HAVE DONE NOTHING. The quota guard no-ops cleanly, so sacct
     recorded COMPLETED for 73 tasks that packaged nothing and the re-queue sweep went

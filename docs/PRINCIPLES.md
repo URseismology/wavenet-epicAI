@@ -144,6 +144,36 @@ that reaches production without naming it is still caught.
 from there into the result — recorded, not skipped. A bypass that leaves no trace would put
 us back to prose with extra steps.
 
+### `live_jobs.py` — the second, and it exists because A was stated and still broken
+
+`src/wavenet_pipeline/00_waveform_acquisition/production/live_jobs.py` answers "what is
+running" from **both clusters' queues and both login nodes' process tables**, and exits
+non-zero if anything is live *or if any host could not be checked* — because "I could not
+look" reported as "nothing is there" is the whole failure mode.
+
+*Cost of not having this (2026-12-06).* Principle A already said, in this file, *read the
+scheduler to explain, never to decide*. The Stage 6 handoff's live-jobs gate nonetheless
+spelled "what is running" as `squeue -u tolugboj`. A `squeue` enumerates what was
+**scheduled**; it does not enumerate **processes**. An `inspector.py` started with
+`setsid nohup … & disown` ran on the BlueHive3 login node for **18 days 20 hours**,
+archiving raw SEED to terravibranium and freeing the local copies, and appeared in no
+`squeue` and no `sacct` — not live, and not retrospectively. Three investigations ruled it
+out "because no inspector job ran". R-30 then spent a day establishing that 25 stations had
+lost their only raw copy. They had not: the data was on terravibranium, exactly where the
+invisible process had put it, verified by file count and byte total before anything local
+was freed.
+
+Two proxies, one finding, same principle: holdings were decided from a stored registry CSV
+instead of from the hosts, and liveness was decided from the scheduler instead of from the
+process table. **The registry was not even wrong — it was older than the filesystem it
+described**, written at 06:56 while the archive happened at 17:42 the same day. A snapshot
+differenced against a later snapshot reads as destruction.
+
+The lesson is not "be more careful with `squeue`". It is the one this section already
+makes: a principle that lives only in prose is the one that gets violated, including by
+people who have read it. So the gate now calls a program that looks at both, and the
+handoff cites the program instead of naming a command.
+
 **About half the rules cannot be mechanised at all** — 11 (audit your own diff), 16's five
 conditions, T1's granularity judgement. Those stay prose, and it is better to say so than to
 imply a cover that does not exist.
