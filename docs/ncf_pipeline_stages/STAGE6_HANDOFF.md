@@ -198,14 +198,27 @@ PURPOSE OF THIS FILE
        the download stage and `WAVENET_SKIP_PACKAGE=1` never gets a chance to apply.
 
        SO THE CORRECTED SEQUENCING -- download and R-22 are NOT independent in practice,
-       though they are in principle:
-         1. deploy + verify D-4's (band, location) keying
-         2. move the 23 prior results aside, NOT delete (the documented pattern; R-22's
-            own entry did exactly this for its 6 stations)
-         3. re-run with download AND package together
-       Forcing the download alone first would park ~690 GB of raw (II.NIL alone reports
-       31.9 GB) on a filesystem at 91.6% of hard, waiting on a fix that has not landed.
-       Do the scratch relief in §8 before this, not after.
+       though they are in principle. STEPS 1 AND 4 ARE DONE; 2 AND 3 ARE READY TO RUN:
+
+         1. DONE 2026-12-05 -- D-4's (band, location) keying deployed and verified against
+            both trees (fails on the unpatched one, passes on the patched one).
+         4. DONE 2026-12-05 -- scratch relief tier 1, 4,551.3 GB (§8).
+
+         2. STAGE ASIDE, then 3. RE-RUN. Use `stage_aside.py` (dry-run verified: 115
+            artifacts -- 23 results and 92 shards across both campaigns and their qc
+            sidecars). Then submit with download AND package together, NOT
+            `WAVENET_SKIP_PACKAGE=1`, at `%5` with `WAVENET_DOWNLOAD_THREADS=1`.
+
+       MOVE THE SHARD, NOT JUST THE RESULT. Clearing the result alone only defeats the
+       idempotent-resume check. `write_channel_day` APPENDS into existing datasets, so for
+       an R-22 station the newly-selected single location would be written into a dataset
+       that already holds the collided mixture -- the contamination survives with correct
+       data layered on top, and the station looks repaired without being repaired.
+
+       ORDER THIS AFTER `s6close`. Staging the shards aside removes them from
+       `packaged_h5/`, which is exactly the directory `s6close` rebuilds the worklist from.
+       Do it first and those 23 silently drop out of the consolidation, leaving orphaned
+       products behind. Wait for `s6close` to report, then stage aside, then submit.
 
        %5 with `WAVENET_DOWNLOAD_THREADS=1` is exactly the EarthScope cap -- when this is
        re-run, do not widen it and do not start another download campaign anywhere while
@@ -618,8 +631,32 @@ PURPOSE OF THIS FILE
     3. Re-run `raw_seed_registry.py` + `raw_seed_merge.py`. A stale registry turns T3 into
        a guess, and T3 is the only thing standing between "reclaim space" and "lose data".
 
-  NOT DONE IN THIS SESSION, deliberately: this is a plan, not an execution. Removing raw
-  is irreversible and needs PI sign-off on the specific list.
+  TIER 1 EXECUTED 2026-12-05, PI approved ("purge so long as we know there is a backup on
+  Terra"). 324 stations, 4,551.3 GB, of which 202 hold real raw under the v2 root and 122
+  are v1-root residue worth 0.020 GB between them.
+
+  THE GUARD THAT MADE IT SAFE, and it is the part to copy next time. Every one of the 324
+  was confirmed to have a copy under `/RAID6` on terravibranium BY OPENING THE DIRECTORY --
+  files counted, bytes summed past a 1 MiB floor -- not by reading the registry's copy
+  count. That mattered twice:
+    * 39 of the original 456 candidates had NO usable second copy in the form the registry
+      implied. Trusting the CSV would have deleted their only raw (rule 7).
+    * the CHECK ITSELF was wrong first time: it omitted the SAmerica tree's nested
+      `<NET>/<NET>-<STA>` layout and returned 39 false MISSINGs -- rule 14's failure mode
+      inside the check guarding an irreversible delete. Corrected and re-run before use.
+  A pre-execution assertion re-confirms all 324 resolve to a `/RAID6` path and refuses
+  otherwise. Journal of every removal, written before it happened:
+  `.../stage6/purge_journal.log`.
+
+  TIER 2 (113 stations, 2,899 GB) IS DELIBERATELY HELD. Those products verify cleanly but
+  still owe an R-22/R-19/D-2 repair, and verification checks the merge, not the defect
+  list. Purging them loses no data -- the terra copy stands -- but it puts their repair
+  input behind the 117 MB/s port. Release them only once their repair has been done.
+
+  QUOTA REPORTING LAGS. `/software/circ/share/quota-rep/<gid>` is regenerated DAILY, so
+  freed space does not appear there -- or to `scratch_quota()`, or to the 97% guard that
+  reads it -- until the next refresh. Do not conclude a purge failed because the number
+  did not move, and do not expect the guard to lift the same day.
 
 ───────────────────────────────────────────────────────────────
 5. HANDOFF PROTOCOL — write this block at the end of every stage
