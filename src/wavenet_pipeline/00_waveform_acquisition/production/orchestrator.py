@@ -317,22 +317,31 @@ def select_lowest_rate_band(st):
     if not cand:
         return st
 
-    by_band = {}
+    # R-22: group by (BAND, LOCATION), not band alone. write_channel_day keys the HDF5
+    # dataset by channel code only, so two location codes carrying the same channel write
+    # into one dataset at the same absolute day index and the last one silently wins.
+    # BL.IPNA had four locations spanning 524,000x in sensitivity; its shard held the
+    # badly-calibrated one at ~80,000x physical amplitude and three instruments were lost.
+    by_group = {}
     for tr in cand:
-        by_band.setdefault(tr.stats.channel[:2], []).append(tr)
-    if len(by_band) <= 1:
+        by_group.setdefault((tr.stats.channel[:2], tr.stats.location), []).append(tr)
+    if len(by_group) <= 1:
         return st.__class__(traces=cand)
 
-    def rate(b):
-        return max(t.stats.sampling_rate for t in by_band[b])
+    def rate(g):
+        return max(t.stats.sampling_rate for t in by_group[g])
 
-    def ncomp(b):
-        return len({t.stats.channel[2:] for t in by_band[b]})
+    def ncomp(g):
+        return len({t.stats.channel[2:] for t in by_group[g]})
 
-    full = [b for b in by_band if ncomp(b) >= 3]
-    pool = full if full else list(by_band)
-    best = min(pool, key=lambda b: (rate(b), b))
-    return st.__class__(traces=by_band[best])
+    # Lowest rate wins for location exactly as for band -- the same objective, the cheapest
+    # usable data. Deliberately NOT most-days: that would pick BL.IPNA's loc 01, the one
+    # instrument there whose calibration is wrong. Choosing on sensitivity would mean
+    # judging data quality from metadata, which this function does not do.
+    full = [g for g in by_group if ncomp(g) >= 3]
+    pool = full if full else list(by_group)
+    best = min(pool, key=lambda g: (rate(g), g))
+    return st.__class__(traces=by_group[best])
 
 
 def _raw_qc(x, n_segments):
