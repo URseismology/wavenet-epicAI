@@ -1355,6 +1355,55 @@ correctly matches the sweep's own `sweep_` names.
 
 ---
 
+## R-30 · 22 stations lost their ONLY raw copy today, by an unidentified mechanism
+
+**Identified** 2026-12-05 · **Status** OPEN, cause unknown · **Severity** medium — no data
+lost (all 22 are packaged), but 21 GB of single-copy raw is gone and those stations can
+never be re-packaged offline
+
+Found by diffing the raw registry before and after the tier-1 purge. 22 manifest stations
+that held raw on BlueHive scratch hold none anywhere now:
+
+`1D.FOWL` `3H.G08` `3H.G27` `3K.NIKI` `5A.KIMBE` `8A.KONI` `DT.SWU` `GB.LAWE` `KW.MIB`
+`M8.MOGAR` `MM.MDY` `NJ.TORO` `PM.PMOZ` `XA.S14` `XA.S16` `XL.HD68` `XL.HD72` `XO.WD54`
+`XO.WD67` `YT.MA06` `YT.MRTP` `ZU.GGIL` — 20.96 GB, every one of them single-copy.
+
+**The purge is exonerated, and this is how that was established** rather than assumed:
+
+- none of the 22 appears in `purge_candidates.txt`, `purge_tier1.txt` or either purge
+  journal; `KW.MIB` was classified `KEEP_INFLIGHT` precisely because the re-package was
+  touching it;
+- the purge journal records exactly 202 removals totalling 4,551.3 GB with 0 errors;
+- an artifact check confirmed 0 of 324 tier-1 directories survive and nothing else was
+  touched.
+
+**What is NOT known:** what removed them. Ruled out by inspection — `orchestrator.py`
+contains no removal code at all (`rmtree`/`os.remove`/`rmdir` do not appear);
+`step4_repackage.py` parks shards and results, never raw; `inspector.py` does remove raw
+but only after rsyncing to terravibranium and verifying file count and byte total remotely,
+and **no inspector job ran on either cluster today** (`sacct` by job name).
+
+**Consequences, and they are not symmetric:**
+
+- No data is lost *today*: all 22 have a packaged shard. That is rule 6's intended end
+  state — purge after the product is verified.
+- But the inspector's ARCHIVE step was skipped, so unlike a proper inspector purge there is
+  no terravibranium copy. These 22 are now in R-29's blocked population: any future R-19 or
+  R-22 repair on them needs a re-download, not a re-package.
+
+**A second lesson, cheap and worth keeping.** `raw_seed_kept_at` in a result JSON is
+`result["raw_seed_kept_at"] = work_dir` — a path string assigned unconditionally, never an
+existence check. It reads like evidence that raw was retained and is not. It misled the
+II.NIL diagnosis earlier the same day before misleading this one.
+
+**Also:** the relief plan was built from a `raw_seed_bluehive.csv` scanned in a PREVIOUS
+session. These 22 may well have been gone before the purge ran, with the stale CSV simply
+still listing them. Re-scan the registry immediately before planning any purge, not merely
+after executing one — clause T3 depends on the registry being current, and a plan built on
+a stale one is a guess wearing a number.
+
+---
+
 ## Closed
 
 
