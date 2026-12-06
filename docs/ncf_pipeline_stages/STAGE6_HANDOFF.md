@@ -631,9 +631,18 @@ PURPOSE OF THIS FILE
     3. Re-run `raw_seed_registry.py` + `raw_seed_merge.py`. A stale registry turns T3 into
        a guess, and T3 is the only thing standing between "reclaim space" and "lose data".
 
-  TIER 1 EXECUTED 2026-12-05, PI approved ("purge so long as we know there is a backup on
-  Terra"). 324 stations, 4,551.3 GB, of which 202 hold real raw under the v2 root and 122
-  are v1-root residue worth 0.020 GB between them.
+  TIER 1 EXECUTED AND VERIFIED 2026-12-05, PI approved ("purge so long as we know there is
+  a backup on Terra"). 324 stations, 4,551.3 GB, of which 202 held real raw under the v2
+  root and 122 were v1-root residue worth 0.020 GB between them.
+
+    journal          202 removals, 4,551.3 GB, 0 errors
+    ARTIFACT CHECK   0 of 324 tier-1 directories survive (stat'd, not inferred)
+    scratch_work     761 entries remaining
+    elapsed          2,270 s
+
+  Confirmed from the filesystem rather than the exit status, which is not idle ceremony
+  here: the dry-run that preceded this was KILLED at its walltime and still surfaced as
+  "completed (exit code 0)" (rule 17, in our own tooling, twice in one day).
 
   THE GUARD THAT MADE IT SAFE, and it is the part to copy next time. Every one of the 324
   was confirmed to have a copy under `/RAID6` on terravibranium BY OPENING THE DIRECTORY --
