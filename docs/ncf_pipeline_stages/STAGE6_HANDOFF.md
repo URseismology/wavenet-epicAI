@@ -725,21 +725,28 @@ PURPOSE OF THIS FILE
     this session    gate 1 of the verifier was WRONG, not the merge. Relaxed to what a
                     source can physically deliver, and repaid with a new gate 5.
 
-  WHAT IS STILL RUNNING
-    legacy BlueHive   20 `sweep_r1dec_pk` tasks, oldest 3d17h, draining; they rewrite
-                      shards Stage 6 reads, so the staleness sweep must be re-run.
-    legacy BlueHive   `sweep_cron` 31675207 PENDING/JobHeldUser -- deliberately held.
-    BlueHive3         `repack_t1` 2658907 (62 tasks, %16) and 2658983 (XA.S14, XA.S16)
-                      -- the tier-1 targeted re-package launched 2026-12-05. 64 stations:
-                      5 rate-jitter (R-27/R-30) + 59 never packaged with raw on scratch.
-                      Expected yield ~9,800 recovered station-days plus whatever the 59
-                      new stations hold. NOT the hourly sweep -- an explicit list that
-                      terminates. Progress: count shards, never exit codes (rule 17):
-                        python3 .../production/build_repack_list.py  (regenerates the list)
-                        grep -l '"package_ok": true' results/*.json | wc -l
-                      THESE WRITE INTO packaged_h5/, so every station they touch becomes
-                      STALE for Stage 6 and must be re-merged before 6B's index is built.
-                      Run `stage6_staleness.py` after they finish, not before.
+  WHAT IS STILL RUNNING  (as of 2026-12-06 05:10)
+
+    BlueHive3   `repack_t1` 2658907 -- ONE task left, array index 56 = KZ.OTUK, a
+                never-packaged station spanning 2010-2026. Running 12h54m of a 1-day
+                walltime. IT IS PROGRESSING, not hung: its shard, daystate and qc sidecar
+                were all written within the last minute. Do not judge this from the log,
+                which is silent by design between the start line and the final result --
+                ask the artifact (rule 17). The other 63 tasks are done.
+
+    BlueHive3   `s6close` 2659918 PENDING on `afterany` of the re-package arrays. It fires
+                by itself when KZ.OTUK ends, INCLUDING on a walltime kill, and then
+                rebuilds the worklist, re-merges stale and new stations, and runs the
+                staleness sweep. Nothing needs a human for this to happen. Read its log
+                before starting 6B.
+
+    legacy BH   13 `sweep_r1dec_pk` draining. They write into packaged_h5/, so anything
+                they touch goes stale for Stage 6 -- which `s6close` is there to absorb.
+    legacy BH   `sweep_cron` 31675207 PENDING/JobHeldUser -- held, see the release gate.
+
+  DONE 2026-12-05/06, no longer running: the tier-1 scratch purge (202 removals,
+  4,551.3 GB, verified from the filesystem), the post-purge registry rescan, and 63 of 64
+  re-package tasks.
 
   WHAT IS STILL OPEN
     D-7 (new, high -- the jitter fix, verified but not deployed)
