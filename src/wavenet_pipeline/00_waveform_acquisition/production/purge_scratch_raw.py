@@ -56,9 +56,22 @@ def main():
     ap.add_argument("--journal", required=True)
     ap.add_argument("--execute", action="store_true",
                     help="actually remove. Without this nothing is deleted.")
+    ap.add_argument("--sizes", default=None,
+                    help="scratch_relief_plan.csv. With it, byte counts are READ from the "
+                         "plan instead of re-walked. Walking every file in 324 station "
+                         "directories took longer than a 30 min walltime and the recorded "
+                         "sizes matched the walk 1.00x over the 60 stations that did "
+                         "complete, so the walk buys nothing but time. The directory is "
+                         "still opened to confirm it exists and is non-empty -- that check "
+                         "is about not deleting the wrong thing and is never skipped.")
     a = ap.parse_args()
 
     stations = [l.strip() for l in open(a.list) if l.strip()]
+    sizes = {}
+    if a.sizes:
+        import csv as _csv
+        for r in _csv.DictReader(open(a.sizes)):
+            sizes[r["station"]] = int(r["scratch_bytes"] or 0)
     removed = kept = 0
     freed = 0
     t0 = time.time()
@@ -70,7 +83,21 @@ def main():
             if not os.path.isdir(d):
                 kept += 1
                 continue
-            n, b = dir_bytes(d)
+            if sizes:
+                # Cheap existence + non-empty check, recorded size. Never a blind delete.
+                try:
+                    n = 1 if os.listdir(d) else 0
+                except OSError:
+                    n = 0
+                b = sizes.get(sta, 0)
+                if n == 0:
+                    jnl.write(json.dumps({"station": sta, "path": d,
+                                          "action": "skipped_empty"}) + "\n")
+                    jnl.flush()
+                    kept += 1
+                    continue
+            else:
+                n, b = dir_bytes(d)
             # Journal BEFORE removing, and flush, so an interrupted run leaves a record of
             # exactly what was in flight rather than a gap.
             jnl.write(json.dumps({"station": sta, "path": d, "n_files": n,
