@@ -598,16 +598,58 @@ PURPOSE OF THIS FILE
     trap      this is the `MANIFEST.md` the 2026-09-30 atos archive promised and never
               wrote. Verify the artifact exists, not that the README says it does.
 
-  STAGE 6C — SHIP AND VERIFY AT REST
-    goal      the product is on atos and proven intact there
+  STAGE 6C — SHIP AND VERIFY AT REST          *** IN FLIGHT 2026-12-06, job 2681361 ***
+    goal      the product is on atos, proven intact there, and CAN BE GROWN LATER
     entry     6B exits clean
-    do        ship to atos:/volume1 (NOT terravibranium -- single 1 GbE port, saturates
-              at 117 MB/s regardless of stream count; atos is 2.5 GbE)
-              transfer whole files; never random-write HDF5 across the network
+    tool      `stage6_ship.py plan | send | verify | commit`
+    do        ship to atos **inside a share** -- `/volume1/NetBackup/wavenet_ncf_archive`.
+              `/volume1` itself is root-owned 0755, so `mkdir /volume1/<x>` is Permission
+              denied for our account, and that failure reaches rsync as a server which
+              exits instantly: "connection unexpectedly closed (0 bytes received), code
+              12". That reads like a network fault and is not one.
+              NOT terravibranium -- single 1 GbE port, saturates at 117 MB/s regardless of
+              stream count; atos is 2.5 GbE and measured 236 MB/s on one stream.
+              SIX parallel tasks, not 48: one stream is already near the link ceiling.
+              Transfer whole files; never random-write HDF5 across the network.
     exit      per-file sha256 computed ON ATOS matches the value recorded in the index,
               for every file; count and bytes reconcile
-    est       ~1.7 TB at ~300 MB/s -> under 2 hours plus checksum time
+    est       2,101 GB at ~240 MB/s -> ~2.5 h, plus ~1 h to hash on atos
+              (measured: atos sha256 runs at ~600 MB/s, Ryzen V1500B has SHA-NI)
     trap      uploaded is not verified. Do not retire the old archive at upload time.
+
+    *** THE ARCHIVE IS INCREMENTAL AND ADDITIVE. Added 2026-12-06 (PI asked for it). ***
+
+      The original 6C above was a one-shot copy, which produces an archive that CANNOT be
+      grown: nothing in it records what it already holds, so adding next month's
+      re-packaged stations would mean re-shipping all 2 TB. That is precisely how the
+      2026-09-30 archive on this same NAS became unusable -- its README promises per-file
+      provenance in a `MANIFEST.md` that does not exist, so nobody can say what is in it.
+
+      SO THE INDEX SHIPS WITH THE SHARDS, and is the baseline for every later sync:
+
+        <archive>/shards/<NET>.<STA>.h5
+        <archive>/index/{stations.parquet, station_days.parquet, index_manifest.json}
+        <archive>/releases/<id>.json      what that sync shipped, and what was stale
+        <archive>/README.md
+
+      A later update is: rebuild the index, `plan` (diff `product_sha256` against the
+      archive's own index copy), `send` only the differing shards, `verify` on atos,
+      `commit` the new index. The first release is just the case where the archive index
+      is absent and all 1,711 differ.
+
+      WHY sha256 AND NOT mtime/size: a consolidated product is REBUILT wholesale when its
+      sources change (merge writes a tmp and renames), so "changed" is a whole-file
+      question and the hash is the only answer a `touch` cannot fake.
+
+      THIS IS WHAT MAKES THE 13 STALE STATIONS RECOVERABLE. They ship now flagged
+      `stale=true`. When the legacy packagers finish and those stations re-merge, the next
+      `plan` sees 13 differing hashes and ships 13 files -- not 2 TB.
+
+      Do NOT hand-edit `index/stations.parquet` in the archive. It is the baseline.
+
+    *** SHIPPED WITH THE RELEASE GATE OPEN -- a recorded CROSSING, PI 2026-12-06. ***
+      `stage6_staleness.py` exits 1 (13 stale, 1 missing) and cannot reach 0 while the 13
+      legacy packagers run. Full reasoning in CAMPAIGN_ISSUES.md under R-28.
 
   STAGE 6D — RETIRE THE STALE ARCHIVE
     goal      `/volume1/NetBackup/wavenet_archive/packaged_h5_ncf/` (1,013 shards, 451 GB,

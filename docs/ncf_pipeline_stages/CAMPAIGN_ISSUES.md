@@ -1353,6 +1353,36 @@ correctly matches the sweep's own `sweep_` names.
 `31675207` held on legacy BlueHive, running tasks left to finish, raw untouched. Reversal in
 `wavenet_ncf_production_v2/QUIESCED_FOR_STAGE6.txt`.
 
+### CROSSING RECORDED — 2026-12-06, PI decision: ship with the gate open
+
+The Stage 6 release gate (STAGE6_HANDOFF §1) names three conditions, and **condition 2 is
+NOT met**: `stage6_staleness.py` exits **1**, with 13 stale stations and 1 missing
+(KZ.OTUK). The PI chose to ship 6C anyway. Per PRINCIPLES.md a rule may be crossed when the
+crossing is recorded, so this is the record.
+
+**What is being crossed, exactly.** Condition 2 exists because 6C is a tagged snapshot and
+wants the corpus to hold still while it checksums. It cannot be met here: 13
+`sweep_r1dec_pk` tasks on legacy BlueHive hold **15-day** walltimes with only 2–5 days
+elapsed, and they append to 13 consolidated stations continuously. Waiting is unbounded —
+the measured rate (KZ.OTUK: 322 checkpointed days in 22 h) suggests they could run to
+~2026-12-18.
+
+**Why this is safe to cross, and it is not a shrug.** The exposure is bounded, recorded,
+and self-correcting:
+
+- **13 of 1,711 products (0.76%)** are a snapshot of a shard that is still growing. No data
+  is wrong; those stations simply hold fewer days than they eventually will.
+- Every one is flagged `stale = true` in `stations.parquet`, with `src_*_mtime` and
+  `product_mtime` recorded, so a consumer can see exactly which stations are behind and by
+  how long. The gap is published, not hidden.
+- The archive is built **incremental and additive** (see §4 6C). The next sync diffs
+  `product_sha256` against the archive's own index copy and re-ships only what changed, so
+  these 13 are corrected by replacing 13 files — not by re-shipping 2.05 TiB.
+
+**What is NOT crossed:** conditions 1 and 3 are untouched, and `sweep_cron` stays HELD.
+This crossing authorises a release with a known, published staleness set. It does not
+release the cron, and R-28 still has no terminal state.
+
 ---
 
 ## R-30 · 22 stations lost their ONLY raw copy today, by an unidentified mechanism
