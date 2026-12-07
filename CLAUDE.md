@@ -165,9 +165,22 @@ though the capacity argument below still stands.
 
 > [!TIP]
 > `debug` is the right home for the isolated single-change tests the testing policy
-> requires: 56 cores on one node runs a many-station A/B comparison in parallel, and the
-> 1 h cap is above what those take (the whole four-regime integration test for R-20 ran in
-> ~14 min). Not for production — the cap makes it useless for anything real.
+> requires. Not for production — the cap makes it useless for anything real.
+>
+> **Use LEGACY BlueHive's `debug`, not BH3's, unless BH3 is specifically needed**
+> (PI, 2026-12-07). Legacy BH has **12** debug nodes against BH3's **one**, so there is
+> almost always an idle one. BH3's single node `bhd0090` was `down*` on 2026-12-07 and
+> jobs sat `PD (Nodes required for job are DOWN, DRAINED or reserved...)` indefinitely —
+> one node is not a partition, it is a single point of failure.
+>
+> **The trade is memory, and it bites.** BH3's debug node is 56 CPU / 493 GB; legacy BH's
+> are **24 CPU / 63 GB** (`sinfo -p debug -o "%n %c %m %t"`). A `--mem` above ~60 G is
+> rejected at submit time with "Memory specification can not be satisfied / Requested node
+> configuration is not available" — which reads like a queue problem and is a sizing one.
+> Size the job to 63 GB, or say explicitly why it has to be BH3.
+>
+> `/scratch/tolugboj_lab` is shared and the conda env runs unchanged, so moving a test
+> between the two clusters is a partition line, nothing more.
 
 > [!IMPORTANT]
 > BH3's login-node banner **forbids running AI coding assistants on it**. Get an allocation
@@ -185,6 +198,10 @@ compute, and it still has MORE short-job capacity than BH3 — 91 `standard`, 21
 `interactive`, and 12 `debug` nodes, versus BH3's 20 / 1 / **1** (BH3 gained a single
 56-CPU `debug` node on 2026-10-14; it had none before). Use it for tests, debugging, and
 short jobs; use BH3 for long production runs. Do not leave it idle.
+
+**This is now the DEFAULT for `debug`, not just an option** (PI, 2026-12-07) — see the TIP
+under Bluehive3. Legacy BH debug nodes are 24 CPU / 63 GB each; keep `--mem` at or under
+63 G or the job is refused at submit time.
 
 > [!NOTE]
 > On axon-2 (the global-tomography machine) `bluehive` is deliberately ALIASED to

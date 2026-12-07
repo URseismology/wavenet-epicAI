@@ -121,7 +121,11 @@ def main():
     # than the matmul but is still seconds and removes the need to assume anything.
     log("exact sum of min(fill_a, fill_b) ...")
     mn = np.zeros(i.size, dtype=np.float32)
-    CH = 512
+    # Day-block width. `Fb[i]` is a fancy-index COPY of shape (n_pairs, CH), so the
+    # transient is 1.1M x CH x 4 B per operand -- 2.3 GB at CH=512. 128 keeps the peak
+    # near 2 GB total so this runs on a 63 GB legacy-BlueHive `debug` node rather than
+    # needing a 192 GB standard node. It changes iteration count, not the result.
+    CH = 128
     for d0 in range(0, D, CH):
         Fb = F[:, d0:d0 + CH]
         act = np.flatnonzero(Fb.any(axis=0))
@@ -155,6 +159,17 @@ def main():
         "shared_days_effective_min": mn[ever],
         "dist_km": dist_km[ever].astype(np.float32),
     })
+    # *** PI 2026-12-07: dispersion is the use case, so TRACK the bias and provide a way to
+    # FILTER -- do not gate on fill at build time. `amplitude_bias` is that tracking, as a
+    # COLUMN rather than a sentence in a document: the fraction by which a stack normalised
+    # on the raw trace count sits low, per pair. Dispersion picking can ignore it (SNR is a
+    # ratio, so it cancels); anything reading coherency amplitude multiplies it back.
+    # The per-theta columns below are the filter.
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out["amplitude_bias"] = (1.0 - out.shared_days_effective
+                                 / np.maximum(out.shared_days_Z, 1)).astype(np.float32)
+        out["amplitude_bias_min"] = (1.0 - out.shared_days_effective_min
+                                     / np.maximum(out.shared_days_Z, 1)).astype(np.float32)
     for th in THETAS:
         out["shared_days_ge_%g" % th] = thr[th][ever]
     out = out.sort_values(["sta_a", "sta_b"], kind="mergesort").reset_index(drop=True)
@@ -191,6 +206,18 @@ def main():
         },
         "fill_floor_theta": {
             "%g" % th: floor_table("shared_days_ge_%g" % th) for th in THETAS
+        },
+        "amplitude_bias": {
+            "mean": float(out.amplitude_bias.mean()),
+            "median": float(out.amplitude_bias.median()),
+            "p90": float(np.percentile(out.amplitude_bias, 90)),
+            "p99": float(np.percentile(out.amplitude_bias, 99)),
+            "max": float(out.amplitude_bias.max()),
+            "pairs_above_10pct": int((out.amplitude_bias > 0.10).sum()),
+            "pairs_above_25pct": int((out.amplitude_bias > 0.25).sum()),
+            "shared_day_weighted": round(
+                100.0 * (1 - out.shared_days_effective.sum()
+                         / out.shared_days_Z.sum()), 4),
         },
         "pairs_file": pp,
         "elapsed_s": round(time.time() - t0, 1),

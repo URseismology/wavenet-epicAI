@@ -703,6 +703,76 @@ PURPOSE OF THIS FILE
     est       minutes
     trap      PI approval required before deleting; it is the only other copy on atos
 
+    ┌─────────────────────────────────────────────────────────────────────────────────┐
+    │ WHAT IS BEING RETIRED, AND WHY — answering the PI's question, 2026-12-07         │
+    │ *** AND WHY IT SHOULD NOT BE A DELETE. 23 STATIONS LIVE ONLY THERE. ***          │
+    └─────────────────────────────────────────────────────────────────────────────────┘
+
+    WHAT IT IS. A 2026-09-30 mirror of the then-current PACKAGED shards -- the
+    per-campaign, one-file-per-station output of `orchestrator.py`, before consolidation.
+    Per its own README: response removed (DISP, water level 60), decimated to 1 Hz,
+    high-passed above 1/3600 Hz. Preprocessed single-station waveforms, NOT NCFs.
+
+      old   /volume1/NetBackup/wavenet_archive/packaged_h5_ncf/packaged_h5/
+            1,013 shards · 451 GB · 2026-09-30
+      new   /volume1/NetBackup/wavenet_ncf_archive/
+            1,712 shards · 2.1 TB · release 20261207_v1 · shards/ index/ releases/ README
+
+    WHY IT IS SUPERSEDED. Four reasons, in order of how much they matter:
+
+      1. IT CANNOT SAY WHAT IT HOLDS. Its README promises per-file campaign provenance in
+         a `MANIFEST.md` "in this directory". **That file does not exist and never did** --
+         re-confirmed by `ls` on 2026-12-07, as it was by `find` on 2026-10-08. So the
+         archive records WHICH stations it holds and not WHICH CAMPAIGN produced each, nor
+         at what code version, though its README says it does. Closing exactly that gap is
+         what the 6B master index was for.
+      2. IT IS A UNION OF PER-CAMPAIGN SHARDS, NOT CONSOLIDATED PRODUCTS. A station present
+         in both v1 and v2 appears as whichever shard was mirrored, with no merge. The new
+         archive holds ONE product per station with both campaigns merged on the shared
+         absolute day grid, and `_contributions` recording what went in.
+      3. IT CANNOT BE GROWN. Nothing in it records what it already holds, so adding a
+         re-packaged station means re-shipping. The new archive ships its index WITH the
+         shards, which is what made 6C's correction 5 files / 6.7 GB instead of 2 TB.
+      4. IT IS 68 DAYS STALE AND 699 STATIONS SHORT. It predates STEP 4's 293 rebuilt
+         stations, v2's growth, R-1, and the whole terravibranium/SAmer set.
+
+    *** THE FINDING THAT CHANGES THE ACTION. Measured 2026-12-07, not assumed. ***
+
+    Comparing the two archives' station lists directly: 722 stations are in the new and not
+    the old, as expected -- and **23 are in the OLD and NOT in the new**, holding ~4.5 GB:
+
+      YT.LPLY 1.00 GB · Z7.LA01 519 MB · XA.SA29 337 MB · XI.RIYD 321 MB · XB.CHAZ 308 MB
+      XB.PAPL 254 MB · XB.POP2 250 MB · KZ.AB06 248 MB · AF.IFE 227 MB · KS.SH2B 199 MB
+      XB.KAPU 185 MB · XU.COVA 100 MB · XF.STC5 97 MB · XG.HUB03 92 MB · XG.SAB01 81 MB
+      7B.SB03 63 MB · YD.3H07 61 MB · YC.SBF4 56 MB · 6K.BRIO 22 MB · XF.DN3C 14 MB
+      ZR.N1317 5.7 MB · YQ.N002 1.6 MB · 5C.IL17 1.3 MB
+
+    They are absent from the new archive for a legitimate reason -- 20 are
+    `excluded_no_admissible_channels` and 3 are `retired D6_ZERO_BYTE` -- so consolidation
+    was right to drop them. **But "we chose not to admit it" is not "it does not exist".**
+    These shards hold real bytes; admission refused them (R-19 units, typically counts
+    rather than metres), and R-19 is an OPEN item in 6E, not a closed one.
+
+    THE THREE THAT MATTER MOST. `YC.SBF4`, `YQ.N002` and `ZR.N1317` are retired as
+    D6_ZERO_BYTE, and the index says they have **no source shard on scratch (v1 or v2) and
+    raw_copies = 0**. Yet each has a real shard in the old archive -- 56 MB, 1.6 MB and
+    5.7 MB. Either the zero-byte classification is wrong for them or their scratch copy was
+    removed after 2026-09-30. Either way, **for those three the 2026-09-30 atos archive is
+    the only copy we know of**, and clause T3 says never purge a single copy to make room.
+
+    SO THE RECOMMENDATION IS: RETIRE, DO NOT DELETE.
+      a. Write the dated note beside the new archive (the stated exit condition). That is
+         all 6D actually requires, and it costs minutes.
+      b. Before any deletion, COPY the 23 shards into the new archive under a clearly
+         separate prefix -- e.g. `shards_unadmitted/` -- with a line in the release JSON
+         saying they are not consolidation inputs. ~4.5 GB against 40 TB free.
+      c. Then the remaining 990 shards are genuinely redundant and deleting them reclaims
+         451 GB on a volume that is 7% full. There is no space pressure forcing (c) at all.
+      d. Re-verify (b) landed before doing (c). Uploaded is not verified -- 6C's own trap.
+
+    STATUS: nothing deleted, nothing staged for deletion, awaiting PI direction on whether
+    to do (a) alone or (a)+(b)+(c). Evidence: `run/stage7_fill/clock_and_archive.json`.
+
   STAGE 6E — DEFERRED REPAIRS (do not start before 6D)
     D-3 re-measure R-19 repairability on ~30 stations
     D-4 re-package the ~53 R-22 stations from raw with (band, location) keying
@@ -993,9 +1063,56 @@ PURPOSE OF THIS FILE
                                                            failing criterion is A>=0.6
       five pairs correlated from the bytes; all five return Rayleigh at 3.73-4.05 km/s.
 
+  ── ADDENDUM, same day: PI answered Q1-Q3; Stage 7's index build is UNBLOCKED ──────────
+
+  WHAT WAS DECIDED, AND BY WHOM
+    PI 2026-12-07  Q1 "go with the correct window and overlap" -> 6 h, 50% overlap,
+                   **7 windows/day**, the code's own `floor(24/h)*2-1`. The 4-window
+                   convention is retired. Round 2B's +28.6%-pairs-for-+1.8%-compute is
+                   UNCHANGED (windows/day scales both floors alike); absolute segment
+                   counts move 7/4, to 1.041 / 1.061 billion.
+    PI 2026-12-07  Q2 "dispersion is the use case but let's track bias and have a way to
+                   filter" -> NO build-time fill gate. `amplitude_bias` is now a COLUMN in
+                   `pairs_effective.parquet`, and `shared_days_ge_<theta>` is the filter.
+                   *** This also binds Stage 8 (clause T5): the production run must write
+                   `coh_num_effective` beside FastMSPEC's raw `coh_num`, so the bias is
+                   recoverable from the OUTPUT and not merely predicted from the index. ***
+    PI 2026-12-07  Q3 "go ahead on clock issues" -> measured; there are none.
+    PI 2026-12-07  use LEGACY BlueHive's `debug` rather than BH3's where possible.
+                   CLAUDE.md updated in both places. Everything in this addendum ran there.
+
+  WHAT WAS MEASURED (addendum)
+    patch_level     1,712 products AND all 2,826 SOURCE shards at level 3, zero
+                    `patch_level_mixed`, zero campaign disagreements. 0 of 282,498 pairs
+                    has a pre-patch end. Read from the SOURCES because
+                    `consolidate.py:371` copies group attrs from `handles[0]` only, so the
+                    product attr alone would have been a proxy. `clockscan.py`, job 31682476.
+    amplitude bias  per pair, and the aggregate was hiding the shape:
+                      shared-day-weighted 5.00% · median 2.20% · mean 8.33%
+                      p90 18.01% · p99 93.89% · max 100%
+                      45,197 pairs (16.0%) biased >10% · 23,129 (8.2%) biased >25%
+                    The 5% is dominated by long-overlap permanents; the worst 1% of pairs
+                    have shared days that are ~94% empty. Those are the same low-overlap
+                    pairs a 7-day floor adds back, so Q1's floor and Q2's bias interact.
+                    `stage7_effective.py`, job 31682493, 122 s on legacy BH `debug`.
+    6D archive      the two atos archives' station lists compared directly: 722 in the new
+                    only, and **23 in the OLD ONLY, ~4.5 GB**. All 23 are legitimately
+                    excluded (20 `excluded_no_admissible_channels`, 3 `retired
+                    D6_ZERO_BYTE`) but they hold real bytes, and for YC.SBF4 / YQ.N002 /
+                    ZR.N1317 the index shows NO scratch source and raw_copies = 0 -- so the
+                    2026-09-30 archive is their only known copy. `MANIFEST.md` re-confirmed
+                    absent. Full answer and the retire-don't-delete recommendation: §6, 6D.
+
+  STILL RUNNING AFTER THE ADDENDUM: unchanged -- the same 13 `sweep_r1dec_pk` on legacy BH
+  and the held `sweep_cron`. Jobs 31682476, 31682493 both COMPLETED; BH3 empty.
+
   NEXT STAGE ENTRY
-    * Stage 5 is CLOSED and no longer gates Stage 8. Stage 8 is gated on Stage 7's index,
-      which is gated on Q1-Q3 above.
+    * Stage 5 is CLOSED and no longer gates Stage 8. **Stage 7's index build is UNBLOCKED**
+      as of the addendum above — Q1, Q2 and Q3 are all answered. It has NOT been started.
+    * Two non-blocking questions remain open for the index design: Q6 (key on (station,
+      channel) to remove the 2.87% union inflation) and Q7 (the 24 stations not at 1.0 Hz).
+    * 6D needs a direction, not just an approval: retire-with-a-note alone, or also rescue
+      the 23 old-only shards before deleting. Nothing has been deleted.
     * The fill table is RESEARCH OUTPUT under `run/`, not part of the 6B index and not in
       the atos archive. If it is to become a column of `station_days.parquet`, that is an
       index-schema change and a rebuild, not a patch -- and the archive index must then be

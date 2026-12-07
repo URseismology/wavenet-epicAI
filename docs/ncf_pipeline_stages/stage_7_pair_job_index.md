@@ -3,14 +3,19 @@ STAGE 7 — PAIR JOB INDEX AND CORRELATION SCHEDULING
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 **This is RESEARCH and a DESIGN, not a result.** PI direction 2026-12-07: research and
-plan before implementation. Nothing here is built. The measurements below are real and
-were taken from the Stage 6B index; the design they argue for is a proposal.
+plan before implementation. **Nothing here is built.** The measurements below are real —
+Rounds 1-3 from the Stage 6B index, Rounds 4-5 from the shards themselves — and the design
+they argue for is a proposal.
 
-**It is numbered 7, but it runs BEFORE Stage 5 closes.** Stage 5's DECISION field is still
-an unfilled template, and three of the four questions it asks ("the delivered pair count as
-a floor", "whether any maximum-separation limit should be adopted", "whether the 90-day gate
-stands pending measurement") are exactly what this stage measures. Stage 5 closes using
-these numbers, then tests a few pairs. Stage numbers are labels, not an execution order —
+**STATUS 2026-12-07, end of day: the three blocking PI questions are ANSWERED and the index
+build is UNBLOCKED.** See OPEN QUESTIONS, "THE THREE ANSWERS". Two new questions (6 and 7)
+were raised by ROUND 5 and neither blocks the build.
+
+**It is numbered 7, but it ran BEFORE Stage 5 closed.** Three of the four questions in
+Stage 5's DECISION ("the delivered pair count as a floor", "whether any maximum-separation
+limit should be adopted", "whether the 90-day gate stands pending measurement") are exactly
+what this stage measured; Stage 5 closed on 2026-12-07 using these numbers plus its own
+ray-path work and a five-pair test. Stage numbers are labels, not an execution order —
 Stage 6 was built before Stage 5 closed too.
 
 ---
@@ -457,6 +462,29 @@ ROUND 5 — THE CORPUS-WIDE FILL SCAN (measured 2026-12-07; supersedes Round 4 p
      The fix is still the same (count effective windows), but the urgency depends entirely
      on which of those two Stage 8 is for.
 
+  4b. *** THE 5.00% IS AN AVERAGE AND THE PER-PAIR DISTRIBUTION IS HEAVY-TAILED. ***
+      Added 2026-12-07 after the PI asked for the bias to be TRACKED rather than gated on.
+      Tracking it per pair is what exposed this; the corpus aggregate hides it completely.
+
+        shared-day-weighted bias (the headline)     5.00%
+        median pair                                 2.20%
+        mean pair                                   8.33%
+        p90                                        18.01%
+        p99                                        93.89%
+        max                                       100.00%
+        pairs biased > 10%                         45,197   16.0%
+        pairs biased > 25%                         23,129    8.2%
+
+      The 5.00% is dominated by the long-overlap GSN/GEOSCOPE permanents, which have
+      excellent fill. **8.2% of pairs are biased by more than a quarter, and the worst 1%
+      have shared days that are ~94% empty** -- pairs the raw `shared_days_Z` presents as
+      jobs and which carry almost no data. These are exactly the low-overlap pairs a 7-day
+      floor ADDS back relative to 90 (Round 2B), so the two decisions interact: the cheap
+      +28.6% of pairs is also where the bias concentrates.
+
+      This is the argument for `amplitude_bias` being a column. An aggregate of 5% invites
+      the conclusion that nothing needs doing; the p99 does not.
+
   5. A FILL FLOOR IS CHEAP. Pairs surviving at each floor theta, as a QUERY filter:
 
        theta    pairs >= 7 shared days    cost vs raw
@@ -573,9 +601,66 @@ PROPOSED DESIGN
 
 OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
 
-  *** THE INDEX BUILD IS BLOCKED ON QUESTIONS 1, 2 AND 3 ONLY. *** Updated 2026-12-07 after
-  ROUND 5 and Stage 5's closure. Question numbers are kept as written, including the
-  duplicate 3/4 pair, because renumbering would break citations for nothing.
+  *** ALL THREE BLOCKERS ANSWERED BY THE PI, 2026-12-07. THE INDEX BUILD IS UNBLOCKED. ***
+  Question numbers are kept as written, including the duplicate 3/4 pair, because
+  renumbering would break citations for nothing.
+
+  THE THREE ANSWERS, AND WHAT THEY BIND:
+
+    Q1  "Go with the correct window and overlap."
+        -> 6 h windows, 50% overlap, **7 windows per day**, which is what
+           `nwin = floor(24/winlength_hours)*2 - 1` already computes. The 4-window
+           convention is retired; it was never in the code, only in Round 2's arithmetic.
+        Round 2B's comparison is UNAFFECTED, and it is worth saying why rather than
+        re-deriving it: segments = pairs x shared_days x windows_per_day, so changing
+        windows/day scales BOTH floors by the same factor and the ratio is invariant. A
+        7-day floor is still +28.6% pairs for +1.8% compute. Only the absolute figures
+        move, by 7/4: 0.595 -> **1.041 billion** segments at >=90 d, 0.606 -> **1.061
+        billion** at >=7 d. Round 3's memory table does not move at all -- the stack is
+        one array per pair whatever the window count; only `coh_num` rises.
+
+    Q2  "Dispersion is the use case but let's track bias and have a way to filter."
+        -> NO BUILD-TIME FILL GATE. The index is built at >= 1 shared day, as already
+           settled, and fill enters as COLUMNS, not as a filter:
+             `fill`                       per station-day (the corpus-wide scan)
+             `shared_days_effective`      per pair, fill-weighted
+             `shared_days_effective_min`  the optimistic bound
+             `shared_days_ge_<theta>`     the FILTER, at theta in {0.01 ... 0.99}
+             `amplitude_bias`             the TRACKING, = 1 - effective/raw
+        `amplitude_bias` is a column rather than a sentence in this document deliberately
+        (PRINCIPLES.md: every rule that held was compiled into tooling). Dispersion
+        picking ignores it -- SNR is a ratio and the bias cancels; amplitude-bearing work
+        multiplies it back. It is emitted by `stage7_effective.py`.
+
+        *** AND IT BINDS THE PRODUCTION RUN TOO, NOT JUST THE INDEX (clause T5). *** A
+        bias tracked only in the index is not tracked, because the index can drift from
+        what a run actually stacked. Stage 8 must write `coh_num_effective` -- the
+        fill-weighted window count -- ALONGSIDE FastMSPEC's raw `coh_num`, so the bias is
+        recoverable from the OUTPUT and not merely predicted from the input. Two integers
+        per pair. This is a Stage 8 requirement and is recorded here because that is where
+        it was decided.
+
+    Q3  "Go ahead on [tackling] clock issues."
+        -> MEASURED, AND THERE IS NOTHING TO ADMIT OR EXCLUDE. Every consolidated product
+           AND every source shard the merge consumed carries `patch_level = 3`, with zero
+           `patch_level_mixed`:
+
+             consolidated products      1,712  all level 3,  0 mixed
+             source shards consumed     2,826  all level 3,  0 mixed
+             stations whose campaigns disagree on patch_level       0
+             pairs with a pre-patch end           0 of 282,498  (0.00%)
+             shared days lost if pre-patch excluded   0 of 151,461,932
+
+        READ FROM THE SOURCES, NOT JUST THE PRODUCTS, AND THAT WAS THE POINT.
+        `consolidate.py:371` copies group attrs from `handles[0]` -- the FIRST contributing
+        campaign only -- so a product whose v1 contribution was pre-patch and whose v2 was
+        patched would still read 3 and the corpus would look clean without being clean.
+        Scanning all 2,826 sources is what makes the zero real rather than inherited.
+        `clockscan.py`, legacy BlueHive `debug`, job 31682476.
+
+        STILL CARRY `patch_level_a` / `patch_level_b` as columns. The answer is zero today;
+        a Stage 6E re-package at a different pipeline level would change that silently, and
+        a column costs nothing.
 
   SETTLED BY THE PI 2026-12-07, no longer open: the algorithm is FastMSPEC; iteration is
   day-major; proximity/band/distance ranking is DROPPED in favour of time-to-completeness;
@@ -583,14 +668,16 @@ OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
   built at >= 1 so no algorithm change ever forces a rebuild; band-limiting is DEFERRED as
   the only lossy step; hoisting is approved subject to a correctness test first.
 
-  1. WINDOWS PER DAY.  *** STILL BLOCKING. *** `nwin = floor(24/winlength_hours)*2 - 1`
+  1. WINDOWS PER DAY.  **ANSWERED — 7 at 6 h, 50% overlap. See THE THREE ANSWERS above.**
+     `nwin = floor(24/winlength_hours)*2 - 1`
      with 50% overlap gives **7 windows at 6 h, not 4**. Which convention is intended? It
      changes `coh_num` and the stack SNR, not the memory. Round 2B's "+1.8% compute"
      arithmetic was done at 4 windows/day; at 7 the segment counts rise by 75% and that
      comparison should be re-read before it is quoted. Stage 5's five-pair test used 7, the
      code's own number, and says so — it did not pick a default for the pipeline.
 
-  2. MINIMUM FILL.  *** STILL BLOCKING. *** The corpus-wide scan (ROUND 5) now gives the
+  2. MINIMUM FILL.  **ANSWERED — no build-time gate; track bias, filter by query. See
+     THE THREE ANSWERS above.** The corpus-wide scan (ROUND 5) gives the
      numbers the decision needs: 6.07% of vertical days below 99% full, 1.53% below 10%,
      and 4,524 station-days ENTIRELY ZERO. The cost of a floor is measured — theta = 0.9
      removes 2.7% of pairs — and so is what it buys: a 5.00% amplitude bias, bracketed to
@@ -599,10 +686,11 @@ OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
      is urgent for amplitude-bearing science and cosmetic for dispersion picking. No
      default has been chosen here.
 
-  3. PRE-PATCH CLOCKS.  *** STILL BLOCKING. *** Are stations whose timing offsets were never
-     banked admissible? A clock error is a traveltime error. `patch_level` is on every
-     product and has NOT been tallied corpus-wide — ROUND 5 point 6 is the warning about
-     trusting a 40-station sample for exactly this kind of question.
+  3. PRE-PATCH CLOCKS.  **ANSWERED — there are none. 0 of 2,826 source shards and 0 of
+     1,712 products are pre-patch. See THE THREE ANSWERS above.** The question was whether
+     stations whose timing offsets were never banked are admissible; the corpus contains no
+     such station, so it does not arise. Tallied corpus-wide rather than sampled, which is
+     the lesson ROUND 5 point 6 paid for.
 
   4. MAXIMUM SEPARATION.  **ANSWERED — Stage 5 D3, 2026-12-07.** No cap. The >10,000 km
      paths are what light the ocean basins and the poles, where this network's coverage is

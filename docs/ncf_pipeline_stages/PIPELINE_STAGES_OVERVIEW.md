@@ -24,7 +24,7 @@ it.
 | 4 | Packaging | **RAN AT SCALE; doc stale, decision never recorded** | `hdf5_schema.md`, `CAMPAIGN_ISSUES.md` |
 | 5 | Delivered network coverage | **CLOSED 2026-12-07** — DECISION filled, D1–D6; awaiting PI review only | `stage_5_delivered_network_coverage.md` |
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ · 6D/6E pending** | `STAGE6_HANDOFF.md` |
-| 7 | Pair job index & correlation scheduling | **researched through ROUND 5; index NOT built, blocked on PI Q1–Q3** | `stage_7_pair_job_index.md` |
+| 7 | Pair job index & correlation scheduling | **UNBLOCKED 2026-12-07** — researched through ROUND 5, PI answered Q1–Q3; index still NOT built | `stage_7_pair_job_index.md` |
 | 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for. Stage 5 no longer gates it | — |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
@@ -190,7 +190,13 @@ index, which is gated on three PI answers (windows per day, minimum fill, pre-pa
   day-major, ranking by time-to-completeness only. ROUND 5 added the corpus-wide `fill`
   column and `shared_days_effective`, and withdrew two of Round 4's conclusions: sampling
   rate is NOT uniform (24 vertical stations off 1.0 Hz), and the fill dilution biases stack
-  AMPLITUDE by 5.0% rather than costing SNR. **Blocked on PI questions 1–3.**
+  AMPLITUDE by 5.0% rather than costing SNR.
+  **PI answered all three blockers on 2026-12-07** — 7 windows/day at 6 h with 50% overlap;
+  no build-time fill gate, instead an `amplitude_bias` column plus a per-theta filter (and
+  Stage 8 must write `coh_num_effective` beside `coh_num`); and there are no pre-patch
+  clocks in the corpus at all (0 of 2,826 source shards). **The build is unblocked and has
+  not been started.** Two non-blocking questions remain: channel-level keying, and the 24
+  off-rate stations.
 - **Stage 8 — NCF production run.** Not written. Starts after 7 is built. Stage 5 is closed
   and no longer gates it.
 
