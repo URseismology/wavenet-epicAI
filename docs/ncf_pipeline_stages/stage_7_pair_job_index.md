@@ -226,26 +226,176 @@ ROUND 2 — MEASURED ANSWERS TO THE PI'S FEEDBACK (2026-12-07)
 
 ---
 
+ROUND 3 — THE ALGORITHM IS FIXED: FastMSPEC (PI, 2026-12-07)
+
+  https://github.com/URseismology/FastMSPEC -- correlation computed, stacked and saved in
+  the FREQUENCY domain with Slepian multitapers (Karnik's Fast Slepian Transform).
+  Read at `python/ccf_pipeline/`. This changes the memory arithmetic entirely.
+
+  WHAT IT KEEPS PER PAIR, from `crosscorr_mtc.py`:
+
+      coh_sum : np.ndarray    # TWO-SIDED, length N (the window's sample count)
+      coh_num : int           # number of (day x window) traces stacked
+      taper_size : int
+
+  with `coh = sxy / (sqrt(sxx)*sqrt(syy))`, NaN -> 0, then `coh.sum(axis=1)`.
+
+  TWO GOOD PROPERTIES, BOTH LOAD-BEARING.
+    * The persistent state is a complex SUM plus an integer COUNT -- exactly the structure
+      Round 2 proposed. Because the coherency normalisation happens per window BEFORE the
+      sum, **day-major accumulation is exactly equivalent, not an approximation**: partial
+      sums over any partition of days add.
+    * Tapers are consumed inside the window and never retained, so there is no K-fold
+      blow-up in the stored stack.
+
+  THE PERSISTENT COST, at 1 sps (N = winlength_hours*3600/dt + 1):
+
+      window      N        per pair (complex128)    x 282,498 pairs
+        4 h    14,401            230 KB                  65.1 GB
+        6 h    21,601            346 KB                  97.6 GB
+       12 h    43,201            691 KB                 195.2 GB
+       24 h    86,401           1.38 MB                 390.0 GB
+
+  97.6 GB at 6 h is not RAM-resident. Three reductions:
+
+    1. STORE ONE-SIDED. `_coherency_stack` computes `coh_sum_onesided` and then calls
+       `_reflect_onesided_to_twosided`. The two-sided array is conjugate-symmetric
+       redundancy; reflect at write time.                        LOSSLESS   -> 48.8 GB
+    2. complex64 FOR THE STORED STACK. Coherency is bounded by 1 in magnitude; accumulate
+       in complex128 within a task and downcast for partials and output.
+                                                       LOSSLESS to ~1e-7   -> 24.4 GB
+    3. BAND-LIMIT.  *** DEMOTED 2026-12-07: NOT PART OF THE PLAN. ***  -> 9.6 GB
+
+  *** BAND-LIMITING IS THE ONLY LOSSY STEP, AND IT IS NOW DEFERRED (PI). ***
+  The useful band is a function of inter-station distance AND of source excitation, and
+  excitation is not knowable a priori. So the band is not an input to be guessed. One-sided
+  + complex64 alone gives **24.4 GB full-band**, which IS RAM-resident on a standard node.
+  Run full band first, then measure SNR(f) against distance FROM THE RESULTING STACKS, and
+  band-limit later runs only if more concurrency is needed. The whole chain then stays
+  lossless, and the band becomes an output of the pilot rather than an assumption in it.
+
+  THE TRANSIENT, AND THE ONE CHANGE THAT MATTERS MOST.
+  `mmatx = fft(sx)[:n//2+1]` has shape `(Fbins, n_traces, r)`: per trace per taper,
+  10,801 x 16 B = 173 KB. Those FFTs currently happen INSIDE the per-pair function. Under
+  day-major with hub degrees up to 1,310, that recomputes a station's multitaper transform
+  up to 1,310 times in a single day.
+
+  **HOIST THE PER-STATION MULTITAPER TRANSFORM OUT OF THE PAIR LOOP.** Transform each
+  active station once per day; every pair is then `mmatx * conj(mmaty)` summed over tapers.
+  Working set for the densest day (262 stations x 7 windows):
+
+      tapers r = 10   ->  3.2 GB        r = 20  ->  6.3 GB
+
+  This is the 167x argument applied to COMPUTE instead of I/O, and it is the single
+  highest-value change to FastMSPEC for this use. Note `K = ceil(2*wband*N)-1` grows with
+  N, but the fast-Slepian path only materialises the `r` transition tapers explicitly
+  (`z = (z0 + z1)/fmtse.K`), which is what keeps the transient tractable. `r` has not been
+  measured here and should be.
+
+  VERIFY BEFORE IMPLEMENTING (PI). Hoisting is the same arithmetic computed once instead of
+  N times, so hoisted-vs-inline must agree to floating-point summation order -- the ~1e-15
+  relative L2 the repo's own Octave verification already uses as its bar.
+  **Run it on BH3's `debug` partition: ONE node, 56 CPUs, 493 GB, confirmed idle, 1 h cap**
+  -- bounded by construction and big enough to hold an unoptimised reference stack.
+
+  BENCHMARK AGAINST THE CLASSICAL PATHS (PI). The repo ships `classical_cross_spectrum.py`
+  and the `Mspec` / `MspecBestK` techniques. That gives a clean 2x2 on the same pairs:
+
+                        reference precision     proposed savings
+      classical              A                       B
+      FastMspec              C                       D
+
+  A vs C validates the fast algorithm; A vs B and C vs D validate the memory changes; and
+  nothing is confounded with anything else. `verification/octave_verify_ccf_pipeline/` is
+  already the right harness.
+
+---
+
+ROUND 4 — WHAT THE DESIGN HAD NOT ACCOUNTED FOR (measured 2026-12-07)
+
+  `wavenet_ncf/run/corr_readiness.py`, job 2686290, 38 s. Bounded sample: 40 stations,
+  up to 25 days each, slicing only the days asked for.
+
+  1. *** PER-DAY FILL IS NOT IN THE INDEX, AND EMPTY DAYS SILENTLY BIAS THE STACK. ***
+     THE MOST IMPORTANT GAP FOUND SO FAR.
+
+     `consolidate.derive_coverage` marks a day present iff it holds AT LEAST ONE NONZERO
+     SAMPLE. That is exactly right for refusing to fabricate data (D-1) and far too weak to
+     gate a correlation. Measured over 1,342 sampled vertical station-days:
+
+         median fill        1.000
+         days < 99% full      7.6%
+         days < 50% full      4.6%
+         days < 10% full      3.0%
+         p1 fill            0.000     <- days flagged present that are ENTIRELY ZERO
+                                         (YT.THRO HHZ, ten of them in the sample)
+
+     THE CONSEQUENCE IS SPECIFIC AND CODE-VERIFIED. An all-zero day gives sxx ~ syy ~ 0, so
+     `coh = sxy/(sqrt(sxx)*sqrt(syy))` -> NaN -> set to 0 by `_coherency_stack`. It
+     contributes nothing to `coh_sum` -- **but `coh_num` is `coh.shape[1]`, the raw trace
+     count, so it still increments.** The normalised stack is therefore diluted by the
+     empty fraction, ~3-7%, invisibly and everywhere.
+
+     FIX, two parts: carry a `fill` column per station-day in the index, and make the
+     shared-day floor count EFFECTIVE (fill-weighted) days rather than raw days. A 7-day
+     floor is otherwise 7 days of which one or two may be empty.
+
+  2. SAMPLING RATE IS UNIFORM -- a worry removed, not a problem found.
+     100% of sampled channels are **1.0 Hz**. So N is a single number, `prepare_data`'s
+     dt-mismatch refusal will not fire, and every memory figure above holds as written.
+
+  3. INSTRUMENT CLASS -- minor, free to carry.
+     97.7% of the 1,497 vertical-bearing stations have a broadband channel; **28 are
+     short-period only and 7 are MH-only**. An SH-only pair at 1 sps has little
+     surface-wave sensitivity however many days it shares. A flag column, not a ranking key.
+
+  4. DETERMINISTIC REDUCTION ORDER. Stage 6B proved its index by rebuilding it to identical
+     digests; the stack deserves the same discipline. Complex float addition is not
+     associative, so fix the day order within a chunk and the chunk order in the merge --
+     otherwise a re-run will not reproduce bitwise and a real change cannot be told from a
+     scheduling artefact.
+
+  5. CLOCK QUALITY. NCF phase is only as good as both clocks, and a timing error maps
+     straight to a traveltime error. `inspector.py` holds stations as "pre-patch, timing
+     offsets not banked yet" and every product carries `patch_level`, so the information
+     exists. Carry `patch_level` per station and decide whether pre-patch stations are
+     admissible.
+
+  6. WINDOW POLICY AT GAPS. `build_windows` assumes a full day and uses 50% overlap. On a
+     61%-full day some windows straddle the gap and those zeros enter the taper and the FFT
+     as data. Needs a per-WINDOW fill gate, not only a per-day one.
+
+---
+
 PROPOSED DESIGN
 
   TWO TABLES, BOTH DERIVED, BOTH REBUILDABLE, AUTHORITATIVE FOR NOTHING — same contract as
   the Stage 6B index, for the same reason: anything that can drift from the shards must be
   cheap to regenerate rather than trusted.
 
+  NO PROXIMITY / BAND / DISTANCE RANKING (PI, 2026-12-07). Under day-major the I/O is
+  identical whatever order pairs sit in, so a proximity rank buys nothing. The only
+  scheduling metric that means anything is TIME TO COMPLETENESS, and it has a concrete
+  definition: a pair is complete when its last shared day-window has been accumulated.
+  `dist_km` stays as a COLUMN -- it is free and every consumer wants it for interpretation
+  -- but it is not a key.
+
   `pairs.parquet` — one row per pair with >= 1 shared day (282,498 rows)
       sta_a, sta_b                 ordered so the key is stable
       shared_days_Z                exact, from the matmul
-      first_shared_day, last_shared_day
-      dist_km, az_ab, baz          great-circle geometry
-      min_period_s                 what the separation physically supports (>= 3 wavelengths)
-      deg_a, deg_b                 diagnostic, not a scheduling key
-      era_span                     which 5-year buckets the overlap falls in
-      rank_proximity, rank_duration, rank_composite
+      shared_days_3C               so a full-tensor job needs no rebuild
+      shared_days_effective        FILL-WEIGHTED -- the floor applies to this, not to raw
+      first_shared_day, last_shared_day, n_chunks_spanned
+      dist_km, az_ab, baz          columns, not ranking keys
+      deg_a, deg_b                 diagnostic
+      broadband_a, broadband_b     false for the 28 short-period-only stations
+      patch_level_a, patch_level_b clock-quality gate
 
   `day_jobs.parquet` — one row per (day, station) for days with >= 2 active stations
-      day_index, date, station, n_active_that_day, n_wanted_pairs_that_day
+      day_index, date, station, fill, n_active_that_day, n_wanted_pairs_that_day
       This IS the scheduler's work list: group by day, and each group is one self-contained
-      job whose working set is at most 90 MB.
+      job. `fill` travels with it so the per-window gate can be applied without reopening
+      the shard.
 
   ITERATION ORDER: DAY-MAJOR WITH A PAIR MASK.
       For each day: load the active stations' vertical traces once, correlate only the
@@ -263,11 +413,25 @@ PROPOSED DESIGN
 
 OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
 
-  1. SHARED-DAY FLOOR. 90 days keeps 212,606 pairs; 365 keeps 101,650; 730 keeps 46,198.
-     Stage 5's template asks "whether the 90-day gate stands pending measurement" — this is
-     the measurement. What is the floor?
+  SETTLED BY THE PI 2026-12-07, no longer open: the algorithm is FastMSPEC; iteration is
+  day-major; proximity/band/distance ranking is DROPPED in favour of time-to-completeness;
+  the floor drops 90 -> 7 if the algorithm supports it, and is a QUERY filter on an index
+  built at >= 1 so no algorithm change ever forces a rebuild; band-limiting is DEFERRED as
+  the only lossy step; hoisting is approved subject to a correctness test first.
 
-  2. MAXIMUM SEPARATION. 97,435 pairs exceed 10,000 km, where the stationary-phase
+  1. WINDOWS PER DAY. `nwin = floor(24/winlength_hours)*2 - 1` with 50% overlap gives
+     **7 windows at 6 h, not 4**. Which convention is intended? It changes `coh_num` and
+     the stack SNR, not the memory.
+
+  2. MINIMUM FILL — and this one blocks a correct result, not just a tidy one. What fill
+     fraction makes a day usable, and a window? 7.6% of days are below 99% full and 3.0%
+     below 10%. Until it is set, `coh_num` counts empty traces that contribute nothing and
+     every normalised stack is biased low.
+
+  3. PRE-PATCH CLOCKS. Are stations whose timing offsets were never banked admissible?
+     A clock error is a traveltime error.
+
+  4. MAXIMUM SEPARATION. 97,435 pairs exceed 10,000 km, where the stationary-phase
      approximation for surface-wave Green's function retrieval is strained and the
      correlation is dominated by a small azimuthal band of sources. Adopt a cap, or keep
      them and flag them?
