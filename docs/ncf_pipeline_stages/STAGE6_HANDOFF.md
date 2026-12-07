@@ -204,6 +204,38 @@ PURPOSE OF THIS FILE
 3. OPEN DEFECTS, IN PRIORITY ORDER
 ───────────────────────────────────────────────────────────────
 
+  D-10 THE CORPUS'S OWN COVERAGE NUMBERS ARE OPTIMISTIC IN THREE SEPARATE WAYS
+       *** NEW 2026-12-07, all three measured corpus-wide, none of them a merge defect ***
+
+       None of these is wrong in the shards. They are all cases where a number the INDEX
+       reports is not the number a CORRELATION can use, and each was found by reading the
+       bytes rather than the index. Full write-up: `stage_7_pair_job_index.md` ROUND 5.
+
+       a. PRESENCE IS NOT FILL. `derive_coverage` marks a day present on one nonzero
+          sample. 6.07% of vertical days are below 99% full, 1.53% below 10%, and **4,524
+          vertical station-days are entirely zero while flagged present** (proved empty,
+          not merely unscanned: 0 of 1,788,040 index-present days went unread).
+          Shared-day totals are 5.00% optimistic as a result, bracketed to 0.018 pp.
+          IMPACT: an AMPLITUDE bias, not an SNR loss -- `coh_num` divides numerator and
+          denominator alike. Dispersion picking is unaffected; attenuation and any
+          cross-pair amplitude comparison are not. Fix is a `fill` column + an effective
+          day count; the table exists at `run/stage7_fill/station_day_fill.parquet`.
+
+       b. `days_Z` UNIONS A STATION'S VERTICAL CHANNELS; A CORRELATION READS ONE.
+          1,788,040 union vs **1,736,703** best-single-channel = 2.87% inflation over 195
+          stations, very unevenly: CH.SLE claims 14,445 and its best channel holds 7,917.
+          Do not quote `days_Z` or any `shared_days` built on it externally without this.
+
+       c. SAMPLING RATE IS NOT UNIFORM. Nine distinct rates; 99.03% of channel-days at
+          exactly 1.0 Hz, but **24 vertical-bearing stations are off by more than 1e-4** --
+          22 at 1.008065 Hz (697 samples of drift per day) and XA.S14 / XA.S16 at
+          0.946429 Hz with two rates each. FastMSPEC's `prepare_data` refuses a dt
+          mismatch outright, so those stations are not pairable with the bulk as they
+          stand. A 40-station sample had previously concluded the corpus was uniform.
+
+       STATUS: recorded, not acted on. (b) and (c) are PI questions 6 and 7 in Stage 7;
+       (a) is PI question 2. No index was patched and no default was chosen.
+
   D-9  241 STATIONS CANNOT BE REPAIRED FROM ANYTHING WE HOLD   *** NEW 2026-12-05 ***
        RECORDED, DEFERRED by PI to issue-testing. Do not attempt these locally; no amount
        of compute will fix them, because the input is not on any disk we own.
@@ -841,6 +873,138 @@ PURPOSE OF THIS FILE
 
   Then update §2, update §3, and clear the conversation. The next session reads this
   file and nothing else.
+
+───────────────────────────────────────────────────────────────
+
+## STAGE 5 CLOSURE + CORPUS-WIDE FILL SCAN — done — 2026-12-07
+
+  Not a Stage 6 sub-stage, but written here because §5 is the protocol every stage ends
+  with and the next session reads this file first. Stage 6 itself did not move: 6D is still
+  waiting on PI approval and 6E has not started.
+
+  WHAT CHANGED ON DISK
+    /scratch/tolugboj_lab/wavenet_ncf/run/stage7_fill/      <- ALL of it, nothing in production
+        station_day_fill.parquet     7,250,261 rows, 18,866,796 B
+                                     digest eb5ebab95fde0c4de1d9d5d384e3013f12713f59...
+        fill_manifest.json           totals, percentiles, the nine sampling rates
+        fill_scan_summary.parquet    one row per product; 1,712 scanned, 0 errors
+        pairs_effective.parquet      282,498 rows: raw / 3C / effective / min-bound / theta
+        effective_summary.json       the per-floor pair tables
+        raypath_resolution.json      the grid ladder, 6 levels x 3 day floors
+        cells_floor{1,7,90}_n3000.parquet   per-cell n / weight / A / kappa / gap / Fresnel
+        pair_test.json, pair_test_stacks.npz   the five NCFs and their measurements
+        fill_verification.json       the three cross-checks
+        parts/ (96 files), logs/, probe/
+    repo: src/wavenet_pipeline/00_waveform_acquisition/production/
+        stage7_fill.py       NEW -- corpus-wide fill, part|reduce
+        stage7_effective.py  NEW -- shared_days_effective, one matmul
+        stage5_raypaths.py   NEW -- ray-path density on an equal-area grid ladder
+        stage5_pair_test.py  NEW -- the five-pair NCF test
+    docs: stage_5_delivered_network_coverage.md   DECISION filled, D1-D6; stage CLOSED
+          stage_7_pair_job_index.md               ROUND 5 added; Round 4 points 1-2 marked
+                                                  superseded/withdrawn; OPEN QUESTIONS reworked
+          PIPELINE_STAGES_OVERVIEW.md             status table + Stage 5 section rewritten
+
+  WHAT WAS MEASURED, AND HOW
+    fill, whole corpus    7,250,261 channel-days, 2,333 GB decompressed, 48 tasks, ~8 min.
+                          `_coverage` read first; only present days sliced, in contiguous
+                          runs capped at 32 days. Reconciles EXACTLY with the 6B index
+                          (7,250,261 channel-days; 1,788,040 vertical station-days).
+                          mean fill 0.9676 · 6.07% of vertical days below 99% full ·
+                          1.53% below 10% · 4,524 vertical station-days ENTIRELY ZERO
+                          (proved empty, not missing: 0 of 1,788,040 went unscanned).
+    dilution              shared_days_Z 151,461,932 -> effective 143,885,184 = **-5.00%**.
+                          The min(fa,fb) bound gives -4.98%, so the bracket is 0.018 pp
+                          wide and the gap-independence assumption does not matter.
+    sampling rate         NINE distinct rates. 99.03% of channel-days at exactly 1.0 Hz,
+                          but 24 vertical-bearing stations off by >1e-4 -- 22 at 1.008065
+                          (697 samples drift/day) and XA.S14/XA.S16 at 0.946429.
+    channel union         days_Z unions a station's vertical channels; a correlation reads
+                          one. 1,788,040 union vs 1,736,703 best-single = 2.87% inflation
+                          across 195 stations. CH.SLE: 14,445 claimed, 7,917 real.
+    ray-path density      282,498 great-circle paths at 25 km spacing onto equal-area
+                          Fibonacci grids, 750 -> 24,000 cells. On the 412 km reference
+                          grid: 3,000 of 3,000 cells lit, min 710 paths, median 2,210,
+                          median azimuth gap 5 deg. n>=10 and gap<=60 fail NOWHERE;
+                          A>=0.6 fails in 1,051 cells -- the entire shortfall.
+                          Median min Fresnel half-width 224 km at lambda=100 km.
+    five-pair NCF         161 km SNR 93.2 · 409 km 59.2 · 3,751 km 36.1 · 3,590 km 7.9 ·
+                          18,348 km 3.0, all fundamental-mode Rayleigh at 3.73-4.05 km/s
+                          (40-150 s), from 200 of ~9,500 available days.
+
+  WHAT WAS DECIDED, AND BY WHOM
+    this session   Stage 5 D1-D6 (see its DECISION field). The load-bearing ones:
+                   resolution is ~450 km at 25 s and Fresnel-limited, not coverage-limited;
+                   no maximum-separation cap; the 90-day gate does not stand as a build
+                   parameter; the network is good enough to do science with NOW.
+    this session   the fill scan, the effective-days recompute and the five-pair test all
+                   run under `wavenet_ncf/run/`, never a production root, and preflight
+                   `kind=test` passed with ZERO crossings on every job.
+    NOT decided    the three PI questions blocking Stage 7's index build. No defaults were
+                   picked. See "WHAT IS STILL OPEN".
+
+  WHAT IS STILL RUNNING, AND WHERE   (live_jobs.py, both clusters + both login nodes,
+                                      re-run at the end of this session, exit 1)
+    legacy BH   13 x `sweep_r1dec_pk`, 2d08h to 5d17h elapsed of a 15-DAY walltime, on
+                bhd0048 / bhd0055. Progressing, not stuck. They still append to 13
+                consolidated stations, so staleness stays non-zero.
+                  job 31674197_700   sweep_r1dec_pk   R   2-08:37:31  bhd0055
+                  job 31670651_*     sweep_r1dec_pk   R   3-05:56:4x  bhd0048/0055  (x11)
+                  job 31656505_660   sweep_r1dec_pk   R   5-16:59:01  bhd0055
+    legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- STILL HELD. Release gate unchanged,
+                all three conditions still unmet.
+    BlueHive3   NOTHING. Every job this session submitted (2686469 cancelled, 2686479,
+                2686501, 2686585, 2686635 failed, 2686643) has ended; sacct COMPLETED
+                except 2686635, which failed on a `nunique` attribute clash, was fixed,
+                and re-ran as 2686643.
+    NOWHERE     the detached login-node inspector remains stopped (`state/STOP`). Left
+                stopped, as instructed.
+
+  WHAT IS STILL OPEN
+    STAGE 7's INDEX BUILD IS BLOCKED ON THREE PI ANSWERS and no default was chosen:
+      Q1 windows per day -- the code gives 7 at 6 h with 50% overlap, not 4
+      Q2 minimum fill for a DAY and for a WINDOW -- the cost of every threshold is now
+         measured (theta=0.9 removes 2.7% of pairs) and so is what it buys (5.00% amplitude
+         bias). ROUND 5 point 4 narrows it: amplitude, not SNR, so dispersion picking is
+         unaffected and amplitude-bearing work is not.
+      Q3 whether pre-patch clocks are admissible -- `patch_level` still untallied corpus-wide
+    TWO NEW QUESTIONS, both from ROUND 5, both cheap now and expensive later:
+      Q6 key the pair index on (station, CHANNEL)? The 2.87% union inflation.
+      Q7 the 24 stations not at 1.0 Hz -- resample, exclude, or correlate only among
+         themselves? `prepare_data` refuses a dt mismatch outright.
+    6D  retire the stale 2026-09-30 archive -- STILL NEEDS PI APPROVAL. Entry condition met
+        since 6C; nothing was deleted and nothing was staged for deletion.
+    BH3's `debug` partition is DOWN -- its one node `bhd0090` shows `down*`. CLAUDE.md
+        recommends `debug` for exactly this kind of isolated test. Work moved to `standard`
+        with no loss, but the recommendation currently points at no healthy node.
+
+  EXIT CONDITION
+    TASK 1 -- corpus-wide fill
+      $ sacct -j 2686501 -n -o State | sort | uniq -c   ->  144 COMPLETED  (48 x 3 steps)
+      $ grep -h "shard .* done" logs/*.out | awk '{st+=$5; rows+=$7}'
+                                                      ->  stations=1712  dayrows=7250261
+      index channel-days = 7,250,261 and index days_Z = 1,788,040; the scan reproduces BOTH
+      exactly, and `fill_verification.json` records 0 index-present days unscanned.
+      `shared_days_effective` recomputed for all 282,498 pairs: -5.00%, bracket 0.018 pp.
+    TASK 2 -- Stage 5
+      DECISION field filled, D1-D6, no placeholder text left in the document.
+      $ python3 -c "...raypath_resolution.json..."     ->  3,000 of 3,000 cells lit at
+                                                           412 km; 1,949 resolved; the only
+                                                           failing criterion is A>=0.6
+      five pairs correlated from the bytes; all five return Rayleigh at 3.73-4.05 km/s.
+
+  NEXT STAGE ENTRY
+    * Stage 5 is CLOSED and no longer gates Stage 8. Stage 8 is gated on Stage 7's index,
+      which is gated on Q1-Q3 above.
+    * The fill table is RESEARCH OUTPUT under `run/`, not part of the 6B index and not in
+      the atos archive. If it is to become a column of `station_days.parquet`, that is an
+      index-schema change and a rebuild, not a patch -- and the archive index must then be
+      rebuilt before the next sync, as 6C's handoff already requires.
+    * Do NOT quote `shared_days_Z` externally without the 2.87% channel-union caveat, or
+      `days_Z` = 1,788,040 without noting 1,736,703 is the single-channel figure.
+    * `stage7_fill.py reduce` and the three Stage 5 scripts are deterministic and cheap
+      (~8 min for the array, seconds for the rest). Re-run rather than trust these numbers
+      once the 13 packagers drain and those stations re-merge.
 
 ───────────────────────────────────────────────────────────────
 

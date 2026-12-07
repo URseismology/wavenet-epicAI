@@ -318,6 +318,9 @@ ROUND 4 — WHAT THE DESIGN HAD NOT ACCOUNTED FOR (measured 2026-12-07)
 
   1. *** PER-DAY FILL IS NOT IN THE INDEX, AND EMPTY DAYS SILENTLY BIAS THE STACK. ***
      THE MOST IMPORTANT GAP FOUND SO FAR.
+     >> SUPERSEDED BY ROUND 5. The 40-station sample's 7.6%/4.6%/3.0% are slightly
+     >> pessimistic; the corpus-wide figures are 6.07%/3.15%/1.53%. The "~3-7% dilution"
+     >> is 5.00% exactly, and ROUND 5 point 4 corrects what it costs: amplitude, not SNR.
 
      `consolidate.derive_coverage` marks a day present iff it holds AT LEAST ONE NONZERO
      SAMPLE. That is exactly right for refusing to fabricate data (D-1) and far too weak to
@@ -343,6 +346,12 @@ ROUND 4 — WHAT THE DESIGN HAD NOT ACCOUNTED FOR (measured 2026-12-07)
   2. SAMPLING RATE IS UNIFORM -- a worry removed, not a problem found.
      100% of sampled channels are **1.0 Hz**. So N is a single number, `prepare_data`'s
      dt-mismatch refusal will not fire, and every memory figure above holds as written.
+     >> *** WRONG, AND WITHDRAWN. SEE ROUND 5 POINT 6. *** The corpus holds NINE rates and
+     >> 24 vertical-bearing stations are off 1.0 Hz by more than 1e-4, 22 of them by
+     >> 8,064 ppm (697 samples of drift per day). `prepare_data`'s refusal WILL fire. The
+     >> memory figures still hold, because 99.03% of channel-days are exactly 1.0 Hz --
+     >> but "N is a single number" is false and pairing is not unrestricted.
+     >> This is what a 40-station sample can and cannot tell you.
 
   3. INSTRUMENT CLASS -- minor, free to carry.
      97.7% of the 1,497 vertical-bearing stations have a broadband channel; **28 are
@@ -364,6 +373,157 @@ ROUND 4 — WHAT THE DESIGN HAD NOT ACCOUNTED FOR (measured 2026-12-07)
   6. WINDOW POLICY AT GAPS. `build_windows` assumes a full day and uses 50% overlap. On a
      61%-full day some windows straddle the gap and those zeros enter the taper and the FFT
      as data. Needs a per-WINDOW fill gate, not only a per-day one.
+
+---
+
+ROUND 5 — THE CORPUS-WIDE FILL SCAN (measured 2026-12-07; supersedes Round 4 points 1-2)
+
+  Round 4 sampled 40 stations. This is all 1,712 products: every station-channel-day in the
+  corpus, 7,250,261 rows, 2,333 GB decompressed, 48 array tasks on BH3 `standard`, ~8 min.
+  `stage7_fill.py part|reduce`, job 2686501 then 2686585.
+
+  METHOD, and the one discipline that makes it affordable. `_coverage` is read FIRST and
+  only the days it marks present are sliced; present days are grouped into CONTIGUOUS RUNS
+  and read a run at a time, capped at 32 days so the working set is 11 MB however long a
+  station recorded. Slicing whole channels to find the empty days would have read the
+  corpus several times over for the same answer -- one channel exceeds a billion samples.
+
+  IT RECONCILES EXACTLY WITH THE 6B INDEX, which is the check that it scanned the right
+  thing: 7,250,261 day rows against the index's 7,250,261 channel-days, and 1,788,040
+  vertical station-days against the index's `days_Z`. Zero stations errored.
+
+  1. FILL, OVER THE WHOLE CORPUS
+
+                              all channel-days        vertical only
+       channel-days               7,250,261              2,323,046
+       mean fill                     0.96761                0.96777
+       median fill                   0.99998                0.99998
+       p5  fill                        0.871                  0.875
+       p1  fill                        0.044                  0.048
+       below 99% full              442,569  6.10%        141,031  6.07%
+       below 50% full              229,347  3.16%         73,286  3.15%
+       below 10% full              111,117  1.53%         35,429  1.53%
+       EXACTLY ZERO                 16,551  0.23%          5,004  0.22%
+
+     Round 4's sampled 7.6% / 4.6% / 3.0% were close and slightly pessimistic; the true
+     figures are 6.1% / 3.2% / 1.5%. The shape is what matters and it held: the distribution
+     is bimodal, not a tail. A day is either essentially full (median 99.998%) or badly
+     broken; there is very little in between.
+
+  2. THE ALL-ZERO DAYS ARE REAL, AND IT WAS WORTH PROVING RATHER THAN ASSERTING
+
+     4,524 vertical STATION-days (5,004 channel-days) are flagged present and contain not
+     one nonzero sample. "Absent from the scan" and "scanned and empty" look identical in a
+     matrix and mean opposite things -- one would be a bug in the scan, the other is the
+     defect. Checked directly: of 1,788,040 index-present vertical station-days, **1,788,040
+     were scanned and 0 were missing**, so all 4,524 are genuinely empty.
+
+  3. `shared_days_effective`, AND IT IS STILL ONE MATMUL
+
+     Replace the 1 in `B[s,d]` with the day's fill and `C = F @ F.T` gives the fill-weighted
+     shared-day count for all 1,119,756 pairs in the same 0.4 s.
+
+     `fill_a*fill_b` is the expected overlap IF the two stations' gaps are independent; the
+     truth lies between `max(0, fa+fb-1)` and `min(fa, fb)`. Resolving it exactly would mean
+     comparing gap positions sample by sample for every pair -- the pair-major order this
+     stage measured at 167x and rejected. So the optimistic bound was computed too, exactly,
+     day-block by day-block:
+
+       shared_days_Z              151,461,932     (raw, the number Round 1 reported)
+       shared_days_effective      143,885,184     product form       -5.00%
+       shared_days_effective_min  143,912,032     min(fa,fb) bound   -4.98%
+
+     **The bracket is 0.018 percentage points wide, so the independence assumption does not
+     matter.** The answer is 5.0%. Per-pair floors:
+
+       floor      raw Z      3C       effective
+       >=   1   282,498   268,248     277,080
+       >=   7   273,516   259,068     269,599
+       >=  90   212,606   201,603     205,055
+       >= 365   101,650    95,078      96,533
+
+  4. WHAT THE DILUTION ACTUALLY COSTS -- A CORRECTION TO ROUND 4
+
+     Round 4 said empty days dilute "every normalised stack ~3-7%, invisibly". The dilution
+     is real and is 5.0%, but Stage 5's five-pair test stacked each pair BOTH ways and the
+     SNRs are indistinguishable (93.23 counted vs 93.76 gated; 36.06 vs 35.59; 7.94 vs 8.01).
+
+     The reason is the mechanism, not luck: **SNR is a ratio, so an inflated `coh_num`
+     divides numerator and denominator alike and cancels.** The bias is in the stack's
+     AMPLITUDE, not its signal-to-noise. Therefore
+       * FTAN and dispersion picking, which read phase and relative shape, are UNAFFECTED;
+       * amplitude-bearing work -- attenuation, cross-pair comparison, amplitude-weighted
+         inversion -- is biased low by 0-11% per pair and will NOT cancel between pairs.
+     The fix is still the same (count effective windows), but the urgency depends entirely
+     on which of those two Stage 8 is for.
+
+  5. A FILL FLOOR IS CHEAP. Pairs surviving at each floor theta, as a QUERY filter:
+
+       theta    pairs >= 7 shared days    cost vs raw
+       (raw)            273,516               --
+       0.10             271,214             -0.8%
+       0.50             269,678             -1.4%
+       0.90             266,113             -2.7%
+       0.99             262,554             -4.0%
+
+     Gating at theta = 0.9 removes the bias for 2.7% of the pair population. It is a filter
+     on a column, so it costs nothing at build time and forces no rebuild.
+
+  6. *** SAMPLING RATE IS NOT UNIFORM. ROUND 4 POINT 2 IS WITHDRAWN. ***
+
+     Round 4 sampled 40 stations, found 100% at 1.0 Hz, and removed the worry. The corpus
+     holds NINE distinct rates:
+
+       rate          channel-days    stations    offset      drift / day
+       1.000000         7,180,018       1,686      0 ppm        0 samples
+       1.008065            25,107          27  +8,064 ppm      697 samples
+       0.946429             9,598           2 -53,571 ppm    4,629 samples
+       0.992063               230           1  -7,937 ppm      686 samples
+       four more           23,308           4   <=20 ppm      <=1.7 samples
+
+     99.03% of channel-days are exactly 1.0 Hz. But **24 vertical-bearing stations are off
+     1.0 Hz by more than 1e-4** -- 22 at 1.008065 (BL, XT, YF, YS, ZL temporary deployments)
+     and XA.S14 / XA.S16 at 0.946429, which also carry TWO rates each. `prepare_data`
+     refuses a dt mismatch outright, so a pair straddling that boundary is not a job without
+     resampling, and 697 samples of drift per day is a traveltime error, not a rounding one.
+     The four ppm-level rates drift under 2 samples/day and are harmless physically, but
+     they will still fail an exact float comparison.
+
+     This is also a clean instance of why a 40-station sample answers "does it exist here"
+     and never "does it exist". `patch_level` (Round 4 point 5) was established the same way
+     and has not been re-checked corpus-wide.
+
+  7. *** THE SHARED-DAY COUNTS UNION A STATION'S VERTICAL CHANNELS. A CORRELATION READS ONE. ***
+     FOUND BY THE FIVE-PAIR TEST, FROM THE BYTES, NOT FROM THE INDEX.
+
+     CI.ISA - CI.VTV is 9,364 shared days in the index and **9,072** when each station's
+     single best vertical channel is used. The index unions LHZ and BHZ; a correlation picks
+     one. Corpus-wide:
+
+       vertical station-days, union of Z channels     1,788,040
+       vertical station-days, best single channel     1,736,703
+       inflation                                         51,337    2.87%
+       stations affected                                    195
+
+     It is very unevenly spread. CH.SLE -- one of this stage's own named test pairs, cited
+     as "13,068 shared days, longest overlap in the corpus" -- claims 14,445 vertical days
+     and its best single channel holds 7,917. PS.TSK, HL.ARG, GE.SUMG and EI.IDGL each lose
+     over 2,000. Keying the index on (station, channel) rather than station is a one-line
+     change to the matmul and is in OPEN QUESTIONS.
+
+  ARTEFACTS
+    station_day_fill.parquet   7,250,261 rows, 18,866,796 B
+                               content digest eb5ebab95fde0c4de1d9d5d384e3013f12713f59...
+    fill_manifest.json         totals, percentiles, the nine sampling rates
+    fill_scan_summary.parquet  one row per product: rows, bytes read, error (0 errors)
+    pairs_effective.parquet    282,498 rows -- raw / 3C / effective / min-bound / per-theta
+    effective_summary.json     the floor tables above
+    fill_verification.json     the three checks in 2, 6 and 7
+    all under `/scratch/tolugboj_lab/wavenet_ncf/run/stage7_fill/`
+
+    RESEARCH OUTPUT, NOT THE INDEX. None of this is the Stage 7 job index, which is still
+    blocked on the three PI answers below. It is a derived measurement of the consolidated
+    products, rebuildable and authoritative for nothing -- the same contract as the 6B index.
 
 ---
 
@@ -413,45 +573,73 @@ PROPOSED DESIGN
 
 OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
 
+  *** THE INDEX BUILD IS BLOCKED ON QUESTIONS 1, 2 AND 3 ONLY. *** Updated 2026-12-07 after
+  ROUND 5 and Stage 5's closure. Question numbers are kept as written, including the
+  duplicate 3/4 pair, because renumbering would break citations for nothing.
+
   SETTLED BY THE PI 2026-12-07, no longer open: the algorithm is FastMSPEC; iteration is
   day-major; proximity/band/distance ranking is DROPPED in favour of time-to-completeness;
   the floor drops 90 -> 7 if the algorithm supports it, and is a QUERY filter on an index
   built at >= 1 so no algorithm change ever forces a rebuild; band-limiting is DEFERRED as
   the only lossy step; hoisting is approved subject to a correctness test first.
 
-  1. WINDOWS PER DAY. `nwin = floor(24/winlength_hours)*2 - 1` with 50% overlap gives
-     **7 windows at 6 h, not 4**. Which convention is intended? It changes `coh_num` and
-     the stack SNR, not the memory.
+  1. WINDOWS PER DAY.  *** STILL BLOCKING. *** `nwin = floor(24/winlength_hours)*2 - 1`
+     with 50% overlap gives **7 windows at 6 h, not 4**. Which convention is intended? It
+     changes `coh_num` and the stack SNR, not the memory. Round 2B's "+1.8% compute"
+     arithmetic was done at 4 windows/day; at 7 the segment counts rise by 75% and that
+     comparison should be re-read before it is quoted. Stage 5's five-pair test used 7, the
+     code's own number, and says so — it did not pick a default for the pipeline.
 
-  2. MINIMUM FILL — and this one blocks a correct result, not just a tidy one. What fill
-     fraction makes a day usable, and a window? 7.6% of days are below 99% full and 3.0%
-     below 10%. Until it is set, `coh_num` counts empty traces that contribute nothing and
-     every normalised stack is biased low.
+  2. MINIMUM FILL.  *** STILL BLOCKING. *** The corpus-wide scan (ROUND 5) now gives the
+     numbers the decision needs: 6.07% of vertical days below 99% full, 1.53% below 10%,
+     and 4,524 station-days ENTIRELY ZERO. The cost of a floor is measured — theta = 0.9
+     removes 2.7% of pairs — and so is what it buys: a 5.00% amplitude bias, bracketed to
+     0.018 percentage points. What fill fraction makes a DAY usable, and a WINDOW?
+     ROUND 5 point 4 narrows what is at stake: the bias is in amplitude, not SNR, so this
+     is urgent for amplitude-bearing science and cosmetic for dispersion picking. No
+     default has been chosen here.
 
-  3. PRE-PATCH CLOCKS. Are stations whose timing offsets were never banked admissible?
-     A clock error is a traveltime error.
+  3. PRE-PATCH CLOCKS.  *** STILL BLOCKING. *** Are stations whose timing offsets were never
+     banked admissible? A clock error is a traveltime error. `patch_level` is on every
+     product and has NOT been tallied corpus-wide — ROUND 5 point 6 is the warning about
+     trusting a 40-station sample for exactly this kind of question.
 
-  4. MAXIMUM SEPARATION. 97,435 pairs exceed 10,000 km, where the stationary-phase
-     approximation for surface-wave Green's function retrieval is strained and the
-     correlation is dominated by a small azimuthal band of sources. Adopt a cap, or keep
-     them and flag them?
+  4. MAXIMUM SEPARATION.  **ANSWERED — Stage 5 D3, 2026-12-07.** No cap. The >10,000 km
+     paths are what light the ocean basins and the poles, where this network's coverage is
+     unexpectedly good, and an 18,348 km pair returns a clean 3.74 km/s Rayleigh arrival
+     from 2% of its data. `dist_km` is a column and a flag, not a build-time filter.
 
-  3. SHORT PATHS. There are none below 100 km and only 5,371 below 1,000 km. If short-period
-     work matters, that needs a deliberate densification decision — and it would be the
-     first change to Stage 0's fixed station set, which requires explicit PI approval.
+  3. SHORT PATHS. **Recorded, deferred.** There are none below 100 km and only 5,371 below
+     1,000 km. Stage 5 D2 quantifies the consequence: resolution is ~450 km at 25 s and
+     scales as sqrt(period), so short-period work is not merely under-sampled, it is out of
+     reach. Densifying would be the first change to Stage 0's fixed station set and needs
+     explicit PI approval. Not a blocker for Stage 7.
 
-  4. Z-Z ONLY, OR THE FULL TENSOR? This research measured vertical only. Horizontals exist
-     for most stations but add 8x the correlation work and need consistent N/E vs 1/2 slot
-     handling (a trap that has already produced wrong completeness numbers twice).
+  4. Z-Z ONLY, OR THE FULL TENSOR? Still open, still not a blocker — ROUND 2D's fix (carry
+     both `shared_days_Z` and `shared_days_3C`) means the answer never forces a rebuild, and
+     ROUND 5 confirms it at 268,248 pairs 3C against 282,498 Z.
 
-  5. WHICH FEW PAIRS FOR THE STAGE 5 TEST? The PI asked to test only a few. The index makes
-     that a query rather than a guess. A defensible set of 5 spanning the real regimes:
-       CI.ISA  - CI.VTV    9,364 shared days,   161 km   shortest well-sampled path
-       CH.SLE  - G.SSB    13,068 shared days,   410 km   longest overlap in the corpus
-       G.DRV   - PS.SYO       hub-hub, polar, several thousand km
-       one pair at ~3,000-5,000 km   the median-regime workhorse
-       one pair > 15,000 km          the antipodal stress case
-     Confirm or replace.
+  5. WHICH FEW PAIRS FOR THE STAGE 5 TEST?  **DONE 2026-12-07 — see Stage 5 result 6.**
+     Three named pairs ran as proposed; the two regime slots were chosen by query with
+     already-used stations EXCLUDED, because taking the maximum shared-day pair put G.DRV in
+     three of five. Final set and outcome:
+       CI.ISA - CI.VTV      161 km   SNR 93.2 @ 10-40 s
+       CH.SLE - G.SSB       409 km   SNR 59.2
+       G.DRV  - PS.SYO    3,751 km   SNR 36.1
+       G.TAM  - GE.RGN    3,590 km   SNR  7.9   (median regime)
+       CI.CIA - G.CRZF   18,348 km   SNR  3.0   (antipodal)
+     All five return fundamental-mode Rayleigh at the right group velocity from 200 days.
+
+  6. *** NEW, AND CHEAPER NOW THAN AFTER STAGE 8 QUOTES THE OPTIMISTIC FIGURE. *** Should
+     the pair index key on (station, CHANNEL) rather than station? Every shared-day count in
+     this document unions a station's vertical channels and a correlation reads one of them.
+     Corpus-wide that is 2.87% — 51,337 station-days — and it is concentrated: CH.SLE drops
+     from 14,445 vertical days to 7,917. ROUND 5 point 7. One line in the matmul.
+
+  7. *** NEW. *** Twenty-four vertical-bearing stations are not at 1.0 Hz (ROUND 5 point 6),
+     22 of them by 8,064 ppm = 697 samples of drift per day. `prepare_data` refuses a dt
+     mismatch, so these are not jobs with the 1.0 Hz bulk. Resample them, exclude them, or
+     correlate them only among themselves?
 
 ---
 

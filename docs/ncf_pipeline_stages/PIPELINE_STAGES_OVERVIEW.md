@@ -22,10 +22,10 @@ it.
 | 2 | Download strategy & execution | **RAN AT SCALE; doc stale** | `CAMPAIGN_ISSUES.md`, not the stage doc |
 | 3 | Preprocessing | **RAN AT SCALE; doc stale, decision never recorded** | `production/orchestrator.py` |
 | 4 | Packaging | **RAN AT SCALE; doc stale, decision never recorded** | `hdf5_schema.md`, `CAMPAIGN_ISSUES.md` |
-| 5 | Delivered network coverage | **CLOSEABLE** — 3 of its 4 questions answered by Stage 7; only ray-path density left | `stage_5_delivered_network_coverage.md` |
+| 5 | Delivered network coverage | **CLOSED 2026-12-07** — DECISION filled, D1–D6; awaiting PI review only | `stage_5_delivered_network_coverage.md` |
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ · 6D/6E pending** | `STAGE6_HANDOFF.md` |
-| 7 | Pair job index & correlation scheduling | **designed 2026-12-07, nothing built** | `stage_7_pair_job_index.md` |
-| 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for | — |
+| 7 | Pair job index & correlation scheduling | **researched through ROUND 5; index NOT built, blocked on PI Q1–Q3** | `stage_7_pair_job_index.md` |
+| 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for. Stage 5 no longer gates it | — |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
 It still shows Stages 2–4 as "in progress" and Stage 5 as "Cross-Correlation — not started".
@@ -103,11 +103,25 @@ anchored at 1970-01-01**. That absolute anchor is the single most consequential 
 choice in the pipeline: a late-arriving day is an O(1) insert at a fixed index, never a
 reflow, which is what makes consolidation and incremental archiving possible at all.
 
-**Stage 5 (as built) — delivered network coverage.** Measures what was actually delivered
-from the packaged HDF5 rather than what was planned, and whether ray-path geometry supports
-global surface-wave tomography. **Its DECISION field is still the unfilled template**, so
-nothing here is canonical yet — including whether the 90-day gate stands and what grid
-resolution the data supports.
+**Stage 5 (as built) — delivered network coverage. CLOSED 2026-12-07.** Measures what was
+actually delivered from the consolidated corpus rather than what was planned, and whether
+ray-path geometry supports global surface-wave tomography. Its DECISION field is filled:
+
+- **D1** delivered pair floor **282,498** — but ~2.9% optimistic, because shared-day counts
+  union a station's vertical channels and a correlation reads one.
+- **D2** the network supports **~450 km resolution at 25 s period**, scaling as
+  sqrt(period). Every one of 3,000 cells on a 412 km grid is lit by ≥710 paths with a
+  median 5° azimuth gap; the limit is the Fresnel zone of 9,463 km median paths, and the
+  only failing criterion anywhere is azimuthal anisotropy (1,051 of 3,000 cells).
+- **D3** no maximum-separation cap; `dist_km` is a column and a flag.
+- **D4** the 90-day gate does not stand as a build parameter — it moves resolved cells by
+  0.4% while removing 28.6% of pairs. Build at ≥1 day, filter by query.
+- **D5** the network is good enough to do science with now: five pairs from 161 km to
+  18,348 km all return fundamental-mode Rayleigh at the right group velocity from 2.1% of
+  the available days.
+
+**Stage 5 no longer gates Stage 8.** What remains is PI review and one geometry question
+(azimuthal anisotropy) that only a change to Stage 0's fixed station set could address.
 
 **Stage 6 — consolidation & archive.** Merge the three campaigns into one shard per station,
 index it, ship it, retire the old archive.
@@ -154,33 +168,31 @@ every number that anything already cites:
 **Numbers are append-only here, for the same reason the pipeline rules are: things cite
 them.** Renumbering an existing stage would break every citation to buy nothing.
 
-### STAGE 5 IS NOT RETIRED — IT IS NOW CLOSEABLE
+### STAGE 5 IS CLOSED — 2026-12-07
 
-Stage 5's DECISION field is an unfilled template asking four questions. Stage 7's research
-answered three of them with measurement:
+Its DECISION field asked four questions. Stage 7's research answered three; the fourth was
+measured on 2026-12-07 and the DECISION is now filled.
 
-| Stage 5's question | answer, from Stage 7 |
+| Stage 5's question | answer |
 |---|---|
-| delivered pair count as a floor | **282,498** pairs ever concurrent; 273,516 ≥7 d; 212,606 ≥90 d |
-| whether the 90-day gate stands | measured — a 7-day floor costs **+1.8% compute for +28.6% pairs** |
-| whether a maximum-separation limit is needed | median viable path **9,463 km**; 97,435 pairs >10,000 km; **zero** below 100 km |
-| what grid resolution the data supports | **still open — genuinely Stage 5's own work** |
+| delivered pair count as a floor | **282,498** pairs ever concurrent; 273,516 ≥7 d; 212,606 ≥90 d — and ~2.9% optimistic (channel union) |
+| whether the 90-day gate stands | **it does not** — a 7-day floor costs +1.8% compute for +28.6% pairs and moves resolved cells by 0.4% |
+| whether a maximum-separation limit is needed | **no** — long paths are what light the oceans and poles; an 18,348 km pair returns clean Rayleigh |
+| what grid resolution the data supports | **~450 km at 25 s period**, scaling as sqrt(period); Fresnel-limited, not coverage-limited |
 
-So Stage 5 needs one measurement nobody else will do: **ray-path density on a grid**. That
-is now cheap, because the pair index gives 282,498 great-circle paths with their shared-day
-weights — bin them and the answer falls out. Then test a few pairs, as the PI asked, and
-fill in the DECISION.
-
-**Do Stage 5 before Stage 8.** The correlation production run should not start before the
-delivered network's geometry is signed off; otherwise the first thing anyone asks of the
-NCFs is a question Stage 5 was supposed to have answered.
+**Stage 5 no longer gates Stage 8.** The correlation production run is now gated on Stage 7's
+index, which is gated on three PI answers (windows per day, minimum fill, pre-patch clocks).
 
 ### The two new stages
 
-- **Stage 7 — pair job index and correlation scheduling.** Research and design DONE
-  (`stage_7_pair_job_index.md`); nothing built. Algorithm fixed as FastMSPEC, iteration
-  day-major, ranking by time-to-completeness only.
-- **Stage 8 — NCF production run.** Not written. Starts after 7 is built and 5 is closed.
+- **Stage 7 — pair job index and correlation scheduling.** Research DONE through ROUND 5
+  (`stage_7_pair_job_index.md`); **nothing built**. Algorithm fixed as FastMSPEC, iteration
+  day-major, ranking by time-to-completeness only. ROUND 5 added the corpus-wide `fill`
+  column and `shared_days_effective`, and withdrew two of Round 4's conclusions: sampling
+  rate is NOT uniform (24 vertical stations off 1.0 Hz), and the fill dilution biases stack
+  AMPLITUDE by 5.0% rather than costing SNR. **Blocked on PI questions 1–3.**
+- **Stage 8 — NCF production run.** Not written. Starts after 7 is built. Stage 5 is closed
+  and no longer gates it.
 
 The convention for a new stage: one `stage_N_<topic>.md` with HYPOTHESIS / SETUP / WHAT WAS
 TRIED / RESULTS / DECISION / OPEN QUESTIONS FOR PI, a row in `PROGRESS.md`, and an exit
