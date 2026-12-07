@@ -844,6 +844,65 @@ PURPOSE OF THIS FILE
 
 ───────────────────────────────────────────────────────────────
 
+## 6C — done — 2026-12-07
+
+  WHAT CHANGED ON DISK
+    atos:/volume1/NetBackup/wavenet_ncf_archive/
+        shards/                  1,712 products, 2.1 TB
+        index/                   stations.parquet, station_days.parquet,
+                                 index_manifest.json  <- THE BASELINE for the next sync
+        releases/20261207_v1.json
+        README.md
+    stage6/index_c/              the index rebuild the release was cut from
+    stage6/shiplist*.json, ship_verify.json, release_20261207_v1.json
+    code/.../stage6_ship.py      NEW -- plan | send | verify | commit
+    stage6_ship.slurm            NEW
+
+  WHAT WAS MEASURED
+    verified at rest    all 1,712 hashed ON ATOS and matched to the index
+    first ship          1,707 of 1,712 landed correct; the delta was 5 files / 6.7 GB
+    atos throughput     236 MB/s one rsync stream (near the 2.5 GbE ceiling) -> 6 tasks
+    atos sha256         ~600 MB/s on a cached file; a cold 2 TB pass took OVER AN HOUR
+    archive headroom    42 TB volume, 2.7 TB used after this release
+
+  WHAT WAS DECIDED, AND BY WHOM
+    PI 2026-12-06   ship with the release gate OPEN. Recorded as a CROSSING in
+                    CAMPAIGN_ISSUES.md under R-28; 13 of 1,711 products are a snapshot of
+                    a still-growing shard, each flagged `stale=true` in the index.
+    PI 2026-12-07   the archive must be GROWABLE. Hence the index ships with the shards
+                    and is the baseline for every later sync.
+    this session    `plan --baseline atos` added: derive the baseline by HASHING the
+                    archive rather than trusting the committed index. The first ship
+                    proved why -- one task died and no index had been committed yet.
+
+  WHAT IS STILL RUNNING  (verified by live_jobs.py, both clusters + both login nodes)
+    legacy BH   13 x `sweep_r1dec_pk`, 3d05h to 5d16h elapsed of a 15-DAY walltime. They
+                still append to 13 consolidated stations, so staleness stays non-zero.
+    legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- still held.
+    BlueHive3   nothing. repack_t1 finished naturally at 23:16; s6close ran and COMPLETED.
+    NOWHERE     the detached inspector remains stopped (`state/STOP`).
+
+  WHAT IS STILL OPEN
+    6D  retire the stale 2026-09-30 archive -- NEEDS PI APPROVAL, it is the only other
+        copy on atos. Entry condition (6C verified) is now met.
+    The 13 stale stations will need one more incremental sync once the packagers drain.
+    That sync is ~13 files, not 2 TB.
+
+  EXIT CONDITION
+    $ stage6_ship.py verify   -> MATCH 5 / MISMATCH 0 / MISSING 0   (the delta)
+    $ plan --baseline atos    -> 1,707 of 1,712 already byte-identical  (the bulk)
+    $ stage6_ship.py plan     -> "archive index found: 1,712 products recorded;
+                                  TO SHIP 0"   <- the incremental baseline, proven
+    All 1,712 therefore verified at rest against the index.
+
+  NEXT STAGE ENTRY
+    * 6D is unblocked but needs PI approval before anything is deleted.
+    * REBUILD THE INDEX IMMEDIATELY BEFORE ANY FUTURE SYNC. It is a function of the
+      products; any merge invalidates the recorded hashes.
+    * Do NOT hand-edit `index/stations.parquet` in the archive. It is the baseline.
+
+───────────────────────────────────────────────────────────────
+
 ## 6B — done — 2026-12-06
 
   WHAT CHANGED ON DISK
