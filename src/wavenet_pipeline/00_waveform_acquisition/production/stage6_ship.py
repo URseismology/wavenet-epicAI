@@ -81,6 +81,37 @@ def local_index():
     return df[df.present_in_corpus & (df.product_sha256 != "")].copy()
 
 
+def atos_hashes(subset=None):
+    """{basename: sha256} for what is ACTUALLY in the archive, hashed on atos.
+
+    WHY THIS EXISTS AS A BASELINE OPTION. The archive's committed index says what we
+    BELIEVE we shipped. That belief can be wrong, and on the first release it was: one of
+    six ship tasks exited 23 because `s6close` re-merged a product while rsync was reading
+    it ("No data available (61)" on NO.JMIC), and the index was never committed at all. A
+    baseline taken from the committed index would then have silently treated unshipped
+    files as present.
+
+    So this hashes the far end and diffs against that -- principle A applied to the
+    archive: judge the bytes at rest, not the record of having sent them. It costs about an
+    hour for 2 TB (atos measured ~600 MB/s, 8 cores), which 6C's exit condition spends
+    anyway.
+    """
+    if subset:
+        names = "\n".join(subset)
+        cmd = ("cd {} && printf '%s\\n' \"$(cat <<'EOF'\n{}\nEOF\n)\" | "
+               "xargs -P 6 -n 1 sha256sum 2>/dev/null".format(SHARDS, names))
+    else:
+        cmd = "cd {} && ls *.h5 2>/dev/null | xargs -P 6 -n 1 sha256sum 2>/dev/null".format(
+            SHARDS)
+    rc, out, err = atos(cmd, timeout=21600)
+    got = {}
+    for line in out.splitlines():
+        p = line.split(None, 1)
+        if len(p) == 2:
+            got[os.path.basename(p[1].strip())] = p[0].strip()
+    return got
+
+
 def archive_index(tmpdir):
     """The archive's OWN copy of the index -- the baseline. Absent on a first release."""
     os.makedirs(tmpdir, exist_ok=True)
@@ -97,14 +128,20 @@ def archive_index(tmpdir):
 
 def do_plan(a):
     cur = local_index()
-    prev = archive_index(a.tmpdir)
     have = {}
-    if prev is not None:
-        prev = prev[prev.present_in_corpus & (prev.product_sha256 != "")]
-        have = dict(zip(prev.station, prev.product_sha256))
-        print("[plan] archive index found: {:,} products already recorded".format(len(have)))
+    if a.baseline == "atos":
+        print("[plan] baseline = THE BYTES ON ATOS (hashing; ~1 h for 2 TB)", flush=True)
+        byname = atos_hashes()
+        have = {n[:-3]: s for n, s in byname.items() if n.endswith(".h5")}
+        print("[plan] hashed {:,} file(s) in the archive".format(len(have)))
     else:
-        print("[plan] no archive index -- FIRST RELEASE, everything is new")
+        prev = archive_index(a.tmpdir)
+        if prev is not None:
+            prev = prev[prev.present_in_corpus & (prev.product_sha256 != "")]
+            have = dict(zip(prev.station, prev.product_sha256))
+            print("[plan] archive index found: {:,} products recorded".format(len(have)))
+        else:
+            print("[plan] no archive index -- FIRST RELEASE, everything is new")
 
     rows = []
     for r in cur.itertuples():
@@ -288,6 +325,9 @@ def main():
     p = sub.add_parser("plan")
     p.add_argument("--out")
     p.add_argument("--tmpdir", default="/tmp/s6ship")
+    p.add_argument("--baseline", choices=["index", "atos"], default="index",
+                   help="'index' trusts the archive's committed index (fast); 'atos' "
+                        "hashes the archive itself (~1 h for 2 TB) and trusts nothing")
     p.set_defaults(func=do_plan)
     s = sub.add_parser("send")
     s.add_argument("--shiplist", required=True)
