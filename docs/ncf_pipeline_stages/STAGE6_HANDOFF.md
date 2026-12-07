@@ -598,7 +598,18 @@ PURPOSE OF THIS FILE
     trap      this is the `MANIFEST.md` the 2026-09-30 atos archive promised and never
               wrote. Verify the artifact exists, not that the README says it does.
 
-  STAGE 6C — SHIP AND VERIFY AT REST          *** IN FLIGHT 2026-12-06, job 2681361 ***
+  STAGE 6C — SHIP AND VERIFY AT REST                    *** DONE 2026-12-07 ***
+    RESULT: 1,712 products / 2.1 TB at
+    `atos:/volume1/NetBackup/wavenet_ncf_archive/`, every one hashed ON ATOS and matched
+    against the index. Release `20261207_v1`. The index is committed INSIDE the archive,
+    and a re-plan against it returns 0 to ship -- the incremental baseline is proven, not
+    asserted.
+
+    IT PROVED ITSELF ON DAY ONE. The bulk ship ran while `s6close` was re-merging, so by
+    the time it finished the corpus had moved (1,711 -> 1,712 products) and one rsync task
+    had died reading a file replaced underneath it. Hashing the whole archive found
+    **1,707 of 1,712 already byte-identical**; the correction was **5 files / 6.7 GB**,
+    not 2 TB. That is the entire argument for shipping an index with the shards.
     goal      the product is on atos, proven intact there, and CAN BE GROWN LATER
     entry     6B exits clean
     tool      `stage6_ship.py plan | send | verify | commit`

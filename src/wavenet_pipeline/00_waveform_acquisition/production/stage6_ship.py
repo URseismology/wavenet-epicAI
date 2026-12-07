@@ -59,6 +59,24 @@ def atos(cmd, timeout=1800):
     return r.returncode, r.stdout, r.stderr
 
 
+def put(local, remote_path):
+    """Upload one file to atos. Returns True on success.
+
+    RSYNC, NOT scp. OpenSSH 9+ `scp` speaks the SFTP protocol by default, and this
+    Synology's SFTP subsystem resolves absolute paths against the share rather than the
+    filesystem root -- so `scp foo atos:/volume1/NetBackup/.../index/` fails with
+    `dest open(...): No such file or directory` for a directory that demonstrably exists.
+    `scp -O` (legacy protocol) and `rsync` both work; rsync is already the transport the
+    shards use, so there is no reason to keep a second one.
+    """
+    r = subprocess.run(["rsync", "-a", "-e", "ssh -o BatchMode=yes", local, remote_path],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        print("[put] FAILED {} -> {}: {}".format(
+            os.path.basename(local), remote_path, r.stderr.strip()[-300:]), file=sys.stderr)
+    return r.returncode == 0
+
+
 def atos_must(cmd):
     """Run on atos and REFUSE to continue if it failed.
 
@@ -113,16 +131,28 @@ def atos_hashes(subset=None):
 
 
 def archive_index(tmpdir):
-    """The archive's OWN copy of the index -- the baseline. Absent on a first release."""
+    """The archive's OWN copy of the index -- the baseline. Absent on a first release.
+
+    FETCHED WITH rsync, NOT scp, and the distinction is not cosmetic. With scp this
+    returned None even though the file was sitting in the archive, so `plan` announced
+    "FIRST RELEASE, everything is new" and queued all 1,712 products -- 2 TB of re-upload
+    to replace bytes already verified byte-identical. A baseline that fails OPEN is worse
+    than no baseline, because it looks like a decision rather than a fault.
+    """
     os.makedirs(tmpdir, exist_ok=True)
     dst = os.path.join(tmpdir, "archive_stations.parquet")
-    rc, _, _ = atos("test -f {}/stations.parquet".format(AINDEX))
-    if rc != 0:
+    rc, out, _ = atos("test -f {}/stations.parquet && echo PRESENT".format(AINDEX))
+    if rc != 0 or "PRESENT" not in out:
+        print("[plan] archive holds no index at {}".format(AINDEX))
         return None
-    r = subprocess.run(["scp", "-q", "{}:{}/stations.parquet".format(ATOS, AINDEX), dst],
+    r = subprocess.run(["rsync", "-a", "-e", "ssh -o BatchMode=yes",
+                        "{}:{}/stations.parquet".format(ATOS, AINDEX), dst],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        return None
+        # The file EXISTS and we could not read it. That is a fault, not an empty archive.
+        sys.exit("[plan] archive index exists but could not be fetched (rc={}): {}\n"
+                 "Refusing to treat this as a first release -- that would re-ship the "
+                 "entire corpus.".format(r.returncode, r.stderr.strip()[-300:]))
     return pd.read_parquet(dst)
 
 
@@ -282,13 +312,24 @@ three-component total by about 35%.
 def do_commit(a):
     rel = a.release or time.strftime("%Y%m%d_%H%M")
     atos_must("mkdir -p {} {}/releases".format(AINDEX, AROOT))
+    # The index copy IS the baseline for every future incremental sync. If it does not
+    # land, the next `plan` silently treats the archive as empty and re-ships 2 TB -- so a
+    # failed upload here must stop the release, not be printed and walked past. The first
+    # run of this function reported "release recorded" after every single upload had
+    # failed, which is the same swallowed-return-code defect as the mkdir before it.
+    failed = []
     for n in ("stations.parquet", "station_days.parquet", "index_manifest.json"):
         p = os.path.join(S6, n)
         if not os.path.exists(p):
             continue
-        r = subprocess.run(["scp", "-q", p, "{}:{}/{}".format(ATOS, AINDEX, n)],
-                           capture_output=True, text=True)
-        print("[commit] index/{} rc={}".format(n, r.returncode))
+        ok = put(p, "{}:{}/{}".format(ATOS, AINDEX, n))
+        print("[commit] index/{} {}".format(n, "ok" if ok else "FAILED"))
+        if not ok:
+            failed.append(n)
+    if failed:
+        sys.exit("[commit] REFUSING to record a release: {} did not upload. The archive "
+                 "index is the baseline for the next sync; without it the next plan "
+                 "re-ships everything.".format(", ".join(failed)))
 
     rows = json.load(open(a.shiplist)) if a.shiplist and os.path.exists(a.shiplist) else []
     ver = {}
@@ -308,12 +349,14 @@ def do_commit(a):
     tmp = os.path.join(S6, "release_{}.json".format(rel))
     with open(tmp, "w") as f:
         json.dump(rec, f, indent=2, sort_keys=True)
-    subprocess.run(["scp", "-q", tmp, "{}:{}/releases/{}.json".format(ATOS, AROOT, rel)])
+    ok_rel = put(tmp, "{}:{}/releases/{}.json".format(ATOS, AROOT, rel))
 
     rp = os.path.join(S6, "ARCHIVE_README.md")
     with open(rp, "w") as f:
         f.write(README)
-    subprocess.run(["scp", "-q", rp, "{}:{}/README.md".format(ATOS, AROOT)])
+    ok_readme = put(rp, "{}:{}/README.md".format(ATOS, AROOT))
+    if not (ok_rel and ok_readme):
+        sys.exit("[commit] release record or README did not upload -- not recording.")
     print("[commit] release {} recorded".format(rel))
     print(json.dumps(rec, indent=2, sort_keys=True)[:1200])
     return 0
