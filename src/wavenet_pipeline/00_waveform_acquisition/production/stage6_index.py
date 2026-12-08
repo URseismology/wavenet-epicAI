@@ -389,6 +389,18 @@ def station_rows(key, aux, no_cache, cache):
         if site:
             row["not_earth"] = True
             row["not_earth_site"] = site
+        if row["not_earth"]:
+            # REMOVED FROM THE CORPUS, NOT FROM THE DISK (PI, 2026-12-07: "remove moon
+            # from index. No need to delete from archive: retire.").
+            #
+            # `present_in_corpus` stays TRUE because it is a statement about the
+            # filesystem and the file is still there. Lying about it would break
+            # `stage6_ship.py`, which diffs `product_sha256` against the archive's own
+            # index copy to decide what to send -- a station that vanished from the index
+            # while its bytes sat in the archive would read as permanent drift on every
+            # future sync. The exclusion is carried by `status` and `not_earth`, and the
+            # corpus TOTALS in `do_reduce` are what actually drop it.
+            row["status"] = "retired_not_earth"
 
         row["days_any"] = int(anyd.sum())
         row["days_Z"] = int(un["Z"].sum())
@@ -527,7 +539,11 @@ def do_reduce(a):
     st.to_parquet(stp, index=False)
     dy.to_parquet(dyp, index=False)
 
-    held = st[st.present_in_corpus]
+    # THE CORPUS IS WHAT IS ON DISK **AND ON THIS PLANET**. `on_disk` keeps the filesystem
+    # statement for anything that has to reason about files (the ship/verify path); `held`
+    # is the science corpus and every total below is computed from it.
+    on_disk = st[st.present_in_corpus]
+    held = st[st.present_in_corpus & ~st.not_earth]
     man = {
         "index_schema": INDEX_SCHEMA,
         "built_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -552,9 +568,16 @@ def do_reduce(a):
             "days_Z": int(held.days_Z.sum()),
             "days_3c": int(held.days_3c.sum()),
             "no_vertical": int((held.has_vertical == False).sum()),  # noqa: E712
+            # Retired, not deleted: these files are still on disk and still in the atos
+            # archive. They are simply not part of the corpus any more.
+            "products_on_disk": int(on_disk.shape[0]),
             "not_earth_in_manifest": int(st.not_earth.sum()),
-            "not_earth_held_as_products": int(held.not_earth.sum()),
-            "not_earth_days_Z": int(held.days_Z[held.not_earth].sum()),
+            "not_earth_retired_products": int(on_disk.not_earth.sum()),
+            "not_earth_days_Z_excluded": int(on_disk.days_Z[on_disk.not_earth].sum()),
+            "not_earth_bytes_on_disk": int(
+                on_disk.product_bytes[on_disk.not_earth].clip(lower=0).sum()),
+            "not_earth_sites": ";".join(sorted(
+                set(st.not_earth_site[st.not_earth]) - {""})),
             "r22_collisions": int(held.r22_collision.sum()),
             "coverage_derived": int(held.coverage_derived.sum()),
             "hardlinked_sources": int(held.hardlinked_sources.sum()),

@@ -137,17 +137,30 @@ index it, ship it, retire the old archive.
 
 ---
 
-## The corpus, as it stands
+## The corpus, as it stands — **updated 2026-12-07, index schema 2**
 
 | | |
 |---|---|
-| consolidated products | **1,712** stations, 2.05 TiB |
-| channel-days | 7,250,261 |
-| station-days, 3-component (`days_3c`) | **1,725,724** ← quote this |
-| station-days, vertical (`days_Z`) | 1,788,040 |
+| consolidated products **in the corpus** | **1,709** stations |
+| consolidated products **on disk / in the atos archive** | 1,712, 2.05 TiB |
+| channel-days | **7,231,163** |
+| station-days, 3-component (`days_3c`) | **1,720,710** ← quote this |
+| station-days, vertical (`days_Z`) | **1,782,660** |
+| stations with a vertical day (the pair population) | **1,494** |
 | stations with no vertical day | 215 |
 | R-22 location collisions | 210 |
 | retired (will not be retried) | 218 |
+| **retired as NOT ON EARTH** | **3** (Apollo 12/14/16), 5,380 days, 5.99 GB |
+
+**The difference between 1,709 and 1,712 is the Moon.** Three Apollo ALSEP lunar
+seismometers were held as products until 2026-12-07; they are now `status =
+retired_not_earth`, excluded from every total above, and **not deleted** — the bytes are
+still on disk and still in the atos archive (PI, 2026-12-07). `present_in_corpus` stays
+true for them because it is a statement about the filesystem; the exclusion is carried by
+`not_earth`. See `stage_7_pair_job_index.md` ROUND 6 and `not_earth.py`.
+
+The previous figures (1,712 / 7,250,261 / 1,725,724 / 1,788,040) were correct for the
+corpus as then defined and differ only by those three stations.
 
 Do **not** quote the older figures 2,330,075 / 2,762,232 / 346. Those summed one row per
 *(campaign, station)* and counted the 1,074 two-campaign stations twice — overstating the

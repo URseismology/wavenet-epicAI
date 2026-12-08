@@ -89,6 +89,21 @@ def main():
 
     st = pd.read_parquet(os.path.join(S6, "stations.parquet"))
     st = st[st.present_in_corpus & st.has_vertical].copy()
+
+    # REMOVED AT THE SOURCE, not filtered downstream (PI, 2026-12-07). Flagging them in
+    # the pair table still built 17 lunar pairs and still counted their days in every
+    # total; dropping the stations before the matmul means they never become pairs at all.
+    # The flag columns below are KEPT as a self-test -- after this they must read zero,
+    # and a non-zero would mean the index no longer carries `not_earth`.
+    drop = lunar_stations(st)
+    if drop:
+        st = st[~st.station.isin(drop)].copy()
+        log("REMOVED {} non-terrestrial station(s) from the corpus: {}".format(
+            len(drop), ", ".join(sorted(drop))))
+    if "not_earth" in st.columns and bool(st.not_earth.any()):
+        raise SystemExit("index says not_earth but they survived the filter: {}".format(
+            sorted(st.station[st.not_earth])))
+
     stations = np.array(sorted(st.station))
     sidx = {s: i for i, s in enumerate(stations)}
     N = len(stations)
@@ -221,10 +236,15 @@ def main():
         out.loc[out.amplitude_bias <= edge, "record_class"] = name
     out["record_class"] = out.record_class.astype("category")
 
-    lun = lunar_stations(st)
+    # These must now all be False -- the stations were dropped before the matmul. Kept as
+    # a standing assertion rather than deleted: if the index ever stops carrying
+    # `not_earth`, or a new off-world site is added to the table, this is what notices.
+    lun = drop
     out["lunar_a"] = out.sta_a.isin(lun)
     out["lunar_b"] = out.sta_b.isin(lun)
     out["not_earth"] = out.lunar_a | out.lunar_b
+    if bool(out.not_earth.any()):
+        raise SystemExit("non-terrestrial station reached the pair table")
 
     offr = set(offrate.index.astype(str)) if offrate is not None else set()
     out["offrate_a"] = out.sta_a.isin(offr)

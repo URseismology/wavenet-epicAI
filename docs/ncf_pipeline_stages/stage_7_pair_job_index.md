@@ -8,9 +8,13 @@ Rounds 1-3 from the Stage 6B index, Rounds 4-5 from the shards themselves — an
 they argue for is a proposal.
 
 **STATUS 2026-12-07, end of day: the three blocking PI questions are ANSWERED and the index
-build is UNBLOCKED.** See OPEN QUESTIONS, "THE THREE ANSWERS". Questions 6-8 are open and
-none of them blocks the build; **8 is a decision, not a design** — five Apollo lunar
-stations are in the locked manifest and three are held as products (ROUND 6 point 3).
+build is UNBLOCKED.** See OPEN QUESTIONS, "THE THREE ANSWERS".
+
+**THE CORPUS CHANGED on 2026-12-07** — three Apollo lunar stations were removed from the
+index (retained on disk). Rounds 1-5 below were computed BEFORE that and still quote
+1,497 stations / 1,119,756 possible / 282,498 pairs. The current figures are **1,494 /
+1,115,271 / 282,481**; the difference is 17 lunar pairs and nothing else, and no conclusion
+in any round changes. ROUND 6 point 3 carries the full before/after.
 
 **It is numbered 7, but it ran BEFORE Stage 5 closed.** Three of the four questions in
 Stage 5's DECISION ("the delivered pair count as a floor", "whether any maximum-separation
@@ -702,10 +706,43 @@ ROUND 6 — THE FLAGS, AND THREE STATIONS THAT ARE NOT ON EARTH (2026-12-07, PI 
        and the other was never delivered -- they are caught from the manifest position,
        which is why the check runs before the missing-product early return.
 
-     NOT REMOVED. Deleting the three products and amending the locked manifest are both
-     escalate-to-PI actions under CLAUDE.md, and Stage 0's station set is fixed by PI
-     instruction. They are FLAGGED everywhere and nothing has been deleted. What removal
-     would take is in OPEN QUESTIONS 8.
+     *** REMOVED FROM THE INDEX, RETAINED ON DISK -- PI, 2026-12-07: "Remove moon from
+     index. No need to delete from archive: retire." DONE. ***
+
+       stage6_index.py      schema 2; the three carry `status = retired_not_earth` and are
+                            excluded from every corpus total. `present_in_corpus` stays
+                            TRUE -- it is a statement about the filesystem and the file is
+                            still there. Setting it false would make them read as permanent
+                            drift on every future `stage6_ship.py plan`.
+       stage7_effective.py  drops them BEFORE the matmul, so they never become pairs at
+                            all. The flag columns are kept as a standing assertion that
+                            must now read zero, and it does: `pairs_not_earth = 0`.
+       atos archive         UNTOUCHED. All 1,712 shards still there, plus a new
+                            `RETIRED_not_earth.md` recording which three and why.
+
+     THE REBUILD WAS SURGICAL, AND THAT WAS CHECKED RATHER THAN HOPED. Comparing the new
+     index against the old field by field: the lunar rows changed and **no other row did**
+     -- including every `product_sha256`. So the 6C incremental baseline still holds and
+     `plan` still returns 0 shards to ship. (jobs 2693119 build, 2693217 reduce+diff,
+     2693345 promote+regenerate.)
+
+     THE CORPUS AFTER REMOVAL:
+
+                               before        after
+       products in corpus       1,712        **1,709**
+       products on disk         1,712          1,712   (unchanged -- retired, not deleted)
+       days_Z               1,788,040    **1,782,660**
+       days_3c              1,725,724    **1,720,710**
+       channel_days         7,250,261    **7,231,163**
+       vertical stations        1,497        **1,494**
+       pairs                  282,498      **282,481**
+       off-rate stations           24           **22**   <- the two lunar ones are gone,
+                                                            so ROUND 6 point 4's "22, not
+                                                            24" is now mechanically true
+
+     Still open as question 8: whether to also amend the LOCKED MANIFEST, which still
+     carries all five (including S11 and S15, which were never delivered). That is the same
+     operation the Mars deletion performed and it needs the same explicit approval.
 
   4. DOWNSAMPLING TO 1 Hz: THE POPULATION IS 22, NOT 24, AND THE RATES ARE EXACT RATIONALS
 
@@ -914,21 +951,19 @@ OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
      `needs_resample` flag rather than by rewriting the shards -- see ROUND 6 point 4. The
      population is 22, not 24: the other two are lunar and are question 8's problem.
 
-  8. *** NEW, AND THE ONLY ONE THAT NEEDS A DECISION RATHER THAN A DESIGN. ***
-     Five Apollo lunar stations are in the locked 1,999-station manifest and three are
-     held as products (5,380 vertical days, 5.99 GB, already shipped to atos). Mars was
-     deleted outright in September; the Moon was not. ROUND 6 point 3.
+  8. NON-TERRESTRIAL STATIONS.  **MOSTLY ANSWERED 2026-12-07** (PI: "Remove moon from
+     index. No need to delete from archive: retire."). DONE -- the three held products are
+     `retired_not_earth`, excluded from every corpus total and from the pair table, and
+     the bytes are untouched on disk and in the atos archive. ROUND 6 point 3 has the
+     before/after and the verification.
 
-     They are now FLAGGED at every layer, and nothing has been removed, because two of the
-     three steps are escalate-to-PI under CLAUDE.md. Removing them properly means:
-       a. amend the locked manifest -- Stage 0's station set is FIXED by PI instruction,
-          and this is the same operation the Mars deletion performed (2,000 -> 1,999);
-       b. delete 3 consolidated products -- "modifies or deletes primary HDF5 datasets";
-       c. rebuild the index (it is a function of the products) and run one incremental
-          sync to atos, which would ship ~0 and remove 3. Minutes, not hours.
-     Or: keep them flagged and let `not_earth` exclude them at query time, which costs
-     nothing and loses nothing. **Deleting is tidier; flagging is reversible.** The Mars
-     precedent says delete. Not mine to choose.
+     STILL OPEN, and it is small: the LOCKED MANIFEST still carries all five, including
+     XA.S11 and XA.S15, which were never delivered (retired / absent). Amending it is the
+     same operation the Mars deletion performed in September (2,000 -> 1,999) and needs
+     the same explicit approval, because Stage 0's station set is fixed by PI instruction.
+     Leaving it alone costs nothing operationally -- the index excludes them regardless --
+     but it means the manifest and the corpus disagree about five rows, and the next
+     person to count stations will have to rediscover why.
 
 ---
 

@@ -1223,11 +1223,51 @@ PURPOSE OF THIS FILE
   by PI instruction) and deleting 3 primary HDF5 products — both escalate-to-PI. Open as
   Stage 7 question 8.
 
-  *** THE INDEX ON DISK IS STILL SCHEMA 1. *** `stage6_index.py` is schema 2 in the repo
-  and PROVEN on 6 shards, but the full index has NOT been rebuilt. That is fine and was
-  deliberate — a rebuild is ~1 h of hashing and the handoff already requires one before any
-  future sync. It does not change `product_sha256`, so `stage6_ship.py plan` still returns
-  0 to ship. Rebuild when 6E or the next sync needs it, not before.
+  ── ADDENDUM 4: the Moon is OUT of the index, and still on disk ─────────────────────────
+
+  PI 2026-12-07: "Remove moon from index. No need to delete from archive: retire." DONE.
+
+  WHAT CHANGED ON DISK
+    stage6/stations.parquet, station_days.parquet, index_manifest.json   REBUILT, schema 2
+    stage6/index_archive_20261207_pre_not_earth/   the superseded schema-1 index, kept
+    stage6/index_parts_d/, index_d/, logs_idxd/    the build
+    atos:/volume1/NetBackup/wavenet_ncf_archive/RETIRED_not_earth.md   NEW
+    *** NOTHING DELETED ANYWHERE. All 1,712 shards are still on scratch and still in the
+    atos archive, including the three lunar ones. ***
+
+  THE CORPUS NOW
+                             before        after
+    products in corpus        1,712      **1,709**
+    products on disk          1,712        1,712   (unchanged)
+    days_Z                1,788,040  **1,782,660**
+    days_3c               1,725,724  **1,720,710**
+    channel_days          7,250,261  **7,231,163**
+    vertical stations         1,497      **1,494**
+    pairs                   282,481  (was 282,498)
+    off-rate stations            24         **22**
+
+  HOW IT IS EXPRESSED, and the one decision inside it. The three carry
+  `status = retired_not_earth` and are dropped from every total in `do_reduce`.
+  **`present_in_corpus` stays TRUE**, because it is a statement about the filesystem and
+  the file is still there -- setting it false would make them read as permanent drift on
+  every future `stage6_ship.py plan`. `stage7_effective.py` drops them BEFORE the matmul so
+  they never become pairs; its flag columns are kept as a standing assertion that must read
+  zero, and `pairs_not_earth = 0`.
+
+  THE REBUILD WAS SURGICAL, AND IT WAS CHECKED. Old vs new index compared field by field:
+  the lunar rows changed and **no other row did**, including every `product_sha256`. The 6C
+  incremental baseline therefore still holds. Jobs 2693119 (build, 48 tasks, hash cache
+  seeded from `index_parts_c` so 2 TB was not re-hashed), 2693217 (reduce + diff), 2693345
+  (promote + regenerate pairs and the Stage 5 ladder). All COMPLETED on BH3 `standard` --
+  a production index rebuild, not a test, so it belongs there and not on `debug`.
+
+  STILL OPEN: the LOCKED MANIFEST still lists all five Apollo stations, including S11 and
+  S15 which were never delivered. Amending it is the same operation the Mars deletion
+  performed (2,000 -> 1,999) and needs the same explicit approval. Stage 7 question 8.
+
+  ALSO STILL OPEN: the atos archive's own `index/` copy is the schema-1 one shipped with
+  release 20261207_v1. `RETIRED_not_earth.md` says so. Commit the schema-2 index with the
+  next sync.
 
   STILL RUNNING AFTER ALL THREE ADDENDA: unchanged -- the same 13 `sweep_r1dec_pk` on
   legacy BH and the held `sweep_cron`. Jobs 31682476, 31682493, 31682712, 31682723,

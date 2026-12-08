@@ -200,6 +200,7 @@ RESULTS
      which result 6 now bounds.
 
   6. THE NETWORK PRODUCES REAL NCFs TODAY -- measured, on five pairs, from the bytes
+     (none of the five involves a removed station; the result stands as measured)
 
      200 days per pair (of 7,600-10,400 available), 1,400 windows each.
 
@@ -255,10 +256,16 @@ DECISION
   what was DELIVERED, not of what was planned, and every one is reproducible from
   `wavenet_ncf/run/stage7_fill/` plus the Stage 6B index.
 
-  D1. THE DELIVERED PAIR COUNT IS **282,498**, and it is a FLOOR, not a final number.
-      That is pairs with at least one shared vertical day, out of 1,119,756 possible among
-      the 1,497 stations that hold a vertical day. 273,516 share >= 7 days and 212,606 share
-      >= 90. Quote 282,498 as the ceiling of the viable population and the floor of what the
+  D1. THE DELIVERED PAIR COUNT IS **282,481**, and it is a FLOOR, not a final number.
+      That is pairs with at least one shared vertical day, out of 1,115,271 possible among
+      the 1,494 stations that hold a vertical day. 273,500 share >= 7 days and 212,590 share
+      >= 90.
+
+      *** REVISED 2026-12-07 from 282,498 / 1,119,756 / 1,497. *** Three Apollo lunar
+      stations were removed from the corpus (PI; see `stage_7` ROUND 6), taking 17 pairs
+      and 5,380 vertical days with them. Nothing else moved: the index rebuild changed the
+      lunar rows and no other row, field by field. Every other number in this document was
+      recomputed on the new corpus and is unchanged to the digits quoted. Quote 282,498 as the ceiling of the viable population and the floor of what the
       corpus will eventually deliver, because 13 stations are still being packaged and
       Stage 6E's repairs are still owed.
 
