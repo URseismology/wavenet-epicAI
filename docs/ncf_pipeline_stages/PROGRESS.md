@@ -1,5 +1,22 @@
 # Global Ambient-Noise Waveform Acquisition Pipeline — Progress
 
+> [!WARNING]
+> **THIS FILE IS STALE FOR STATUS. Read
+> [`PIPELINE_STAGES_OVERVIEW.md`](PIPELINE_STAGES_OVERVIEW.md) instead.**
+>
+> The checklist below has not been updated since **2026-09-29** while the production
+> campaign ran for three more months. It stops at Stage 5, still shows Stages 2–4 as "in
+> progress" when all three ran at scale, and does not know Stages 6 or 7 exist. Its
+> "Stage 5 — Cross-Correlation (not started)" row is a phantom: that number was taken by
+> `stage_5_delivered_network_coverage.md`, and the cross-correlation work is **Stages 7
+> and 8** (overview, "Adding a new stage", PI 2026-12-07).
+>
+> As of 2026-12-08: Stage 5 CLOSED, Stage 6 is 6A–6D done / 6E pending, **Stage 7's pair
+> job index is BUILT**, Stage 8 not started.
+>
+> What is still worth reading here is the *rationale* below — the deployment strategy and
+> the per-stage design notes. Not the checklist.
+
 At-a-glance checklist for the pipeline that gets a global, spatially-even set of station
 waveforms from EarthScope into a packaged, preprocessed form ready for cross-correlation
 (NCF) computation. Detailed experiment logs are in the per-stage docs linked below.

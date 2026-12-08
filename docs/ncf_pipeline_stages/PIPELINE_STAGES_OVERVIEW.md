@@ -24,8 +24,8 @@ it.
 | 4 | Packaging | **RAN AT SCALE; doc stale, decision never recorded** | `hdf5_schema.md`, `CAMPAIGN_ISSUES.md` |
 | 5 | Delivered network coverage | **CLOSED 2026-12-07** — DECISION filled, D1–D6; awaiting PI review only | `stage_5_delivered_network_coverage.md` |
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
-| 7 | Pair job index & correlation scheduling | **UNBLOCKED 2026-12-07** — researched through ROUND 5, PI answered Q1–Q3; index still NOT built | `stage_7_pair_job_index.md` |
-| 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for. Stage 5 no longer gates it | — |
+| 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** — both tables exist, rebuild to identical file hashes, reconcile against the corpus | `stage_7_pair_job_index.md` ROUND 7 |
+| 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for. Stage 5 no longer gates it; Stage 7 no longer does either | — |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
 It still shows Stages 2–4 as "in progress" and Stage 5 as "Cross-Correlation — not started".
@@ -197,25 +197,45 @@ measured on 2026-12-07 and the DECISION is now filled.
 | whether a maximum-separation limit is needed | **no** — long paths are what light the oceans and poles; an 18,348 km pair returns clean Rayleigh |
 | what grid resolution the data supports | **~450 km at 25 s period**, scaling as sqrt(period); Fresnel-limited, not coverage-limited |
 
-**Stage 5 no longer gates Stage 8.** The correlation production run is now gated on Stage 7's
-index, which is gated on three PI answers (windows per day, minimum fill, pre-patch clocks).
+**Stage 5 no longer gates Stage 8.** Neither does Stage 7 as of 2026-12-08: the three PI
+answers (windows per day, minimum fill, pre-patch clocks) came in on 2026-12-07 and the
+index was built the next day. Nothing now stands between the corpus and the correlation run.
 
 ### The two new stages
 
-- **Stage 7 — pair job index and correlation scheduling.** Research DONE through ROUND 5
-  (`stage_7_pair_job_index.md`); **nothing built**. Algorithm fixed as FastMSPEC, iteration
-  day-major, ranking by time-to-completeness only. ROUND 5 added the corpus-wide `fill`
-  column and `shared_days_effective`, and withdrew two of Round 4's conclusions: sampling
-  rate is NOT uniform (24 vertical stations off 1.0 Hz), and the fill dilution biases stack
-  AMPLITUDE by 5.0% rather than costing SNR.
-  **PI answered all three blockers on 2026-12-07** — 7 windows/day at 6 h with 50% overlap;
-  no build-time fill gate, instead an `amplitude_bias` column plus a per-theta filter (and
-  Stage 8 must write `coh_num_effective` beside `coh_num`); and there are no pre-patch
-  clocks in the corpus at all (0 of 2,826 source shards). **The build is unblocked and has
-  not been started.** Two non-blocking questions remain: channel-level keying, and the 24
-  off-rate stations.
-- **Stage 8 — NCF production run.** Not written. Starts after 7 is built. Stage 5 is closed
-  and no longer gates it.
+- **Stage 7 — pair job index and correlation scheduling. BUILT 2026-12-08.** Research ran
+  through ROUND 6 (`stage_7_pair_job_index.md`); ROUND 7 is the build. Algorithm FastMSPEC,
+  iteration day-major, ranking by time-to-completeness only.
+
+  | | |
+  |---|---|
+  | `pairs.parquet` | 282,481 rows, 40 columns — one row per pair with ≥1 shared vertical day |
+  | `day_jobs.parquet` | 1,782,295 rows — one row per (day, station); **this is the scheduler's work list** |
+  | where | `/scratch/tolugboj_lab/wavenet_ncf/run/stage7_index/current/` |
+  | cost | **20.1 s**, 4 cores / 64 GB, BH3 `standard`, no HDF5 file opened |
+
+  Built at **≥1 shared day with every floor a query filter**, so no later change of
+  algorithm or threshold forces a rebuild. Same contract as the 6B index: a function of the
+  products, **authoritative for nothing**, rebuild rather than patch. Two independent builds
+  produce identical *file* sha256, not merely identical content digests, and the four
+  corpus figures (1,709 / 1,494 / 282,481 / 1,782,660) are recovered from the tables.
+  The check that is real evidence: pair-days counted day-major (a grid walk) and
+  pair-major (a matrix product) both give **151,456,025**.
+
+  Three things the build found that the research had not: the research fill table could not
+  distinguish "never scanned" from "scanned and empty" (they are all 4,331 genuinely empty);
+  Round 2A's "52.2% of pairs finished by one task" was measured on an equal-**day**
+  partition whose load spread is **323%**, and the equal-**pair-day** partition it
+  recommended in the same paragraph trades contiguity for balance; and FastMSPEC's hoisted
+  per-station multitaper transform is **bitwise identical** to the inline one, 34x faster
+  at only six stations.
+
+  Still open and non-blocking: channel-level keying (Q6) and the Apollo rows in the locked
+  manifest (Q8).
+- **Stage 8 — NCF production run.** Not written. Nothing gates it any more: Stage 5 is
+  closed and Stage 7's index is built. Its requirements are recorded machine-readably in
+  `stage7_manifest.json` under `stage8_requirements` — `coh_num_effective` beside `coh_num`,
+  resample-on-read, a dt tolerance, and a fixed reduction order.
 
 The convention for a new stage: one `stage_N_<topic>.md` with HYPOTHESIS / SETUP / WHAT WAS
 TRIED / RESULTS / DECISION / OPEN QUESTIONS FOR PI, a row in `PROGRESS.md`, and an exit

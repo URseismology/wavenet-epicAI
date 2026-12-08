@@ -981,6 +981,219 @@ PURPOSE OF THIS FILE
 
 ───────────────────────────────────────────────────────────────
 
+## STAGE 7 — PAIR JOB INDEX — done — 2026-12-08
+
+  Not a Stage 6 sub-stage, but written here because §5 is the protocol every stage ends
+  with and the next session reads this file first. **Stage 6 itself did not move**: 6E has
+  not started, and nothing in the atos archive or the 6B index was touched.
+
+  WHAT CHANGED ON DISK
+    /scratch/tolugboj_lab/wavenet_ncf/run/stage7_index/     <- ALL of it, nothing in production
+        current/pairs.parquet        282,481 rows, 40 cols, 20,442,370 B
+                                     sha256 32c597961a96c59d4258b5861b5995a6b31f1f1761…
+        current/day_jobs.parquet   1,782,295 rows,  9 cols,  3,082,051 B
+                                     sha256 3dfced3f33a8663d0cc091f9af66186266660ab48ef…
+        current/stage7_manifest.json totals, digests, chunk boundaries, STAGE 8's requirements
+        index_a/, index_b/           the two independent determinism passes
+        chunk_sweep.json             the partition sweep (ROUND 7 point 5)
+        mtm_hoist_verification.json  the FastMSPEC hoist test (ROUND 7 point 7)
+    repo: src/wavenet_pipeline/00_waveform_acquisition/production/
+        stage7_index.py       NEW -- builds both tables
+        stage7_compare.py     NEW -- determinism + reconciliation, exits non-zero
+        stage7_mtm_verify.py  NEW -- the Round 3 hoist test, known-good AND known-bad
+        stage7_chunksweep.py  NEW -- equal-days vs equal-pair-days, measured
+        stage7_index.slurm, stage7_mtm.slurm   NEW
+    docs: stage_7_pair_job_index.md   ROUND 7 added; header + PROPOSED DESIGN marked built
+          PIPELINE_STAGES_OVERVIEW.md status table and Stage 7/8 sections rewritten
+          CLAUDE.md                   the `debug` isolation RELEASED, see below
+
+    *** NOTHING DELETED, NOTHING SHIPPED, NO PRODUCTION ROOT WRITTEN. *** preflight
+    `kind=test` passed with ZERO crossings on the build (`test_outside_production`,
+    `bounded_window`, `environment.squeue`, `environment.h5py`).
+
+  WHAT WAS MEASURED, AND HOW
+    build cost        **20.1 s**, 4 cores / 64 GB, BH3 `standard`, no HDF5 file opened.
+                      An earlier 96 GB ask sat PD (Resources) for memory it never used;
+                      resized to match `s6reduce.slurm`, which walks a bigger digest.
+    determinism       two independent builds (jobs 2696870, 2696871) agree on the
+                      **file sha256 and byte count** of both tables, not merely on the
+                      content digest. `stage7_compare.py`: 24 checks, 0 failed.
+    reconciliation    1,709 products · 1,494 vertical stations · 282,481 pairs ·
+                      days_Z 1,782,660, all recovered FROM THE TABLES. The real evidence
+                      is **pair-days = 151,456,025 by two independent routes** -- a
+                      matrix product and an ascending walk of the day grid. Set membership
+                      asserted both ways: 0 pairs active-but-absent, 0 table-but-inactive.
+                      day_jobs 1,782,295 rows + 365 station-days on days with <2 active
+                      = 1,782,660.
+    promoted, then    `pairs_effective.parquet` was PROMOTED rather than recomputed, then
+    checked           checked against a fresh `C = B @ B.T` on all 282,481 rows. Agreed
+                      exactly. Promoting a file is trusting one (principle A).
+    fill: a real      the research table initialised fill to ZERO, so "never scanned" and
+    distinction       "scanned and empty" were one value. Rebuilt with NaN: **0 unmeasured,
+                      4,331 measured exactly zero**, and `fill_known` is True on all
+                      1,782,295 job rows. ROUND 5 point 2 survives the lunar removal.
+    partition         equal-DAY chunks (what Round 2A actually measured) have a **323%
+                      load spread** at T=24 -- one task 20.4M pair-days, another 1,841.
+                      Equal-PAIR-DAY chunks hold it to 0.54% and cost contiguity: 34.6%
+                      of pairs finish in one chunk, not 52.2%. At MATCHED cost equal
+                      pair-days still wins: T=12 gives a 1.6x shorter longest task for the
+                      same partial memory. Built at T=24; `stage7_chunksweep.py` job
+                      2697155 recomputes any other T without a rebuild.
+    hoist             FastMSPEC's per-station multitaper transform, hoisted out of the
+                      pair loop, is **BITWISE IDENTICAL** to the inline one -- worst
+                      relative L2 0.000e+00 over 15 pairs, against a ~1e-15 bar. 34x
+                      faster at six stations (189.7 s -> 5.5 s). The test also REJECTS a
+                      1e-9 perturbation (rule 14). **r = 14 transition tapers, K = 36** at
+                      N = 21,601 -- the number Round 3 asked for and did not have; the
+                      densest day's working set is 4.4 GB. Job 2694687.
+    corpus facts      corpus spans 1972-06-29 .. 2026-11-29; 18,271 of 20,787 days carry a
+                      job; active stations mean 97.6 / median 72 / max 262 (2014-12-01,
+                      34,191 pairs = C(262,2)). **SR.MAIO is the one vertical station with
+                      no partner at all** -- 90 days in 1975-76, when fewer than ten
+                      stations were ever concurrent. Broadband 1,462 of 1,494 (97.9%);
+                      Round 4's "7 MH-only" is now 4, and the three that left are the
+                      Apollo stations (ALSEP long-period is the MH band).
+
+  WHAT WAS DECIDED, AND BY WHOM
+    PI 2026-12-07   the three answers this build implements: 7 windows/day at 6 h with 50%
+                    overlap; no build-time fill gate (track `amplitude_bias`, filter by
+                    `shared_days_ge_<theta>`); pre-patch clocks do not arise.
+    this session    built at T=24 and shipped the partition WITH the table, because
+                    `n_chunks_spanned` is the one column that is relative to a partition.
+                    Partial memory is not the binding constraint it was assumed to be:
+                    78.9 GB over 24 tasks is 3.3 GB per task.
+    this session    **the clause-T2 `debug` isolation is RELEASED.** The PI's 2026-12-07
+                    instruction to prefer legacy BlueHive's `debug` named its own release
+                    condition. Checked before submitting: `bhd0090 idle up 0/56/0/56`, no
+                    drain reason, two readings. CLAUDE.md updated. This is the condition
+                    firing as designed, not an override.
+    NOT decided     the three items for the PI below. No default was picked for any.
+
+  WHAT IS STILL RUNNING, AND WHERE   (live_jobs.py, both clusters AND both login-node
+                                      process tables, re-run at the end of this session,
+                                      exit 1)
+    legacy BH   13 x `sweep_r1dec_pk`, 3d08h to 6d16h elapsed of a 15-DAY walltime, on
+                bhd0048 / bhd0055. Progressing, not stuck; they still append to 13
+                consolidated stations, so staleness stays non-zero.
+                  job 31674197_700   sweep_r1dec_pk   R   3-08:32:31  bhd0055
+                  job 31670651_*     sweep_r1dec_pk   R   4-05:51:4x  bhd0048/0055  (x11)
+                  job 31656505_660   sweep_r1dec_pk   R   6-16:54:01  bhd0055
+    legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- **STILL HELD.** The release gate's
+                three conditions are unchanged and unmet. Not released.
+    BlueHive3   NOTHING. Every job this session submitted has ended: 2694686 (cancelled,
+                oversized), 2694687, 2696870, 2696871, 2697155 all COMPLETED.
+    NOWHERE     the detached login-node inspector remains stopped (`state/STOP`). Left
+                stopped, as instructed. Both login-node process tables were readable on
+                every check, so "nothing detached" is a verdict and not an assumption.
+
+  WHAT IS STILL OPEN
+    THREE ITEMS FOR THE PI, none acted on -- see the block after this one.
+    Q6  key the pair index on (station, CHANNEL)? Unchanged and still cheap: one line in
+        the matmul. 2.87% corpus-wide; CH.SLE claims 14,445 vertical days against a real
+        7,917. It gets expensive once Stage 8 has quoted the optimistic figure.
+    6E  deferred repairs (D-3 R-19 units, D-4 R-22 location collisions, D-5 no-vertical
+        recovery, D-6 zero-byte downloads). Not started.
+    Tier-2 scratch purge (113 stations, 2,899 GB) stays HELD until their repairs are done.
+    The 13 stale stations still need one incremental sync once the packagers drain --
+    ~13 files, not 2 TB. Rebuild the index immediately before that sync.
+
+  EXIT CONDITION
+    $ python3 stage7_compare.py --a index_a --b index_b
+      pairs_file_sha256                              PASS
+      day_jobs_file_sha256                           PASS
+      pair-days: day-major == pair-major             PASS   151,456,025 vs 151,456,025
+      products 1709 / vertical 1494 / pairs 282481 / days_Z 1782660   all PASS
+      24 checks, 0 failed
+      COMPARE_RC=0
+    $ stage7_mtm_verify.py            -> "verdict": "PASS", worst_rel_l2 0.0,
+                                         bitwise_identical_pairs 15 of 15,
+                                         known_bad 5 of 5 rejected
+    $ sacct 2696870,2696871,2694687,2697155   -> COMPLETED
+
+  NEXT STAGE ENTRY (STAGE 8)
+    * **Do not start Stage 8 from this block alone.** Read `stage_7_pair_job_index.md`
+      ROUND 7 and the `stage8_requirements` object inside `stage7_manifest.json`, which is
+      machine-readable and sits beside the two tables the engine opens. That placement is
+      clause T5 on purpose: a requirement recorded only in a document is not a requirement
+      the system takes.
+    * FOUR THINGS STAGE 8 IS BOUND TO, all recorded in that object:
+        - write `coh_num_effective` beside FastMSPEC's raw `coh_num`. Two integers per
+          pair. `day_jobs.parquet` carries `fill` per (day, station) so nothing reopens a
+          shard to compute it.
+        - resample the 22 off-rate stations ON READ via `needs_resample`. Do NOT rewrite
+          the shards -- that would put a lossy transform into the only copy (principle C).
+        - give the 4 stations off by <=20 ppm a dt TOLERANCE, not a resample.
+        - fix the day order within a chunk and the chunk order in the merge. Both are
+          already determined by the tables: `day_jobs` is sorted by (day_index, station)
+          and `chunk` is a pure function of the corpus.
+    * The hoist is verified and may be used. It is bitwise identical, not merely within
+      tolerance, and the verification is re-runnable in ~5 minutes on `debug`.
+    * `not_earth.py` is the single definition of non-terrestrial stations. Import it.
+      Never write a second list -- that is exactly how the Moon survived the Mars fix.
+    * The tables are research output under `run/`. They are NOT in the 6B index and NOT in
+      the atos archive. Putting them there is an index-schema change and a rebuild, not a
+      copy, and the archive index must be rebuilt before the next sync regardless.
+    * Rebuild rather than trust: both tables regenerate in 20 s. Once the 13 legacy
+      packagers drain and those stations re-merge, rebuild the 6B index and then these.
+
+  ┌─────────────────────────────────────────────────────────────────────────────────┐
+  │ FOR THE PI — THREE DECISIONS, SURFACED NOT TAKEN. 2026-12-08.                    │
+  │ None of these blocks Stage 8. All three get more expensive the longer they wait. │
+  └─────────────────────────────────────────────────────────────────────────────────┘
+
+  1. THE LOCKED MANIFEST STILL LISTS FIVE APOLLO STATIONS, TWO OF WHICH NEVER EXISTED HERE.
+
+     The index is clean: the three delivered lunar products are `retired_not_earth`,
+     excluded from every total, and absent from the pair table (`pairs_not_earth = 0`,
+     re-asserted by this build). The bytes are untouched on disk and on atos.
+
+     But `fps_stations.csv`'s 1,999 rows still carry XA.S11, XA.S12, XA.S14, XA.S15 and
+     XA.S16, and **XA.S11 and XA.S15 were never delivered at all** (retired / absent).
+     Amending it is the SAME operation the Mars deletion performed in September -- that
+     single `DELETED,693,XB.ELYH0,,,,InSight lander on Mars` is what took the manifest from
+     2,000 to 1,999 -- and Stage 0's station set is FIXED by PI instruction, so it needs
+     the same explicit approval.
+
+     THE COST OF LEAVING IT: nothing operational. The index excludes them regardless. What
+     it costs is that the manifest and the corpus disagree about five rows, and the next
+     person to count stations rediscovers why from scratch. Stage 7 question 8.
+
+  2. THE ATOS ARCHIVE'S `index/` COPY IS STILL SCHEMA 1.
+
+     It shipped with release `20261207_v1`, which predates the schema-2 rebuild that added
+     `not_earth` / `not_earth_site`. `RETIRED_not_earth.md` beside it says so. The schema-2
+     index should be committed with the next sync -- which is already owed anyway, for the
+     13 stale stations once the legacy packagers drain.
+
+     Do NOT hand-edit `index/stations.parquet` inside the archive. It is the baseline that
+     makes incremental syncs possible: `plan` diffs `product_sha256` against it, and a
+     hand-edit makes every later plan unreliable in a way nothing would catch. Rebuild the
+     index, then `commit` it (6C's own next-stage note).
+
+  3. *** SHOULD THE PAIR INDEX KEY ON (station, CHANNEL)? CHEAPEST NOW, DEAREST AFTER
+     STAGE 8 HAS QUOTED THE OPTIMISTIC FIGURE. *** Stage 7 question 6.
+
+     Every shared-day count in the built table unions a station's vertical channels, and a
+     correlation reads ONE of them. Corpus-wide that is 2.87% -- 51,337 station-days over
+     195 stations -- and it is very unevenly spread:
+
+       days_Z, union of a station's Z channels     1,788,040   (1,782,660 post-lunar)
+       days_Z, best single channel                 1,736,703
+       CH.SLE claims                                  14,445
+       CH.SLE's best single channel holds              7,917
+
+     CH.SLE is one of this stage's own named test pairs, cited as "longest overlap in the
+     corpus". **It is one line in the matmul.** The build already reduces fill per
+     (station, day) by taking the BEST vertical channel, so half the machinery is there;
+     what is not there is keying the presence matrix the same way.
+
+     THE REASON IT IS URGENT-ISH RATHER THAN URGENT: it changes `shared_days_Z` downward by
+     ~2.9%, so every figure Stage 8 publishes before the change would need restating after
+     it. `PIPELINE_STAGES_OVERVIEW.md` and STAGE6_HANDOFF §3 D-10(b) already carry the
+     caveat; nobody reads a caveat out of a number they have already quoted.
+
+───────────────────────────────────────────────────────────────
+
 ## STAGE 5 CLOSURE + CORPUS-WIDE FILL SCAN — done — 2026-12-07
 
   Not a Stage 6 sub-stage, but written here because §5 is the protocol every stage ends

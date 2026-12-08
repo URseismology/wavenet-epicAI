@@ -2,13 +2,18 @@
 STAGE 7 — PAIR JOB INDEX AND CORRELATION SCHEDULING
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-**This is RESEARCH and a DESIGN, not a result.** PI direction 2026-12-07: research and
-plan before implementation. **Nothing here is built.** The measurements below are real —
-Rounds 1-3 from the Stage 6B index, Rounds 4-5 from the shards themselves — and the design
-they argue for is a proposal.
+**STATUS 2026-12-08: THE INDEX IS BUILT.** `pairs.parquet` (282,481 rows) and
+`day_jobs.parquet` (1,782,295 rows) exist, rebuild to identical file hashes, and reconcile
+against the corpus. See **ROUND 7 — THE BUILD** at the end of this document, which is the
+result; everything before it is the research and the design that argued for it.
 
-**STATUS 2026-12-07, end of day: the three blocking PI questions are ANSWERED and the index
-build is UNBLOCKED.** See OPEN QUESTIONS, "THE THREE ANSWERS".
+Rounds 1-6 were **RESEARCH and a DESIGN, not a result** (PI direction 2026-12-07: research
+and plan before implementation). They are kept as written. The measurements in them are
+real — Rounds 1-3 from the Stage 6B index, Rounds 4-6 from the shards themselves — and
+ROUND 7 says which of their conclusions the build confirmed and which it corrected.
+
+**The three blocking PI questions were ANSWERED 2026-12-07.** See OPEN QUESTIONS, "THE
+THREE ANSWERS".
 
 **THE CORPUS CHANGED on 2026-12-07** — three Apollo lunar stations were removed from the
 index (retained on disk). Rounds 1-5 below were computed BEFORE that and still quote
@@ -775,7 +780,9 @@ ROUND 6 — THE FLAGS, AND THREE STATIONS THAT ARE NOT ON EARTH (2026-12-07, PI 
 
 ---
 
-PROPOSED DESIGN
+PROPOSED DESIGN     *** BUILT 2026-12-08 AS SPECIFIED. See ROUND 7 for the result. ***
+                    Row counts below predate the lunar removal: `pairs.parquet` is
+                    282,481 rows, not 282,498. Nothing else in this section changed.
 
   TWO TABLES, BOTH DERIVED, BOTH REBUILDABLE, AUTHORITATIVE FOR NOTHING — same contract as
   the Stage 6B index, for the same reason: anything that can drift from the shards must be
@@ -976,3 +983,191 @@ WHAT THIS STAGE WOULD COST TO BUILD
 
   Prerequisite: none. Stage 6C/6D can proceed in parallel; this reads the index, not the
   archive.
+
+  >> MEASURED: **20.1 seconds**, 4 cores / 64 GB, BH3 `standard`, no HDF5 file opened.
+  >> The estimate was right for the right reason — the arithmetic is one matrix product
+  >> and one walk of the day grid.
+
+---
+
+ROUND 7 — THE BUILD (2026-12-08). THIS IS THE RESULT; EVERYTHING ABOVE IS THE DESIGN.
+
+  `stage7_index.py`, jobs 2696870 (pass a) and 2696871 (pass b), BH3 `standard`, 20.1 s
+  each. Output under `/scratch/tolugboj_lab/wavenet_ncf/run/stage7_index/`:
+  `index_a/`, `index_b/` (the two determinism passes) and `current/` (the promoted copy,
+  byte-identical to `index_a`).
+
+  SAME CONTRACT AS THE 6B INDEX: **authoritative for nothing.** Both tables are a function
+  of `stations.parquet` + `station_days.parquet` + the corpus-wide fill scan. Rebuild
+  them; never patch them.
+
+  1. THE TWO TABLES
+
+     pairs.parquet       282,481 rows · 40 columns · 20,442,370 B
+                         sha256 32c597961a96c59d4258b5861b5995a6b31f1f17611386839df703d65a2d8d37
+     day_jobs.parquet  1,782,295 rows ·  9 columns ·  3,082,051 B
+                         sha256 3dfced3f33a8663d0cc091f9af66186266660ab48efab42aea962ca08ebf9cf3
+     stage7_manifest.json   totals, digests, chunk boundaries, and STAGE 8's requirements
+
+     `pairs.parquet` PROMOTES `pairs_effective.parquet` rather than recomputing it — the
+     matmul counts, the effective counts, the seven `shared_days_ge_<theta>` filter
+     columns, `amplitude_bias`, `record_class`, `needs_resample` — and then CHECKS it: a
+     fresh `C = B @ B.T` must agree with the promoted `shared_days_Z` on every one of the
+     282,481 rows, and the promoted pair SET must equal "ever concurrent" exactly. It does.
+     Promoting a file is trusting one, and principle A says check it.
+
+     NEW in the build: `pair_id` (the dense integer address of the pair's slot in the one
+     contiguous stack array, Round 2A), `az_ab`/`baz_ba`, `deg_a`/`deg_b`,
+     `broadband_a`/`broadband_b`, `patch_level_a`/`patch_level_b`,
+     `first_shared_day`/`last_shared_day` + their dates, `n_chunks_spanned`,
+     `finished_in_one_chunk`.
+
+  2. DETERMINISM — THE 6B BAR, AND IT CLEARS IT ON THE STRONGER READING
+
+     Two independent builds agree not merely on the content digest but on the **file
+     sha256 and the byte count** of both tables. 24 checks, 0 failed
+     (`stage7_compare.py`, `COMPARE_RC=0`).
+
+  3. RECONCILIATION — THE FOUR NUMBERS THE PIPELINE QUOTES, RECOVERED FROM THE TABLES
+
+       products in corpus       1,709       from stations.parquet
+       vertical stations        1,494       the pair population
+       pairs                  282,481
+       days_Z               1,782,660
+       pair-days          151,456,025       <- THE ONE THAT IS REAL EVIDENCE
+
+     The last one is the check worth having. `sum_pairs shared_days_Z` and
+     `sum_days C(n_active, 2)` are computed by completely different routes — a matrix
+     product and an ascending walk of the day grid — and they agree exactly. The day walk
+     also asserts set membership in both directions: every pair active on some day is in
+     the table (0 missing) and every table pair is active on some day (0 extra).
+
+     day_jobs rows 1,782,295 + **365** station-days that fall on a day with fewer than two
+     active stations = 1,782,660. Those 365 are not jobs and are correctly absent.
+
+  4. *** A DAY WITH NO FILL ROW AND A DAY MEASURED AS EMPTY ARE DIFFERENT THINGS, AND THE
+     RESEARCH TABLE COULD NOT TELL THEM APART. ***
+
+     `stage7_effective.py` initialised its fill matrix to ZERO, so "not scanned" and
+     "scanned and empty" were the same value, and its
+     `index_present_days_without_fill_row = 4,331` reported both. Built with NaN for
+     unmeasured instead:
+
+       present vertical station-days, UNMEASURED              0
+       present vertical station-days, measured EXACTLY ZERO   4,331
+
+     So the 4,331 are all genuinely empty days, not gaps in the scan — ROUND 5 point 2's
+     conclusion survives the lunar removal intact. `day_jobs.parquet` carries `fill_known`
+     so no consumer is ever told "0% full" when the honest answer is "never scanned", and
+     `fill_known` is True on every one of its 1,782,295 rows.
+
+  5. *** ROUND 2A's "52.2% FINISHED BY ONE TASK" WAS MEASURED ON A PARTITION IT THEN TOLD
+     US NOT TO USE. BALANCING THE LOAD COSTS CONTIGUITY. ***
+
+     Round 2A measured pairs-finished-by-one-task on chunks of equal DAY COUNT, and in the
+     same paragraph refined the scheme to equal PAIR-DAYS because the corpus is near-empty
+     before 1990 and dense 2005-2025. Both are right; nobody noticed they pull against
+     each other. Equal pair-days makes the dense era's chunks only a few hundred days
+     wide, so a long-lived pair crosses more boundaries.
+
+     Measured on the built index (`stage7_chunksweep.py`, job 2697155, BH3 `debug`):
+
+       scheme            T   min pair-d   max pair-d   spread%  1-chunk%  merge   partials
+       equal-pair-days   6   25,232,932   25,254,657      0.09      65.5   97,370   38.4 GB
+       equal-pair-days  12   12,612,943   12,633,485      0.16      51.1  138,128   52.2 GB
+       equal-pair-days  24    6,289,474    6,323,469      0.54      34.6  184,835   78.9 GB
+       equal-pair-days  48    3,137,856    3,173,803      1.14      23.4  216,352  128.9 GB
+       equal-days       12        4,872   38,936,727    308.46      65.3   97,949   37.4 GB
+       equal-days       24        1,841   20,389,311    323.06      50.8  138,912   49.6 GB
+       equal-days       48          812   10,628,632    336.82      30.5  196,379   73.4 GB
+
+     Equal-days at T=24 reproduces Round 2A (50.8% against its 52.2%), which confirms that
+     is what it measured. **And its load spread is 323%** — one task carries 20.4M
+     pair-days while another carries 1,841, so T=24 buys about 7x of real parallelism, not
+     24x. Equal pair-days holds the spread to 0.54%.
+
+     COMPARED AT MATCHED COST RATHER THAN MATCHED T, EQUAL PAIR-DAYS SIMPLY WINS. Against
+     equal-days T=24 (longest task 20.4M pair-days, 49.6 GB of partials, 50.8% single-chunk),
+     equal-pair-days T=12 gives a longest task of **12.6M pair-days — 1.6x less wall clock —
+     for 52.2 GB and the same 51.1% single-chunk.** Round 2A's "T = 12-24 is the sweet spot"
+     survives; the reason it gave for it does not.
+
+     BUILT AT **T = 24**, recorded in the manifest with every chunk boundary, because
+     partial memory is not the binding constraint it was assumed to be: 78.9 GB spread over
+     24 tasks is 3.3 GB per task. `n_chunks_spanned` is the one column that is relative to
+     a partition, so the partition ships beside it; `stage7_chunksweep.py` recomputes it
+     for any other T without rebuilding the index.
+
+       chunk 0   1976-09-08 .. 2003-07-10   9,729 days   6,312,197 pair-days
+       chunk 3   2008-11-22 .. 2010-03-17     481 days   6,307,466 pair-days
+
+     Twenty-seven years of corpus and sixteen months of corpus are the same amount of work.
+     That is the Round 2A refinement doing exactly what it was for.
+
+  6. WHAT THE BUILD MEASURED THAT THE ROUNDS HAD NOT
+
+     ONE VERTICAL STATION HAS NO PARTNER AT ALL. **SR.MAIO** — 90 vertical days,
+     1975-10-03 to 1976-10-26, 36.300 N 59.494 E — recorded in a window when essentially
+     nothing else in this corpus was recording (Round 1 result 4: fewer than 10 stations
+     are ever concurrent before 1990). It is in the corpus, it is in `stations.parquet`,
+     and it is in no pair. 1,493 of 1,494 vertical stations are schedulable.
+
+     THE CORPUS'S REAL ERA, from the day grid rather than from a 5-year sampling:
+       corpus day span       1972-06-29 .. 2026-11-29   (day 910 .. 20,786)
+       days carrying a job   18,271 of 20,787; 2,516 days have fewer than 2 active
+       active stations       mean 97.6 · median 72 · p90 212 · **max 262**
+       the densest day       2014-12-01, 262 stations, 34,191 wanted pairs = C(262,2)
+
+     BROADBAND: **1,462 of 1,494 (97.9%)**, 32 not. Round 4 point 3 said 28 short-period
+     only and 7 MH-only out of 1,497. Measured now: 28 short-period only (SH 14, EH 11,
+     EH;SH 3) and **4** MH-only. The three that left are the three Apollo stations — the
+     ALSEP long-period channel is MH — which is an independent confirmation that the
+     lunar removal landed where it was supposed to.
+
+     TIME TO COMPLETENESS, which is the only ranking key: the shared-day SPAN is median
+     364 days, p90 2,765, max 15,238; **23.2% of all pairs are complete before 2010** and
+     need nothing from the back half of the grid.
+
+     `patch_level` is 3 on BOTH ends of all 282,481 pairs, so Q3's "there are no pre-patch
+     clocks" is now true of the built table and not only of the corpus scan.
+
+  7. THE HOIST IS EXACT — ROUND 3's TEST, RUN BEFORE ANYTHING USES IT (PI)
+
+     `stage7_mtm_verify.py`, job 2694687, BH3 `debug`. Real FastMSPEC, real environment,
+     the production constants (`wband` 0.001, `cutoff` 1-1e-5, `epsilon` 1e-5) taken from
+     the repo's own driver rather than invented. 6 stations, 2 days, 7 windows,
+     N = 21,601 samples.
+
+       worst relative L2 over 15 pairs     **0.000e+00**
+       bitwise identical                   **15 of 15**
+       bar asked for                        ~1e-15
+
+     Hoisting is not merely within tolerance, it is the same bytes. That was not a
+     foregone conclusion: `_complex_floor` depends on a GLOBAL max over the array it is
+     handed, and the auto-spectrum branch is selected by an `x is y` IDENTITY check rather
+     than by value, so a reorganisation had two specific ways to change the answer
+     quietly. Neither fires.
+
+     AND THE TEST CAN FAIL (rule 14 / clause T4). Perturbing one station's hoisted
+     transform by one part in 1e-9 produces a relative L2 of 4.98e-10, and all 5 pairs
+     touching that station are rejected by the same 1e-13 bar that passed the unperturbed
+     run. A comparison that cannot fail proves nothing.
+
+     MEASURED, AND ROUND 3 ASKED FOR IT: **r = 14 transition tapers** at N = 21,601
+     ("`r` has not been measured here and should be"), with K = 36. So the densest day's
+     hoisted working set is 262 stations x 7 windows x 10,801 bins x 14 tapers x 16 B =
+     **4.4 GB**, between Round 3's r=10 (3.2 GB) and r=20 (6.3 GB) brackets.
+
+     THE SAVING, ALREADY VISIBLE AT SIX STATIONS: 189.7 s inline against 5.5 s hoisted,
+     **34x**, of which 2.6 s is the six transforms. The ratio grows with degree, and the
+     hubs in this corpus reach 1,310 partners.
+
+  8. WHAT WAS NOT DONE, DELIBERATELY
+
+     * Stage 8 is NOT started. The correlation engine is a separate stage.
+     * The two tables are research output under `run/`, like the fill scan. They are NOT
+       in the 6B index, NOT in the atos archive, and shipping them would be an
+       index-schema change and a rebuild, not a copy.
+     * No floor was applied. The tables are built at >= 1 shared day and every floor is a
+       query filter, so no later change forces a rebuild.
+     * Band-limiting remains DEFERRED — the only lossy step, and still not taken.

@@ -42,11 +42,29 @@ directional intent, not a finalized specification, until then.
 
 A **separate workstream** from the CPS-synthetic ML pipeline above: downloading real,
 globally-distributed ambient-noise waveforms from EarthScope for cross-correlation (NCF)
-analysis. Lives on the **unmerged branch `add-september-ncf-pipeline`**
-(`src/wavenet_pipeline/00_waveform_acquisition/`), not yet on `main` — check that branch out before
-touching this work. **Start here**: `docs/ncf_pipeline_stages/PROGRESS.md` (same staged,
-PI-reviewable tracking format as `docs/ml_pipeline_stages/`, but fully independent —
-this pipeline doesn't feed the U-Net ML work, it's upstream real-data acquisition).
+analysis. Lives at `src/wavenet_pipeline/00_waveform_acquisition/`. This pipeline doesn't
+feed the U-Net ML work; it's upstream real-data acquisition, and fully independent of it.
+
+> [!WARNING]
+> **Work on `main`. Corrected 2026-12-08.** This section used to say the pipeline lived on
+> an "unmerged branch `add-september-ncf-pipeline` … check that branch out before touching
+> this work". That branch was merged long ago: it has **0 commits that `main` does not**,
+> and `main` is **126 commits ahead** of it. Following the old instruction would have meant
+> working on a tree missing every Stage 5/6/7 commit. Verify with
+> `git log --oneline main..add-september-ncf-pipeline` before believing either claim.
+
+**Start here, in this order:**
+1. `docs/ncf_pipeline_stages/PIPELINE_STAGES_OVERVIEW.md` — the map of all stages 0–8,
+   which are actually finished, and **which per-stage doc to trust**. Several stage docs
+   were last touched in September while the campaign ran three more months.
+2. `docs/ncf_pipeline_stages/STAGE6_HANDOFF.md` — rolling STATE and NEXT ACTION, newest
+   block first. Read it before picking anything up; write a block before putting it down.
+3. `docs/ncf_pipeline_stages/CAMPAIGN_ISSUES.md` — defect history, R-1 … R-30.
+
+> [!WARNING]
+> **`docs/ncf_pipeline_stages/PROGRESS.md` is STALE — do not judge status from it.** Its
+> checklist has not been updated since 2026-09-29, stops at Stage 5, still shows Stages 2–4
+> as "in progress", and does not know Stage 6 or 7 exist. Use the overview above.
 
 Key fixed decision, do not revisit without explicit PI approval: a 2,000-station,
 farthest-point-sampled global network (`src/wavenet_pipeline/00_waveform_acquisition/metadata3/fps_stations.csv`)
@@ -102,7 +120,7 @@ ALL work originates from axon-1 (10.17.6.243, macOS, urseismoadmin).
 | `src/wavenet_pipeline/02_simulation/verify_main.py` | HDF5 verifier + reference schema reader |
 | `src/wavenet_pipeline/01_parametrization/model_manifest.parquet` | 10,000 Earth models (master input) |
 | `src/wavenet_pipeline/03_machine_learning/` | **ML pipeline (added 2026-09-04) — FTAN group-velocity U-Net.** Staged build in progress; see `docs/ml_pipeline_stages/PROGRESS.md` for status. |
-| `src/wavenet_pipeline/00_waveform_acquisition/` | **NCF waveform acquisition pipeline (added 2026-09-23) — real EarthScope data, separate from the CPS-synthetic pipeline above.** Numbered `00` since it's upstream of everything else. Currently on the unmerged `add-september-ncf-pipeline` branch. Staged build in progress; see `docs/ncf_pipeline_stages/PROGRESS.md` for status. |
+| `src/wavenet_pipeline/00_waveform_acquisition/` | **NCF waveform acquisition pipeline (added 2026-09-23) — real EarthScope data, separate from the CPS-synthetic pipeline above.** Numbered `00` since it's upstream of everything else. On `main` (the `add-september-ncf-pipeline` branch is merged and 126 commits behind — do not check it out). Staged build in progress; status in `docs/ncf_pipeline_stages/PIPELINE_STAGES_OVERVIEW.md` — **not** that directory's stale `PROGRESS.md`. |
 | `docs/HANDOFF.md` | Full project state, timelines, infrastructure |
 | `CLAUDE.md` | This file — rules for all AI agents |
 
@@ -167,21 +185,23 @@ though the capacity argument below still stands.
 > `debug` is the right home for the isolated single-change tests the testing policy
 > requires. Not for production — the cap makes it useless for anything real.
 >
-> **Use LEGACY BlueHive's `debug` UNTIL BH3's IS AVAILABLE AGAIN** (PI, 2026-12-07).
-> This is an isolation state with a named release condition, per clause T2 — it is not
-> permanent.
+> **ISOLATION RELEASED 2026-12-08. BH3's `debug` is usable again; prefer it.**
+> The 2026-12-07 instruction to use LEGACY BlueHive's `debug` was an isolation state with
+> a named release condition (clause T2), and **the condition fired**: `sinfo -p debug`
+> reports `bhd0090 idle up 0/56/0/56` with no drain reason, checked twice before use.
+> Two Stage 7 jobs (2694687 the FastMSPEC hoist test, 2697155 the partition sweep) ran
+> there and COMPLETED. This is the clause working as designed — not an override of the PI,
+> who named the condition.
 >
 > | | |
 > |---|---|
-> | **why** | BH3's single debug node `bhd0090` was `down*` on 2026-12-07; jobs sat `PD (Nodes required for job are DOWN, DRAINED or reserved…)` indefinitely. One node is not a partition, it is a single point of failure. Legacy BH has **12**. |
-> | **release when** | `ssh bluehive3 'sinfo -p debug -o "%N %t"'` reports `bhd0090` as `idle` or `mix` rather than `down*`/`drain*`. Then BH3 debug is preferable again for anything wanting more than 63 GB. |
-> | **check first** | run that `sinfo` before choosing — do not assume either way. |
+> | **check first, always** | `ssh bluehive3 'sinfo -p debug -o "%N %t"'`. One node is not a partition, it is a single point of failure, and `bhd0090` was `down*` for a day. If it is `down*`/`drain*` again, fall back to legacy BH — which has **12** debug nodes — and log it as an isolation with this same release condition. |
+> | **why BH3 when healthy** | 56 CPU / 493 GB against legacy's 24 CPU / 63 GB. |
 >
-> **The trade is memory, and it bites.** BH3's debug node is 56 CPU / 493 GB; legacy BH's
-> are **24 CPU / 63 GB** (`sinfo -p debug -o "%n %c %m %t"`). A `--mem` above ~60 G is
-> rejected at submit time with "Memory specification can not be satisfied / Requested node
-> configuration is not available" — which reads like a queue problem and is a sizing one.
-> Size the job to 63 GB, or say explicitly why it has to be BH3.
+> **The memory trade is what bites on the fallback.** A `--mem` above ~60 G on legacy BH's
+> debug nodes is rejected AT SUBMIT TIME with "Memory specification can not be satisfied /
+> Requested node configuration is not available" — which reads like a queue problem and is
+> a sizing one. Size to 63 GB there, or say explicitly why it has to be BH3.
 >
 > `/scratch/tolugboj_lab` is shared and the conda env runs unchanged, so moving a test
 > between the two clusters is a partition line, nothing more.
@@ -203,9 +223,12 @@ compute, and it still has MORE short-job capacity than BH3 — 91 `standard`, 21
 56-CPU `debug` node on 2026-10-14; it had none before). Use it for tests, debugging, and
 short jobs; use BH3 for long production runs. Do not leave it idle.
 
-**This is now the DEFAULT for `debug`, not just an option** (PI, 2026-12-07) — see the TIP
-under Bluehive3. Legacy BH debug nodes are 24 CPU / 63 GB each; keep `--mem` at or under
-63 G or the job is refused at submit time.
+**It was the DEFAULT for `debug` from 2026-12-07; that isolation was RELEASED 2026-12-08**
+when `bhd0090` came back `idle` — the release condition the PI named. See the TIP under
+Bluehive3 for the current rule, which is: check `sinfo -p debug` first and prefer BH3 while
+it is healthy, fall back here when it is not. This remains the FALLBACK, and it is the
+better one — 12 debug nodes against BH3's one. Legacy BH debug nodes are 24 CPU / 63 GB
+each; keep `--mem` at or under 63 G or the job is refused at submit time.
 
 > [!NOTE]
 > On axon-2 (the global-tomography machine) `bluehive` is deliberately ALIASED to
