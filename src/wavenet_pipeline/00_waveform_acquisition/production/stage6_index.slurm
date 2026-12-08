@@ -18,6 +18,12 @@
 #
 # PASS is passed in so the two passes write to separate part directories and can be
 # compared afterwards rather than overwriting each other.
+#
+# NOCACHE=0 seeds from a previous pass's hash cache instead. That is right ONLY for a
+# production REBUILD -- an index regenerated because the manifest or the products changed,
+# where determinism is already established and re-hashing 2 TB buys nothing (Addendum 4,
+# 2026-12-07, did exactly this). It is WRONG for the determinism test itself, which is why
+# the default stays --no-cache: a cached pass 2 is a replay of pass 1, not a rebuild.
 set +u
 source /scratch/tolugboj_lab/softwares/anaconda/anaconda3/2021.05/etc/profile.d/conda.sh
 conda activate instaseis
@@ -26,6 +32,9 @@ set -u
 CODE=/scratch/tolugboj_lab/wavenet_ncf/code/tree_20261013_r20/production
 OUT=/scratch/tolugboj_lab/wavenet_ncf_production_v2/stage6/index_parts_${PASS}
 
+CACHEFLAG="--no-cache"
+if [ "${NOCACHE:-1}" = "0" ]; then CACHEFLAG=""; fi
+
 python3 "$CODE/stage6_index.py" part \
     --shard "$SLURM_ARRAY_TASK_ID" --of "${NSHARD}" \
-    --out "$OUT" --no-cache
+    --out "$OUT" $CACHEFLAG

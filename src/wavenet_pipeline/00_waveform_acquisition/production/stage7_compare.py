@@ -132,6 +132,39 @@ def main():
     check("no non-terrestrial station reached the pair table",
           not bool(pa.not_earth.any()))
     check("every pair has >= 1 shared day", bool((pa.shared_days_Z >= 1).all()))
+
+    # ---- channel keying (schema 2), and the manifest/corpus agreement it travelled with --
+    if "shared_days_Z_chan" in pa.columns:
+        check("channel keying keeps EVERY pair (the set cannot shrink)",
+              int((pa.shared_days_Z_chan < 1).sum()) == 0,
+              "{:,} pairs still >= 1 shared day".format(int((pa.shared_days_Z_chan >= 1).sum())))
+        check("the union is an upper bound on the channel-keyed count",
+              bool((pa.shared_days_Z_chan <= pa.shared_days_Z).all()))
+        check("days_lost_to_union is exactly the difference",
+              bool((pa.days_lost_to_union
+                    == pa.shared_days_Z - pa.shared_days_Z_chan).all()),
+              "{:,} pair-days lost, {:.2f}% optimistic".format(
+                  int(pa.days_lost_to_union.sum()),
+                  100.0 * pa.days_lost_to_union.sum() / max(pa.shared_days_Z.sum(), 1)))
+        check("every pair names a channel at each end",
+              bool(pa.chan_a.notna().all() and pa.chan_b.notna().all()
+                   and (pa.chan_a.str.len() > 0).all()))
+
+    # The manifest and the corpus must now AGREE about which stations exist (PI,
+    # 2026-12-08). Checked from the index, which reads the deployed manifest -- not from
+    # the manifest file this process could have been handed.
+    man = json.load(open(os.path.join(S6, "index_manifest.json")))
+    t = man["totals"]
+    check("manifest carries no off-world station",
+          t["in_fps_manifest"] == 1994,
+          "in_fps_manifest = {:,}".format(t["in_fps_manifest"]))
+    check("all five Apollo rows are still ANSWERED by the index",
+          t["not_earth_in_manifest"] == 5,
+          "not_earth = 5, of which {} are held products".format(
+              t["not_earth_retired_products"]))
+    off = st[st.not_earth & st.in_fps_manifest]
+    check("no station is both off-world and in the manifest", len(off) == 0,
+          "" if len(off) == 0 else sorted(off.station))
     check("first_shared_day <= last_shared_day",
           bool((pa.first_shared_day <= pa.last_shared_day).all()))
     check("pair_id is dense and unique",

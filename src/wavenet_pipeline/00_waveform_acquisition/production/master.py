@@ -65,8 +65,42 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CANONICAL_CODE = "/scratch/tolugboj_lab/wavenet_ncf/code/CURRENT/production"
 CODE_ROOT = (os.environ.get("WAVENET_CODE_ROOT")
              or (CANONICAL_CODE if os.path.isdir(CANONICAL_CODE) else HERE))
-FPS_STATIONS_DEFAULT = os.path.join(HERE, "..", "metadata3", "fps_stations.csv")
+# *** THE LOCKED MANIFEST IS v2, NOT THE RAW FPS OUTPUT. Corrected 2026-12-08. ***
+# This defaulted to `fps_stations.csv` -- the 2,000-row file farthest-point sampling
+# produced -- which still contains XB.ELYH0 (InSight, on MARS, rank 693) and all five
+# Apollo lunar stations. The Mars deletion of 2026-09-30 amended `fps_stations_v2.csv` and
+# never touched this line, so `master.py init` with default arguments would have deployed
+# Mars straight back into `ROOT/manifest/fps_stations.csv`, which eleven production
+# scripts read. Nothing had re-run init since September, so it never fired.
+#
+# That is clause T5 exactly, and in the same place it was diagnosed: the September fix was
+# an instance, not a class. The default now points at the amended manifest AND
+# `_refuse_off_world` below makes any manifest fail closed, so a future off-world station
+# cannot ride in through a `--manifest` argument either. Keep `fps_stations.csv` as the
+# historical record of what FPS produced; it is not the manifest.
+FPS_STATIONS_DEFAULT = os.path.join(HERE, "..", "metadata3", "fps_stations_v2.csv")
 STATION_SUMMARY_DEFAULT = os.path.join(HERE, "..", "metadata3", "key_index_summary", "station_summary.csv")
+
+
+def _refuse_off_world(manifest, path):
+    """A manifest containing a non-terrestrial station is not deployed. Fails closed.
+
+    PRINCIPLES.md: every rule that held was compiled into tooling; every rule that was
+    violated lived only in prose. "Do not put the Moon in the station set" was prose for
+    three months and the Moon stayed in. This is the forcing function.
+    """
+    from not_earth import not_earth_stations
+    df = manifest.rename(columns={"lat": "latitude", "lon": "longitude"}).copy()
+    df["station"] = df["network"].astype(str) + "." + df["station"].astype(str)
+    bad = not_earth_stations(df)
+    if bad:
+        raise SystemExit(
+            "REFUSING TO DEPLOY {}: it lists {} station(s) that are NOT ON EARTH:\n  {}\n"
+            "Amend it with `amend_manifest_not_earth.py --apply` (PI approval required --"
+            " Stage 0's station set is fixed), or pass a manifest that is already "
+            "clean.".format(path, len(bad),
+                            "\n  ".join("{} = {}".format(k, v)
+                                        for k, v in sorted(bad.items()))))
 
 
 def _home_quota():
@@ -220,6 +254,7 @@ def cmd_init(args):
         os.makedirs(os.path.join(args.root, sub), exist_ok=True)
 
     manifest = pd.read_csv(args.manifest or FPS_STATIONS_DEFAULT)
+    _refuse_off_world(manifest, args.manifest or FPS_STATIONS_DEFAULT)
     if args.n_stations:
         # Truncate BEFORE size-sort/chunk-boundary computation, not after -- boundaries
         # computed against the full 2,000 rows would be nonsense for a small test slice.

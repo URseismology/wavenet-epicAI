@@ -55,12 +55,16 @@ import h5py
 import numpy as np
 import pandas as pd
 
-from not_earth import is_not_earth
+from not_earth import is_not_earth, not_earth_by_code
 
 # 2 adds `not_earth` / `not_earth_site`. Three Apollo lunar stations were held as products
 # for three months because nothing in any layer asked where a station was. The index is the
 # layer everything else reads, so the answer belongs here (clause T5).
-INDEX_SCHEMA = 2
+# 3 adds `not_earth_source`, and the station-code fallback that makes it necessary. Once
+# the 2026-12-08 manifest amendment removed the five Apollo rows, XA.S11 and XA.S15 had no
+# coordinates in any layer -- neither was ever delivered -- and silently stopped being
+# flagged. The index must still be able to say WHY a station is not in the corpus.
+INDEX_SCHEMA = 3
 EPOCH = dt.date(1970, 1, 1)
 ROOT = "/scratch/tolugboj_lab/wavenet_ncf_production_v2"
 S6 = os.path.join(ROOT, "stage6")
@@ -199,7 +203,7 @@ def station_rows(key, aux, no_cache, cache):
         "coverage_derived": False, "coverage_derived_channels": "",
         "n_exclusions": 0, "excluded_channel_days": 0, "lost_channel_days": 0,
         "excluded_days_with_index": 0, "excluded_days_count_only": 0,
-        "not_earth": False, "not_earth_site": "",
+        "not_earth": False, "not_earth_site": "", "not_earth_source": "",
         "product_path": "", "product_bytes": -1, "product_sha256": "",
         "product_mtime": "", "product_mtime_ns": -1,
         "stale": False, "hardlinked_sources": False,
@@ -243,6 +247,21 @@ def station_rows(key, aux, no_cache, cache):
     site = is_not_earth(row["fps_lat"], row["fps_lon"])
     row["not_earth"] = site is not None
     row["not_earth_site"] = site or ""
+    row["not_earth_source"] = "manifest_position" if site else ""
+
+    # *** AND A NAME FALLBACK WHEN NO POSITION EXISTS ANYWHERE. Added 2026-12-08. ***
+    # The 2026-12-08 manifest amendment removed the five Apollo rows, which were the only
+    # coordinates we ever held for XA.S11 and XA.S15 -- neither was delivered, so there is
+    # no product to read a position from either. Without this they revert to looking like
+    # any other retired or absent station, and the index stops being able to say WHY they
+    # are not in the corpus. Position still wins wherever a position exists; this only
+    # answers when none does, and `not_earth_source` records which test fired.
+    if not row["not_earth"] and (row["fps_lat"] != row["fps_lat"]):      # NaN -> no position
+        site = not_earth_by_code(key)
+        if site:
+            row["not_earth"] = True
+            row["not_earth_site"] = site
+            row["not_earth_source"] = "station_code_fallback"
 
     r = aux["retired"].get(key)
     row["retired"] = r is not None
@@ -389,6 +408,12 @@ def station_rows(key, aux, no_cache, cache):
         if site:
             row["not_earth"] = True
             row["not_earth_site"] = site
+            # POSITION OVERRIDES THE NAME FALLBACK as the recorded source, because it is
+            # the stronger evidence and the fallback may have already fired on a station
+            # whose manifest row was removed. Without this the three Apollo products we
+            # actually hold -- whose own coordinates prove the case -- would be recorded
+            # as having been caught by a name lookup.
+            row["not_earth_source"] = "product_position"
         if row["not_earth"]:
             # REMOVED FROM THE CORPUS, NOT FROM THE DISK (PI, 2026-12-07: "remove moon
             # from index. No need to delete from archive: retire.").

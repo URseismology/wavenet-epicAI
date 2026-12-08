@@ -60,6 +60,45 @@ NON_TERRESTRIAL_SITES = {
 # in this corpus to any of these points is checked by `self_test` below.
 TOL_DEG = 0.05
 
+# *** A FALLBACK FOR STATIONS WHOSE POSITION WE NO LONGER HOLD. Added 2026-12-08. ***
+#
+# Position is still the primary test and still the only one that is safe in general --
+# network codes are reused across epochs and bodies, and `XA` in this corpus is Apollo AND
+# seventeen ordinary terrestrial deployments. This table is consulted ONLY when no position
+# is available at all.
+#
+# It exists because of a regression this project created and caught the same day. Removing
+# the five Apollo rows from the locked manifest (PI, 2026-12-08) also removed the only
+# coordinates we held for XA.S11 and XA.S15 -- neither was ever delivered, so there is no
+# product to read a position from either. They immediately went from "flagged, with the
+# site named" to indistinguishable from any other retired or absent station. The manifest
+# and the corpus agreed, and the REASON they agreed stopped being answerable from the
+# index, which is most of what the index is for.
+#
+# The residual risk is stated rather than hidden: if a future terrestrial deployment were
+# named XA.S11 *and* arrived with no coordinates, it would be wrongly flagged. A station
+# with a real position is tested on that position and this table never sees it.
+NON_TERRESTRIAL_STATION_CODES = {
+    "XA.S11": "Moon/Apollo 11 PSE",
+    "XA.S12": "Moon/Apollo 12 PSE",
+    "XA.S14": "Moon/Apollo 14 PSE",
+    "XA.S15": "Moon/Apollo 15 PSE",
+    "XA.S16": "Moon/Apollo 16 PSE",
+    "XA.S17": "Moon/Apollo 17 LSPE",
+    "XB.ELYH0": "Mars/InSight SEIS",
+}
+
+
+def not_earth_by_code(station):
+    """The site name for a known off-world STATION CODE, else None.
+
+    A fallback, not a test. Use `is_not_earth` whenever a position exists; call this only
+    when it does not, and record which of the two answered.
+    """
+    if not station:
+        return None
+    return NON_TERRESTRIAL_STATION_CODES.get(str(station).strip().upper())
+
 
 def is_not_earth(lat, lon):
     """The site name if (lat, lon) is a known non-terrestrial deployment, else None."""
@@ -103,6 +142,23 @@ def self_test():
     assert is_not_earth(-3.0094, 23.4246) is None         # Apollo 12 lat, wrong lon
     assert is_not_earth(None, None) is None
     assert is_not_earth(float("nan"), 0.0) is None
+
+    # The code fallback, both directions. It must answer for the two Apollo stations that
+    # have no coordinates anywhere since the 2026-12-08 manifest amendment, and must stay
+    # silent for ordinary stations -- including the XA ones that share the network code.
+    assert not_earth_by_code("XA.S11") == "Moon/Apollo 11 PSE"   # retired, never delivered
+    assert not_earth_by_code("XA.S15") == "Moon/Apollo 15 PSE"   # absent, never delivered
+    assert not_earth_by_code("XB.ELYH0") == "Mars/InSight SEIS"  # deleted 2026-09-30
+    assert not_earth_by_code("xa.s12") == "Moon/Apollo 12 PSE"   # case-insensitive
+    assert not_earth_by_code("XA.MM01") is None                  # Massachusetts 1995
+    assert not_earth_by_code("XA.SA01") is None                  # South Africa 1997-99
+    assert not_earth_by_code("XA.O07H") is None                  # Argentina 1987
+    assert not_earth_by_code("II.KAPI") is None
+    assert not_earth_by_code("") is None
+    assert not_earth_by_code(None) is None
+    # Every code in the fallback table names a site the position table also knows, so the
+    # two cannot drift into disagreeing about which bodies exist.
+    assert set(NON_TERRESTRIAL_STATION_CODES.values()) <= set(NON_TERRESTRIAL_SITES)
     return True
 
 

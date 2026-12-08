@@ -226,6 +226,16 @@ PURPOSE OF THIS FILE
           stations, very unevenly: CH.SLE claims 14,445 and its best channel holds 7,917.
           Do not quote `days_Z` or any `shared_days` built on it externally without this.
 
+          *** RESOLVED IN THE PAIR INDEX 2026-12-08 (PI: "go for cheaper index"). ***
+          `pairs.parquet` schema 2 carries `shared_days_Z_chan` keyed on ONE named vertical
+          channel at each end, chosen per PAIR: 151,456,025 union pair-days ->
+          **147,524,045**, i.e. 2.60% removed, with the pair population unchanged at
+          282,481. `chan_a`/`chan_b` name the channel; `days_lost_to_union` makes the
+          correction visible per row. Stage 7 ROUND 8.
+          **`stations.parquet.days_Z` is still the UNION figure and is unchanged** -- the
+          fix is in the pair index, not in the station index, so this caveat still applies
+          to anything quoting `days_Z` itself.
+
        c. SAMPLING RATE IS NOT UNIFORM. Nine distinct rates; 99.03% of channel-days at
           exactly 1.0 Hz, but **24 vertical-bearing stations are off by more than 1e-4** --
           22 at 1.008065 Hz (697 samples of drift per day) and XA.S14 / XA.S16 at
@@ -1137,8 +1147,139 @@ PURPOSE OF THIS FILE
       packagers drain and those stations re-merge, rebuild the 6B index and then these.
 
   ┌─────────────────────────────────────────────────────────────────────────────────┐
-  │ FOR THE PI — THREE DECISIONS, SURFACED NOT TAKEN. 2026-12-08.                    │
-  │ None of these blocks Stage 8. All three get more expensive the longer they wait. │
+  │ *** ALL THREE DECIDED AND DONE, PI 2026-12-08. See the block below for what was  │
+  │ actually executed; the text that follows is kept as the question that was put.   │
+  └─────────────────────────────────────────────────────────────────────────────────┘
+
+## STAGE 7 — THE THREE PI DECISIONS — done — 2026-12-08
+
+  PI: *"make manifest and corpus agree, make schema consistent and recent, go for cheaper
+  index."* All three executed the same day. Stage 6 itself did not move; 6E has not started.
+
+  WHAT CHANGED ON DISK
+    repo  metadata3/fps_stations_v2.csv            1,999 -> 1,994 rows (THE LOCKED MANIFEST)
+          metadata3/fps_stations_v2.csv.pre_not_earth_20261208   superseded copy, kept
+          metadata3/channel_audit_2026_09_30/manifest_v2_changes.csv  +5 DELETED rows
+          production/amend_manifest_not_earth.py   NEW
+          production/master.py                     default manifest fixed + fails closed
+          production/not_earth.py                  station-code fallback + its self-test
+          production/stage6_index.py               schema 3, `not_earth_source`
+          production/stage7_index.py               schema 2, channel keying
+          production/stage7_compare.py             +7 checks
+    scratch  ROOT/manifest/fps_stations.csv        1,999 -> 1,994 (the copy 11 scripts read)
+          ROOT/manifest/fps_stations.csv.pre_not_earth_20261208  superseded copy, kept
+          stage6/{stations,station_days}.parquet   REBUILT, schema 3
+          stage6/index_archive_20261208_pre_manifest_amend/   the superseded index, kept
+          stage6/index_parts_{e,f,g}/, index_{e,f,g}/         the builds
+          run/stage7_index/current/               pairs + day_jobs, schema 2
+          run/stage7_index/archive_schema1_20261208/          the schema-1 tables, kept
+    atos  wavenet_ncf_archive/index/              schema 3 committed; release 20261208_v2
+    *** NOTHING DELETED ANYWHERE. All 1,712 shards untouched on scratch and on atos,
+    including the three lunar ones. ***
+
+  WHAT WAS MEASURED, AND HOW
+    manifest        1,999 -> 1,994. Identified BY POSITION through `not_earth.py`, never a
+                    typed list; superseded copies kept; deletions recorded in the Mars
+                    deletion's own `action,rank,old,new,band,dist_deg,note` schema. Ranks
+                    NOT renumbered -- things cite them.
+    the Mars hole   `master.py init` defaulted to `metadata3/fps_stations.csv`, the
+                    2,000-row RAW FPS output, which still carries XB.ELYH0 (InSight, on
+                    Mars, rank 693) and all five Apollo. A re-init with default arguments
+                    would have put Mars back into the manifest eleven production scripts
+                    read. Nothing had re-run init since September, so it never fired.
+                    Default repointed AND `_refuse_off_world` added. Verified both ways:
+                    refuses the 1,999-row file naming all five, accepts the 1,994-row one.
+    archive         `plan` -> TO SHIP **0** (the amendment changed no product bytes).
+                    Index committed; sha256 computed ON ATOS matches the local index; the
+                    archive copy now reads schema 3 / in_fps_manifest 1,994 / products 1,709.
+    channel keying  151,456,025 union pair-days -> **147,524,045**, i.e. **2.60%** were
+                    never jobs. **Pair count unchanged at 282,481** -- a union shared day
+                    implies some channel pair covers it, so the per-pair maximum is >= 1;
+                    asserted, not assumed. 88.2% of pairs unaffected; the other 33,457 lose
+                    a median 2.9%, p90 30.3%, max 68.9%. Chosen PER PAIR (2,082 vertical
+                    channels, 685,198 combinations, 2.43 per pair), because each station's
+                    own longest channel can miss the overlap entirely.
+    the cost of     **CH.SLE - G.SSB**, one of Stage 5's five published NCF test pairs,
+    not doing it    drops 13,068 -> 7,638 shared days, **-41.6%**. The SNR stands (that
+                    test stacked 200 days); the overlap figure beside it never described a
+                    runnable job.
+    floors          barely move: -461 pairs at a 90-day floor, -23 at 7. The schedulable
+                    population is the same; what changed is what each job is worth.
+
+  WHAT WAS DECIDED, AND BY WHOM
+    PI 2026-12-08   all three of the above.
+    this session    key per PAIR rather than per station -- the exact maximum costs one
+                    more channel-resolution matmul and the corpus makes it cheap.
+    this session    ADD the `*_chan` columns beside the union ones rather than replacing
+                    them, so Rounds 1-7 and Stage 5 still reconcile, and declare the
+                    primary set in `stage7_manifest.json.channel_keying`.
+    this session    leave `shared_days_3C` union-keyed. A 3-component job reads one channel
+                    per COMPONENT; it is not scheduled, so it was left undone rather than
+                    done carelessly.
+
+  TWO THINGS THAT WENT WRONG AND WERE CAUGHT
+    1. REMOVING THE MANIFEST ROWS UN-FLAGGED TWO STATIONS. XA.S11 and XA.S15 were never
+       delivered, so the manifest held their ONLY coordinates; the positional test -- the
+       only test ROUND 6 said works -- then had nothing to work with, and both reverted to
+       looking like any other retired/absent station. The manifest and the corpus agreed
+       and the REASON stopped being answerable from the index. Fixed with
+       `NON_TERRESTRIAL_STATION_CODES`, consulted only when no position exists anywhere,
+       plus `not_earth_source` recording which test fired (index schema 3). Position still
+       wins where there is one: the three held products read `product_position`, the two
+       undelivered ones `station_code_fallback`.
+    2. THE FIRST CHANNEL-KEYED BUILD FAILED ITS OWN DETERMINISM CHECK. Two runs differed on
+       214,264 rows of `shared_days_effective_chan` by up to 0.054 of a day. `Fc @ Fc.T`
+       sums NON-INTEGER fills and BLAS chooses its accumulation order at runtime. The
+       integer columns were bit-identical because a sum of 1.0s below 2^24 is exact
+       whatever the order. Replaced by an explicit float64 row-wise reduction over only the
+       chosen channel pairs -- order fixed by the day count alone, and less work than the
+       matmul it replaced. **The determinism bar earned its keep: no number was wrong, but
+       a table that cannot be rebuilt cannot tell a real change from a scheduling artefact.**
+
+  WHAT IS STILL RUNNING, AND WHERE   (live_jobs.py, both clusters AND both login-node
+                                      process tables, exit 1)
+    legacy BH   13 x `sweep_r1dec_pk`, 3d10h to 6d19h elapsed of a 15-DAY walltime, on
+                bhd0048 / bhd0055. Progressing, not stuck.
+    legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- **STILL HELD**, gate unchanged.
+    BlueHive3   *** `rterg` 2698347, a 100-task array throttled at %8 on `urseismo`,
+                bhd0044, submitted 12:03 today from
+                `/scratch/tolugboj_lab/soundscape_rtergpy/run_array.sh`. **NOT THIS
+                PIPELINE and not submitted by this session** -- a different workstream on
+                the shared `tolugboj_lab` account. Recorded because `live_jobs.py` will
+                keep returning non-zero while it runs, and anyone gating on that needs to
+                know it is not NCF work. Left alone. ***
+    BlueHive3   nothing of ours. 2697473, 2697569, 2697669, 2697740, 2697778, 2697852,
+                2697979/80, 2698369/70 all COMPLETED.
+    NOWHERE     the detached login-node inspector remains stopped (`state/STOP`).
+
+  EXIT CONDITION
+    $ stage7_compare.py --a index_s2c --b index_s2d
+      pairs_file_sha256 / day_jobs_file_sha256            PASS   (byte-identical rebuilds)
+      channel keying keeps EVERY pair                     PASS   282,481
+      the union is an upper bound                         PASS
+      days_lost_to_union is exactly the difference        PASS   3,931,980 = 2.60%
+      manifest carries no off-world station               PASS   in_fps_manifest = 1,994
+      all five Apollo rows still ANSWERED by the index    PASS   not_earth = 5, 3 held
+      no station is both off-world and in the manifest    PASS
+      31 checks, 0 failed · COMPARE_RC=0
+    $ stage6_ship.py plan      -> TO SHIP 0
+    $ sha256sum on atos        -> matches the local index; schema 3, in_fps_manifest 1,994
+
+  NEXT STAGE ENTRY
+    * Stage 8 reads the **`*_chan`** columns and opens `chan_a` / `chan_b`. The union
+      columns are retained ONLY so earlier documents reconcile. Quoting them overstates
+      the corpus by 2.60%.
+    * Do NOT re-run `master.py init` against a root that already has a manifest; if you
+      must, it now refuses an off-world manifest rather than deploying one.
+    * `shared_days_3C` is still union-keyed. Key it before any 3-component job is
+      scheduled, not after.
+    * Everything else from the ROUND 7 handoff block below still stands.
+
+───────────────────────────────────────────────────────────────
+
+  ┌─────────────────────────────────────────────────────────────────────────────────┐
+  │ THE THREE QUESTIONS AS THEY WERE PUT, 2026-12-08 — kept for the record.          │
+  │ All three are now DECIDED AND DONE; see the block above.                         │
   └─────────────────────────────────────────────────────────────────────────────────┘
 
   1. THE LOCKED MANIFEST STILL LISTS FIVE APOLLO STATIONS, TWO OF WHICH NEVER EXISTED HERE.

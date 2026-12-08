@@ -66,10 +66,27 @@ feed the U-Net ML work; it's upstream real-data acquisition, and fully independe
 > checklist has not been updated since 2026-09-29, stops at Stage 5, still shows Stages 2–4
 > as "in progress", and does not know Stage 6 or 7 exist. Use the overview above.
 
-Key fixed decision, do not revisit without explicit PI approval: a 2,000-station,
-farthest-point-sampled global network (`src/wavenet_pipeline/00_waveform_acquisition/metadata3/fps_stations.csv`)
-is locked — later stages may relax pair *distance/duration* parameters, never the
-station selection itself.
+Key fixed decision, do not revisit without explicit PI approval: a farthest-point-sampled
+global network is locked — later stages may relax pair *distance/duration* parameters,
+never the station selection itself.
+
+**THE LOCKED MANIFEST IS `metadata3/fps_stations_v2.csv`, and it holds 1,994 stations.**
+Not `fps_stations.csv`, which is the raw 2,000-row FPS output and is kept only as the
+historical record of what the sampling produced. Two PI-approved deletions have been made
+from the selection, both of stations that are **not on Earth**:
+
+| when | what | count |
+|---|---|---|
+| 2026-09-30 | XB.ELYH0 — InSight, on Mars | 2,000 → 1,999 |
+| 2026-12-08 | the five Apollo ALSEP lunar stations (XA.S11/S12/S14/S15/S16) | 1,999 → **1,994** |
+
+Farthest-point sampling ranked Apollo 14 **8th of 2,000** — a point not on this planet is
+maximally far from every terrestrial station, and nothing told the sampler which body it
+was sampling. `production/not_earth.py` is the single definition; import it, never write a
+second list. `master.py init` now **refuses** to deploy a manifest containing an off-world
+station. Amendments go through `amend_manifest_not_earth.py`, keep the superseded copy, and
+record the deletion in `channel_audit_2026_09_30/manifest_v2_changes.csv`. Ranks are never
+renumbered.
 
 Two viable, real (not hypothetical) data-acquisition paths, both confirmed by direct
 testing 2026-09-23 — no single path chosen yet:

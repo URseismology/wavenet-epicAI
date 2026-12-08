@@ -24,7 +24,7 @@ it.
 | 4 | Packaging | **RAN AT SCALE; doc stale, decision never recorded** | `hdf5_schema.md`, `CAMPAIGN_ISSUES.md` |
 | 5 | Delivered network coverage | **CLOSED 2026-12-07** — DECISION filled, D1–D6; awaiting PI review only | `stage_5_delivered_network_coverage.md` |
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
-| 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** — both tables exist, rebuild to identical file hashes, reconcile against the corpus | `stage_7_pair_job_index.md` ROUND 7 |
+| 7 | Pair job index & correlation scheduling | **BUILT + CHANNEL-KEYED 2026-12-08** — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–8 |
 | 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for. Stage 5 no longer gates it; Stage 7 no longer does either | — |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
@@ -209,7 +209,7 @@ index was built the next day. Nothing now stands between the corpus and the corr
 
   | | |
   |---|---|
-  | `pairs.parquet` | 282,481 rows, 40 columns — one row per pair with ≥1 shared vertical day |
+  | `pairs.parquet` | 282,481 rows, 53 columns (schema 2) — one row per pair with ≥1 shared vertical day |
   | `day_jobs.parquet` | 1,782,295 rows — one row per (day, station); **this is the scheduler's work list** |
   | where | `/scratch/tolugboj_lab/wavenet_ncf/run/stage7_index/current/` |
   | cost | **20.1 s**, 4 cores / 64 GB, BH3 `standard`, no HDF5 file opened |
@@ -230,8 +230,22 @@ index was built the next day. Nothing now stands between the corpus and the corr
   per-station multitaper transform is **bitwise identical** to the inline one, 34x faster
   at only six stations.
 
-  Still open and non-blocking: channel-level keying (Q6) and the Apollo rows in the locked
-  manifest (Q8).
+  **ROUND 8, same day — three PI decisions, Q6 and Q8 now CLOSED:**
+
+  | decision | result |
+  |---|---|
+  | "make manifest and corpus agree" | locked manifest **1,999 → 1,994**; all five Apollo rows removed in the Mars deletion's own changes schema. Found a live hole: `master.py init` defaulted to the raw 2,000-row FPS file and would have re-deployed **Mars**. Now defaults to the amended manifest *and* fails closed on any off-world station. |
+  | "make schema consistent and recent" | atos archive index rebuilt and committed, release **`20261208_v2`**, **schema 3**. `plan` shipped 0 shards — the amendment changed no product bytes. Verified at rest by sha256 computed on atos. |
+  | "go for cheaper index" | keyed on (station, **channel**), per PAIR. **151,456,025 → 147,524,045** pair-days, **2.60% removed**. Pair population unchanged at 282,481 — it changes what each job is worth, not which pairs are jobs. |
+
+  Two things the work itself turned up. Removing the manifest rows removed the only
+  coordinates for XA.S11/S15 and silently un-flagged them — fixed with a station-code
+  fallback and `not_earth_source` (index schema 3). And the first channel-keyed build
+  **failed its own determinism check**: a float32 `Fc @ Fc.T` over non-integer fills is not
+  reproducible across BLAS thread counts; replaced by an explicit float64 reduction.
+
+  Still open: `shared_days_3C` is still union-keyed (a 3-component job needs the same
+  treatment per component; not scheduled, so not done carelessly).
 - **Stage 8 — NCF production run.** Not written. Nothing gates it any more: Stage 5 is
   closed and Stage 7's index is built. Its requirements are recorded machine-readably in
   `stage7_manifest.json` under `stage8_requirements` — `coh_num_effective` beside `coh_num`,

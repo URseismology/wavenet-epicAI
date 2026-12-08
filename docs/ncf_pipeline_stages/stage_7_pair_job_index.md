@@ -2,10 +2,14 @@
 STAGE 7 — PAIR JOB INDEX AND CORRELATION SCHEDULING
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-**STATUS 2026-12-08: THE INDEX IS BUILT.** `pairs.parquet` (282,481 rows) and
-`day_jobs.parquet` (1,782,295 rows) exist, rebuild to identical file hashes, and reconcile
-against the corpus. See **ROUND 7 — THE BUILD** at the end of this document, which is the
-result; everything before it is the research and the design that argued for it.
+**STATUS 2026-12-08: THE INDEX IS BUILT, AND CHANNEL-KEYED.** `pairs.parquet` (282,481
+rows x 53 columns, **schema 2**) and `day_jobs.parquet` (1,782,295 rows) exist, rebuild to
+identical file hashes, and reconcile against the corpus. **ROUND 7** is the build;
+**ROUND 8** is the three PI decisions of 2026-12-08 — the manifest now agrees with the
+corpus (1,994 stations), the atos archive index is current (schema 3, release
+`20261208_v2`), and the pair counts are keyed on CHANNEL, which removed 2.60% of
+pair-days that no correlation could ever have read. **Questions 6 and 8 are CLOSED.**
+Everything before ROUND 7 is the research and the design that argued for it.
 
 Rounds 1-6 were **RESEARCH and a DESIGN, not a result** (PI direction 2026-12-07: research
 and plan before implementation). They are kept as written. The measurements in them are
@@ -945,11 +949,12 @@ OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
        CI.CIA - G.CRZF   18,348 km   SNR  3.0   (antipodal)
      All five return fundamental-mode Rayleigh at the right group velocity from 200 days.
 
-  6. *** NEW, AND CHEAPER NOW THAN AFTER STAGE 8 QUOTES THE OPTIMISTIC FIGURE. *** Should
-     the pair index key on (station, CHANNEL) rather than station? Every shared-day count in
-     this document unions a station's vertical channels and a correlation reads one of them.
-     Corpus-wide that is 2.87% — 51,337 station-days — and it is concentrated: CH.SLE drops
-     from 14,445 vertical days to 7,917. ROUND 5 point 7. One line in the matmul.
+  6. KEY ON (station, CHANNEL)?  **ANSWERED AND DONE 2026-12-08 (PI: "go for cheaper
+     index"). See ROUND 8.** Keyed per PAIR, not per station. 151,456,025 union pair-days
+     -> 147,524,045 real ones, **2.60%**, with the pair population unchanged at 282,481.
+     88.2% of pairs are unaffected; the rest lose a median 2.9% and up to 68.9%. CH.SLE -
+     G.SSB, one of Stage 5's five named test pairs, drops from 13,068 shared days to
+     7,638. `chan_a` / `chan_b` name the channel Stage 8 must open.
 
   7. Twenty-four vertical-bearing stations are not at 1.0 Hz (ROUND 5 point 6),
      22 of them by 8,064 ppm = 697 samples of drift per day. `prepare_data` refuses a dt
@@ -964,13 +969,18 @@ OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
      the bytes are untouched on disk and in the atos archive. ROUND 6 point 3 has the
      before/after and the verification.
 
-     STILL OPEN, and it is small: the LOCKED MANIFEST still carries all five, including
-     XA.S11 and XA.S15, which were never delivered (retired / absent). Amending it is the
-     same operation the Mars deletion performed in September (2,000 -> 1,999) and needs
-     the same explicit approval, because Stage 0's station set is fixed by PI instruction.
-     Leaving it alone costs nothing operationally -- the index excludes them regardless --
-     but it means the manifest and the corpus disagree about five rows, and the next
-     person to count stations will have to rediscover why.
+     *** FULLY CLOSED 2026-12-08 (PI: "make manifest and corpus agree"). See ROUND 8
+     points 7 and 8. *** The locked manifest is **1,994**; all five Apollo rows are gone,
+     recorded in the Mars deletion's own changes schema, with the superseded manifest kept
+     beside it. Both copies were amended -- the repo's and the deployed one eleven
+     production scripts read.
+
+     Two things fell out of doing it. `master.py init` still defaulted to the 2,000-row
+     raw FPS output and would have re-deployed MARS; it now defaults to the amended
+     manifest and refuses any manifest carrying an off-world station. And removing the
+     rows removed the only coordinates we held for XA.S11 and XA.S15, which silently
+     un-flagged them -- fixed by a station-code fallback and `not_earth_source`, index
+     schema 3.
 
 ---
 
@@ -1171,3 +1181,189 @@ ROUND 7 — THE BUILD (2026-12-08). THIS IS THE RESULT; EVERYTHING ABOVE IS THE 
      * No floor was applied. The tables are built at >= 1 shared day and every floor is a
        query filter, so no later change forces a rebuild.
      * Band-limiting remains DEFERRED — the only lossy step, and still not taken.
+
+---
+
+ROUND 8 — THE CHEAPER INDEX, AND THE MANIFEST (2026-12-08, three PI decisions)
+
+  PI, 2026-12-08: *"make manifest and corpus agree, make schema consistent and recent, go
+  for cheaper index."* All three are done. Question 6 and question 8 are now CLOSED.
+
+  STAGE 7 INDEX SCHEMA 2. `pairs.parquet` 282,481 rows x 53 columns.
+  Every schema-1 column is kept, so Rounds 1-7 and Stage 5 still reconcile; the
+  channel-keyed columns are ADDED beside them and are PRIMARY for Stage 8.
+
+  1. *** THE INDEX IS 2.60% CHEAPER, AND THE PAIR COUNT DID NOT MOVE. ***
+
+     Question 6 asked whether to key on (station, CHANNEL) rather than station. Keyed:
+
+       shared days, union of each station's Z channels    151,456,025
+       shared days, ONE named channel at each end         147,524,045
+       pair-days that were never jobs                       3,931,980    **2.60%**
+
+     THE PAIR POPULATION IS UNCHANGED at 282,481, and that is a property, not a
+     coincidence: a union shared day means both ends held *some* vertical channel that
+     day, so *some* channel pair covers it, so the per-pair maximum is at least 1. It is
+     asserted in `stage7_compare.py` rather than assumed. **The correction does not change
+     WHICH pairs are jobs. It changes what each job is worth.**
+
+  2. THE AVERAGE HIDES THE SHAPE, AS IT DID FOR `amplitude_bias`
+
+       pairs unchanged by keying        249,024   88.2%
+       pairs that lose days              33,457
+         median relative loss                        2.9%
+         p90                                        30.3%
+         max                                        68.9%
+         largest single loss                     7,294 days  (CH.SLE - PS.TSK)
+
+     So 2.60% corpus-wide is 0% for seven pairs in eight, and a third of the record for
+     the worst tenth of the rest. Exactly the distinction ROUND 5 point 4b had to make
+     about the fill bias, for the same reason: an aggregate invites "nothing to do here".
+
+  3. *** ONE OF THIS PROJECT'S OWN PUBLISHED TEST PAIRS WAS OVERSTATED BY 42%. ***
+
+     `CH.SLE - G.SSB` is one of Stage 5's five named NCF test pairs (409 km, SNR 59.2) and
+     was cited in this document as "13,068 shared days, longest overlap in the corpus".
+
+       union                     13,068 days
+       LHZ at both ends           7,638 days      -41.6%
+
+     The SNR result stands — that test stacked 200 days and measured what it measured —
+     but the overlap figure beside it did not describe a job anyone could run. CH.SLE
+     across all 1,489 of its pairs: 1,727,196 union days against 1,532,366 real ones.
+
+  4. FLOORS BARELY MOVE, WHICH IS WHY THIS WAS CHEAP TO DO NOW
+
+       floor        union   channel-keyed    delta
+       >= 1       282,481         282,481        0
+       >= 7       273,500         273,477      -23
+       >= 30      252,433         252,241     -192
+       >= 90      212,590         212,129     -461
+       >= 365     101,646         100,549   -1,097
+       >= 1825     20,923          19,995     -928
+
+     Nothing about the schedulable population changes. Had Stage 8 run first and published
+     a pair count or a day total, every one of those figures would have needed restating.
+
+  5. HOW THE CHANNEL IS CHOSEN, AND WHY NOT THE OBVIOUS WAY
+
+     Per PAIR, not per station. Picking each station's longest vertical channel
+     independently can miss the overlap entirely: a station whose BHZ ran 2000-2010 and
+     LHZ 2010-2020 must be read on LHZ for a partner that only recorded after 2010,
+     whatever BHZ's total. The exact per-pair maximum costs one 2,082 x 2,082 matmul and a
+     vectorised enumeration of each pair's channel combinations — 685,198 of them, 2.43
+     per pair — because most stations hold one vertical channel.
+
+       vertical channels                     2,082 over 1,494 stations
+       stations holding more than one          508
+       chosen:  LHZ 259,325 · BHZ 225,215 · HHZ 65,334 · SHZ 6,892 · EHZ 6,530 · MHZ 1,666
+
+     `chan_a` and `chan_b` travel in the table, so Stage 8 opens a NAMED channel rather
+     than rediscovering the choice. The fill-weighted and per-theta values are read from
+     the SAME chosen pair, so a row is internally consistent.
+
+     RECONCILES WITH ROUND 5 point 7: station-days union 1,782,660 against best-single
+     1,731,558 = 2.95% inflation, where Round 5 measured 2.87% over 1,497 stations
+     including the three lunar ones. The pair-level loss (2.60%) is SMALLER than the
+     station-level one (2.95%) precisely because the choice is made per pair.
+
+  6. *** A FLOAT32 MATMUL MADE THE TABLE UNREPRODUCIBLE, AND THE DIGEST CAUGHT IT. ***
+
+     The first schema-2 build failed its own determinism check: two independent runs
+     differed on **214,264 rows** of `shared_days_effective_chan`, by up to 0.054 of a
+     day, and on `amplitude_bias_chan` derived from it. Every other column of 53 — including
+     `chan_a`, `chan_b` and all seven integer theta columns — was bit-identical.
+
+     THE DIAGNOSIS IS THE USEFUL PART. `Fc @ Fc.T` sums NON-INTEGER fills, and BLAS picks
+     its accumulation order from whatever thread count and blocking it chooses at runtime;
+     float addition is not associative. The integer matmuls were safe for a reason that is
+     worth writing down rather than rediscovering: a sum of 1.0s stays exact in float32
+     below 2^24, whatever the order, and the largest count here is 15,238.
+
+     FIXED by not using a matmul: the fill-weighted value is now an explicit reduction over
+     only the 282,481 CHOSEN channel pairs, in float64, row-wise. `sum(axis=1)` over a
+     contiguous (block, days) array has an order fixed by the day count alone, so the
+     result does not depend on block size, thread count or machine. It is also less work
+     than the 2,082 x 2,082 product it replaced.
+
+     This is the determinism bar earning its keep. Nothing about the numbers was WRONG —
+     a 0.05-day difference changes no conclusion — but a table that cannot be rebuilt to
+     the same bytes cannot tell a real change from a scheduling artefact later, which is
+     precisely what Round 4 point 4 asks of the stack.
+
+  7. THE MANIFEST AND THE CORPUS NOW AGREE — QUESTION 8 CLOSED
+
+       locked manifest   1,999 -> **1,994**     the five Apollo rows removed
+       corpus             1,709 products         unchanged; nothing deleted anywhere
+
+     Done with `amend_manifest_not_earth.py`, which imports `not_earth.py` rather than
+     carrying a list, keeps the superseded manifest beside the new one, and records the
+     deletions in the SAME `action,rank,old,new,band,dist_deg,note` schema the Mars
+     deletion used in September. Ranks are NOT renumbered, for the same reason stage and
+     rule numbers are not: things cite them.
+
+     BOTH COPIES, because one would not have been enough (clause T5): the repo's
+     `metadata3/fps_stations_v2.csv` and the deployed `ROOT/manifest/fps_stations.csv`
+     that eleven production scripts actually read.
+
+     *** AND THE SEPTEMBER MARS FIX HAD A HOLE THIS FOUND. ***
+     `master.py init` defaulted to `metadata3/fps_stations.csv` — the 2,000-row raw FPS
+     output, which still contains XB.ELYH0 (InSight, on Mars, rank 693) *and* all five
+     Apollo stations. Nothing had re-run `init` since September, so it never fired; a
+     re-init with default arguments would have deployed Mars straight back into the
+     manifest every production script reads. The deletion bound one file and not the
+     layer that regenerates it — clause T5, in the same place it was diagnosed.
+     Fixed two ways: the default now points at the amended manifest, and
+     `_refuse_off_world` makes `master.py init` FAIL CLOSED on any manifest containing an
+     off-world station, so a `--manifest` argument cannot smuggle one in either.
+     Verified both directions: refuses the 1,999-row pre-amendment file naming all five,
+     accepts the 1,994-row one.
+
+  8. A REGRESSION THIS CREATED, CAUGHT THE SAME HOUR — INDEX SCHEMA 3
+
+     Removing the manifest rows removed the only COORDINATES we held for XA.S11 and
+     XA.S15. Neither was ever delivered, so there is no product to read a position from
+     either, and the positional test — the only test Round 6 said works — had nothing to
+     work with. Both silently reverted to looking like any other retired or absent
+     station: `not_earth = False`, no site, no reason.
+
+     The manifest and the corpus agreed, and **the reason they agreed stopped being
+     answerable from the index**, which is most of what the index is for.
+
+     `not_earth.py` gains `NON_TERRESTRIAL_STATION_CODES`, consulted ONLY when no position
+     exists anywhere, and `stage6_index.py` goes to schema 3 with `not_earth_source`
+     recording WHICH test answered. Position still wins wherever there is a position:
+
+       XA.S11  retired            not_earth=True   station_code_fallback
+       XA.S12  retired_not_earth  not_earth=True   product_position     2,830 days
+       XA.S14  retired_not_earth  not_earth=True   product_position       716
+       XA.S15  absent             not_earth=True   station_code_fallback
+       XA.S16  retired_not_earth  not_earth=True   product_position     1,834
+
+     The residual risk is stated in the module rather than hidden: a future terrestrial
+     station named XA.S11 arriving with NO coordinates would be wrongly flagged. One with
+     a real position is tested on that position and never reaches the fallback.
+
+  9. THE ARCHIVE INDEX IS CURRENT — release `20261208_v2`
+
+     The atos copy was schema 1, shipped with `20261207_v1`, and predated both the lunar
+     removal and this amendment. The index was rebuilt and committed.
+
+       plan                 1,712 products in the archive, **TO SHIP 0** — the manifest
+                            amendment changed no product bytes, as expected
+       committed            stations.parquet, station_days.parquet, index_manifest.json
+       verified AT REST     sha256 computed ON ATOS matches the local index exactly
+       archive now reads    index_schema 3 · in_fps_manifest 1,994 · products 1,709
+
+     The superseded index is kept at
+     `stage6/index_archive_20261208_pre_manifest_amend/`, and `stage6_ship.py commit`
+     refuses to record a release if any index file fails to upload — the baseline is what
+     makes the next sync 13 files instead of 2 TB.
+
+ 10. WHAT STILL HAS NOT BEEN DONE
+
+     * `shared_days_3C` is still UNION-keyed. A 3-component job reads one channel per
+       COMPONENT and needs the same treatment. It is not scheduled, so it was left undone
+       rather than done carelessly, and the manifest says so under `channel_keying.note_3c`.
+     * Stage 8 is still not started.
+     * Band-limiting is still deferred.

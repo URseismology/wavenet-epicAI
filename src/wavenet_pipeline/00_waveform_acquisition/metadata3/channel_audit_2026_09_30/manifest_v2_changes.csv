@@ -108,3 +108,8 @@ REPLACED,1924,9G.AB717,Y5.RW2,BH,0.4161,data confirmed 2011-04-01
 REPLACED,1939,ZU.OKU37,OK.RLO2,HH,0.1891,data confirmed 2023-07-02
 REPLACED,1946,4P.MTG18,TA.G18A,LH,0.0336,data confirmed 2009-07-01
 REPLACED,1966,4P.MIE41,TA.E41A,LH,0.3243,data confirmed 2012-07-01
+DELETED,8,XA.S14,,,,Moon/Apollo 14 PSE (PI 2026-12-08: make manifest and corpus agree)
+DELETED,58,XA.S15,,,,Moon/Apollo 15 PSE (PI 2026-12-08: make manifest and corpus agree)
+DELETED,89,XA.S11,,,,Moon/Apollo 11 PSE (PI 2026-12-08: make manifest and corpus agree)
+DELETED,304,XA.S12,,,,Moon/Apollo 12 PSE (PI 2026-12-08: make manifest and corpus agree)
+DELETED,1254,XA.S16,,,,Moon/Apollo 16 PSE (PI 2026-12-08: make manifest and corpus agree)
