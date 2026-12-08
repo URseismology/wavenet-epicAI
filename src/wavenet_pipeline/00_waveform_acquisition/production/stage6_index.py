@@ -55,7 +55,12 @@ import h5py
 import numpy as np
 import pandas as pd
 
-INDEX_SCHEMA = 1
+from not_earth import is_not_earth
+
+# 2 adds `not_earth` / `not_earth_site`. Three Apollo lunar stations were held as products
+# for three months because nothing in any layer asked where a station was. The index is the
+# layer everything else reads, so the answer belongs here (clause T5).
+INDEX_SCHEMA = 2
 EPOCH = dt.date(1970, 1, 1)
 ROOT = "/scratch/tolugboj_lab/wavenet_ncf_production_v2"
 S6 = os.path.join(ROOT, "stage6")
@@ -194,6 +199,7 @@ def station_rows(key, aux, no_cache, cache):
         "coverage_derived": False, "coverage_derived_channels": "",
         "n_exclusions": 0, "excluded_channel_days": 0, "lost_channel_days": 0,
         "excluded_days_with_index": 0, "excluded_days_count_only": 0,
+        "not_earth": False, "not_earth_site": "",
         "product_path": "", "product_bytes": -1, "product_sha256": "",
         "product_mtime": "", "product_mtime_ns": -1,
         "stale": False, "hardlinked_sources": False,
@@ -231,6 +237,12 @@ def station_rows(key, aux, no_cache, cache):
     row["fps_rank"] = int(f["rank"]) if f and f.get("rank") else -1
     row["fps_lat"] = float(f["lat"]) if f and f.get("lat") else np.nan
     row["fps_lon"] = float(f["lon"]) if f and f.get("lon") else np.nan
+
+    # Set from the MANIFEST position first, so a station we do not hold is still answered.
+    # Refined below from the product's own coordinates once it is opened.
+    site = is_not_earth(row["fps_lat"], row["fps_lon"])
+    row["not_earth"] = site is not None
+    row["not_earth_site"] = site or ""
 
     r = aux["retired"].get(key)
     row["retired"] = r is not None
@@ -369,6 +381,14 @@ def station_rows(key, aux, no_cache, cache):
                 camps = [""] * idxs.size
             for d, cm in zip(idxs, camps):
                 days.append((key, ch, s, int(d), iso(d), cm, True, "", 1, True))
+
+        # Refine from the PRODUCT's own coordinates. Either source being off-world is
+        # enough -- a disagreement between manifest and product is itself a reason to
+        # look, never a reason to pass.
+        site = is_not_earth(row["latitude"], row["longitude"])
+        if site:
+            row["not_earth"] = True
+            row["not_earth_site"] = site
 
         row["days_any"] = int(anyd.sum())
         row["days_Z"] = int(un["Z"].sum())
@@ -532,6 +552,9 @@ def do_reduce(a):
             "days_Z": int(held.days_Z.sum()),
             "days_3c": int(held.days_3c.sum()),
             "no_vertical": int((held.has_vertical == False).sum()),  # noqa: E712
+            "not_earth_in_manifest": int(st.not_earth.sum()),
+            "not_earth_held_as_products": int(held.not_earth.sum()),
+            "not_earth_days_Z": int(held.days_Z[held.not_earth].sum()),
             "r22_collisions": int(held.r22_collision.sum()),
             "coverage_derived": int(held.coverage_derived.sum()),
             "hardlinked_sources": int(held.hardlinked_sources.sum()),

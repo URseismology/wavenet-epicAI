@@ -1171,20 +1171,68 @@ PURPOSE OF THIS FILE
                               `ssh bluehive3 'sinfo -p debug -o "%N %t"'` shows bhd0090
                               idle/mix. Every job in both addenda ran on legacy BH debug.
 
-  *** AND THE THING THAT FELL OUT OF THE RESAMPLING QUESTION: THREE STATIONS IN THIS
-  CORPUS ARE ON THE MOON. *** XA.S12, XA.S14 and XA.S16 are the Apollo 12, 14 and 16
-  ALSEP seismometers — landing dates matching to the day, coordinates to ~0.002 deg, all
-  ending on or before ALSEP's 1977-09-30 shutdown. 5,380 vertical days, 17 pairs, 5,907
-  shared days, each carrying a `dist_km` computed as an Earth great circle between
-  selenographic coordinates. Flagged `not_earth`; nothing deleted.
-  Network code could not catch it (XA is also 17 ordinary terrestrial stations here) and
-  sampling rate catches only two of the three — **XA.S12 is at exactly 1.0 Hz** and is the
-  largest of them. Position is the only test that works, and `lunar_stations()` now checks
-  all six ALSEP sites so S11/S15/S17 are caught if 6E ever admits them.
+  ── ADDENDUM 3: "did we not remove moon and mars channels?" (PI) ───────────────────────
 
-  STILL RUNNING AFTER BOTH ADDENDA: unchanged -- the same 13 `sweep_r1dec_pk` on legacy BH
-  and the held `sweep_cron`. Jobs 31682476, 31682493, 31682712, 31682723, 31682724 all
-  COMPLETED on legacy BH `debug`; BH3 empty.
+  MARS: YES, AND IT HELD. One station, 2026-09-30. `channel_audit_2026_09_30/
+  finalize_replacements.py` carries `MARS = {("XB","ELYH0")}`; `manifest_v2_changes.csv`
+  records `DELETED,693,XB.ELYH0,,,,InSight lander on Mars`. **That deletion is what took
+  the locked manifest from 2,000 to 1,999** — a number this project quotes everywhere
+  without the reason attached. Verified: the 2,000-row `fps_stations.csv` has it, the
+  1,999-row manifest does not, and no InSight station is anywhere in the index.
+
+  MOON: NO. Never considered. **FIVE Apollo stations are in the locked 1,999** — more than
+  the three I first reported, because three were delivered and two were not:
+
+    station  ALSEP       FPS rank  status    days_Z   bytes
+    XA.S11   Apollo 11         89  retired        0   --
+    XA.S12   Apollo 12        304  ok         2,830   2.74 GB
+    XA.S14   Apollo 14      ***8***  ok           716   1.47 GB
+    XA.S15   Apollo 15         58  absent         0   --
+    XA.S16   Apollo 16      1,254  ok         1,834   1.79 GB
+                                              5,380   5.99 GB, already shipped to atos
+
+  **Apollo 14 is rank 8 of 2,000.** Farthest-point sampling maximises distance from
+  everything already chosen, and a point not on this planet is maximally far from every
+  terrestrial station. FPS ranked the Moon among the most valuable sites in the network,
+  correctly by its own criterion, because nothing told it which body it was sampling.
+
+  WHY THE MARS FIX DID NOT CATCH THE MOON — both reasons generalise:
+    * IT WAS AN INSTANCE, NOT A CLASS. A hardcoded two-tuple in one audit script's
+      replacement loop (clause T5: a decision in one layer is not a decision by the system).
+    * IT WAS FOUND BY ACCIDENT. The channel audit flagged XB.ELYH0 as
+      `no_seismometer_on_station` — InSight's channels are LEA/LEV/LK1/LK2/LKA..., all
+      engineering — and someone then read the coordinates. **Apollo carries real
+      seismometer channels**, so that check never fires on it. Network code is useless (XA
+      is also 17 ordinary terrestrial stations here) and sampling rate catches only two of
+      the five — XA.S12 is at exactly 1.0 Hz and is the largest of them.
+
+  THE FIX IS A SHARED MODULE: `production/not_earth.py`, seven known non-terrestrial
+  deployments (six ALSEP + InSight), position test, own known-good/known-bad `self_test()`.
+  `stage6_index.py` goes to **schema 2** with `not_earth` / `not_earth_site` — checked from
+  the MANIFEST position first so a station we do NOT hold is still answered, then refined
+  from the product's coordinates. `stage7_effective.py` calls the same module.
+
+  VERIFIED BOTH DIRECTIONS on legacy BH `debug`:
+    job 31682843  known-good: shard 0/200, 10 ordinary stations -> 0 flagged
+    job 31682844  known-bad : shards 130-134, 60 stations -> exactly 5, all Apollo,
+                  **including S11 and S15 whose product coords are NaN** (retired/absent)
+                  — caught from the manifest position, which is why the check runs before
+                  the missing-product early return.
+
+  NOTHING DELETED. Removing them means amending the locked manifest (Stage 0's set is FIXED
+  by PI instruction) and deleting 3 primary HDF5 products — both escalate-to-PI. Open as
+  Stage 7 question 8.
+
+  *** THE INDEX ON DISK IS STILL SCHEMA 1. *** `stage6_index.py` is schema 2 in the repo
+  and PROVEN on 6 shards, but the full index has NOT been rebuilt. That is fine and was
+  deliberate — a rebuild is ~1 h of hashing and the handoff already requires one before any
+  future sync. It does not change `product_sha256`, so `stage6_ship.py plan` still returns
+  0 to ship. Rebuild when 6E or the next sync needs it, not before.
+
+  STILL RUNNING AFTER ALL THREE ADDENDA: unchanged -- the same 13 `sweep_r1dec_pk` on
+  legacy BH and the held `sweep_cron`. Jobs 31682476, 31682493, 31682712, 31682723,
+  31682724, 31682838, 31682843, 31682844 all COMPLETED on legacy BH `debug`; BH3 empty.
+  Nothing this session started is live.
 
   NEXT STAGE ENTRY
     * Stage 5 is CLOSED and no longer gates Stage 8. **Stage 7's index build is UNBLOCKED**

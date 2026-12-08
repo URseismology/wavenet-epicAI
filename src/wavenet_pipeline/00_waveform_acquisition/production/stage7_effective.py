@@ -40,6 +40,8 @@ import time
 import numpy as np
 import pandas as pd
 
+from not_earth import not_earth_stations
+
 S6 = "/scratch/tolugboj_lab/wavenet_ncf_production_v2/stage6"
 THETAS = (0.01, 0.10, 0.25, 0.50, 0.75, 0.90, 0.99)
 
@@ -49,15 +51,6 @@ THETAS = (0.01, 0.10, 0.25, 0.50, 0.75, 0.90, 0.99)
 # not there. They are a LABEL, not a filter -- nothing is dropped on them.
 CLASS_EDGES = ((0.05, "complete"), (0.25, "partial"))   # else "sparse"
 
-# Apollo ALSEP deployments: (landing date, selenographic lat, lon). A station matching one
-# of these is on the MOON and is not correlatable with anything in this corpus. They reach
-# us because EarthScope distributes the Apollo PSE data under network XA, which is also a
-# generic temporary-network code used here by unrelated deployments in Massachusetts,
-# Argentina and South Africa -- so the network code cannot be the test. Coordinates can.
-ALSEP = {"S11": (0.6740, 23.4730), "S12": (-3.0094, -23.4246),
-         "S14": (-3.6445, -17.4777), "S15": (26.1322, 3.6339),
-         "S16": (-8.9759, 15.4986), "S17": (20.1908, 30.7717)}
-ALSEP_TOL_DEG = 0.05
 # Rates further than this from 1.0 Hz are a real traveltime error, not float noise.
 RATE_TOL = 1e-4
 
@@ -67,29 +60,16 @@ def log(m):
 
 
 def lunar_stations(st):
-    """Stations whose coordinates land on an Apollo ALSEP site, to ALSEP_TOL_DEG.
+    """Stations whose position is a known non-terrestrial deployment.
 
-    DERIVED, NOT HARDCODED, on purpose. A hardcoded list of three would silently miss
-    S11/S15/S17 if a later re-package admitted them, and the whole reason this was missed
-    for three months is that nothing was testing for it. Matching on position also means
-    the test survives the thing that defeated the obvious checks: the network code XA is
-    shared with ordinary terrestrial deployments, and XA.S12 sits at exactly 1.0 Hz so no
-    sampling-rate check sees it either.
+    The site table and the test live in `not_earth.py`, NOT here. Two copies of the same
+    list is precisely the failure this is correcting: Mars was excluded in one audit
+    script's local `MARS = {("XB","ELYH0")}` and the Moon was never added to it.
     """
-    found = {}
-    for _, r in st.iterrows():
-        try:
-            la, lo = float(r.latitude), float(r.longitude)
-        except (TypeError, ValueError):
-            continue
-        if not np.isfinite(la) or not np.isfinite(lo):
-            continue
-        for site, (alat, alon) in ALSEP.items():
-            if abs(la - alat) <= ALSEP_TOL_DEG and abs(lo - alon) <= ALSEP_TOL_DEG:
-                found[r.station] = site
+    found = not_earth_stations(st)
     if found:
-        log("*** NOT ON EARTH -- Apollo ALSEP coordinate match: {} ***".format(
-            ", ".join("{}={}".format(k, v) for k, v in sorted(found.items()))))
+        log("*** NOT ON EARTH: {} ***".format(
+            ", ".join("{} = {}".format(k, v) for k, v in sorted(found.items()))))
     return set(found)
 
 

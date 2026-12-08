@@ -8,8 +8,9 @@ Rounds 1-3 from the Stage 6B index, Rounds 4-5 from the shards themselves — an
 they argue for is a proposal.
 
 **STATUS 2026-12-07, end of day: the three blocking PI questions are ANSWERED and the index
-build is UNBLOCKED.** See OPEN QUESTIONS, "THE THREE ANSWERS". Two new questions (6 and 7)
-were raised by ROUND 5 and neither blocks the build.
+build is UNBLOCKED.** See OPEN QUESTIONS, "THE THREE ANSWERS". Questions 6-8 are open and
+none of them blocks the build; **8 is a decision, not a design** — five Apollo lunar
+stations are in the locked manifest and three are held as products (ROUND 6 point 3).
 
 **It is numbered 7, but it ran BEFORE Stage 5 closed.** Three of the four questions in
 Stage 5's DECISION ("the delivered pair count as a floor", "whether any maximum-separation
@@ -611,12 +612,49 @@ ROUND 6 — THE FLAGS, AND THREE STATIONS THAT ARE NOT ON EARTH (2026-12-07, PI 
      cancels. The point is that the choice is now visible in the table rather than
      requiring someone to read this document.
 
-  3. *** THREE STATIONS IN THIS CORPUS ARE ON THE MOON. ***
+  3. *** FIVE STATIONS IN THE LOCKED MANIFEST ARE ON THE MOON. THREE WERE DELIVERED. ***
 
-     Chasing "downsample the off-rate stations to 1 Hz" led here. Two of the 24 off-rate
-     stations are at exactly **53/56 Hz = 6.625/7 Hz**, and 6.625 sps is the Apollo
-     Passive Seismic Experiment long-period rate. Checking their metadata against the
-     ALSEP deployments:
+     *** AND MARS WAS ALREADY REMOVED, WHICH IS THE POINT. *** (PI asked, 2026-12-07:
+     "did we not remove moon and mars channels?")
+
+     MARS: YES, ONE STATION, 2026-09-30. `channel_audit_2026_09_30/
+     finalize_replacements.py` carries `MARS = {("XB","ELYH0")}` and
+     `manifest_v2_changes.csv` records `DELETED,693,XB.ELYH0,,,,InSight lander on Mars`.
+     **That single deletion is what took the locked manifest from 2,000 to 1,999** -- a
+     number quoted all over this pipeline without the reason attached. Verified today: the
+     2,000-row `fps_stations.csv` contains it, the 1,999-row manifest does not, and no
+     InSight station appears anywhere in the index.
+
+     MOON: NO. Never considered. Five Apollo stations are in the 1,999:
+
+       station   ALSEP        FPS rank   status     days_Z   bytes
+       XA.S11    Apollo 11          89   retired         0   --
+       XA.S12    Apollo 12         304   ok          2,830   2.74 GB
+       XA.S14    Apollo 14         ***8***  ok          716   1.47 GB
+       XA.S15    Apollo 15          58   absent          0   --
+       XA.S16    Apollo 16       1,254   ok          1,834   1.79 GB
+                                                     5,380   5.99 GB delivered
+
+     **Apollo 14 is rank 8 of 2,000 and Apollo 15 is rank 58.** That is not bad luck, it is
+     the selection working as designed: farthest-point sampling maximises distance from
+     everything already chosen, and a point that is not on this planet is maximally far
+     from every terrestrial station. FPS ranked the Moon among the most valuable sites in
+     the global network, correctly by its own criterion, because nobody told it which body
+     it was sampling.
+
+     WHY THE MARS FIX DID NOT CATCH THE MOON. Two reasons, and both generalise:
+       * IT WAS AN INSTANCE, NOT A CLASS -- a hardcoded two-tuple inside one audit script's
+         replacement loop. Clause T5: a decision recorded in one layer is not a decision
+         taken by the system.
+       * IT WAS FOUND BY ACCIDENT. The channel audit flagged XB.ELYH0 as
+         `no_seismometer_on_station` (InSight's channels are LEA/LEV/LK1/LK2/LKA...,
+         engineering and housekeeping) and someone then read the coordinates. **The Apollo
+         stations carry real seismometer channels**, so that check never fires on them.
+
+     Chasing "downsample the off-rate stations to 1 Hz" is what led here. Two of the 24
+     off-rate stations are at exactly **53/56 Hz = 6.625/7 Hz**, and 6.625 sps is the
+     Apollo Passive Seismic Experiment long-period rate. Checking their metadata against
+     the ALSEP deployments:
 
        station   index date_first   Apollo landing   index lat/lon      ALSEP lat/lon
        XA.S14    1971-02-05         1971-02-05       -3.6445 -17.4775   -3.6445 -17.4777
@@ -639,15 +677,35 @@ ROUND 6 — THE FLAGS, AND THREE STATIONS THAT ARE NOT ON EARTH (2026-12-07, PI 
        * COORDINATES ARE THE ONLY TEST THAT WORKS, because selenographic latitude and
          longitude are perfectly valid terrestrial numbers. Nothing was malformed.
 
-     WHAT IT COSTS TODAY: 5,380 vertical days, 17 pairs and 5,907 shared days, each
-     carrying a `dist_km` computed as an Earth-surface great circle between selenographic
-     coordinates -- a distance between nothing. Small, and every one of them is a job the
-     index would have scheduled and a "Rayleigh arrival" somebody would later have tried
-     to interpret.
+     WHAT IT COSTS TODAY: 5,380 vertical days, 5.99 GB shipped to atos, 17 pairs and 5,907
+     shared days, each carrying a `dist_km` computed as an Earth-surface great circle
+     between selenographic coordinates -- a distance between nothing. Small, and every one
+     of them is a job the index would have scheduled and a "Rayleigh arrival" somebody
+     would later have tried to interpret.
 
-     The check is now `lunar_stations()` in `stage7_effective.py`, which matches POSITION
-     against all six ALSEP sites rather than a hardcoded list of the three found -- so
-     S11, S15 and S17 are caught too if a Stage 6E re-package ever admits them.
+     THE FIX IS A SHARED MODULE, NOT ANOTHER LOCAL LIST. `production/not_earth.py` holds
+     all seven known non-terrestrial seismic deployments (six ALSEP + InSight) and the
+     position test, and every layer imports it -- precisely because the Mars exclusion
+     lived in one script's local constant and the Moon was never added to it.
+
+       `stage6_index.py`      schema 1 -> 2, adds `not_earth` and `not_earth_site`. This
+                              is the layer everything else reads. Checked from the
+                              MANIFEST position first so a station we do NOT hold is still
+                              answered, then refined from the product's own coordinates.
+       `stage7_effective.py`  `lunar_stations()` now calls the shared module.
+       `not_earth.py`         carries its own known-good / known-bad `self_test()`.
+
+     VERIFIED, both directions, on legacy BH `debug` (jobs 31682843, 31682844):
+       known-good  shard 0/200, 10 ordinary stations -> 0 flagged
+       known-bad   shards 130-134, 60 stations -> exactly 5 flagged, all five Apollo
+       **including S11 and S15, whose product coordinates are NaN** because one is retired
+       and the other was never delivered -- they are caught from the manifest position,
+       which is why the check runs before the missing-product early return.
+
+     NOT REMOVED. Deleting the three products and amending the locked manifest are both
+     escalate-to-PI actions under CLAUDE.md, and Stage 0's station set is fixed by PI
+     instruction. They are FLAGGED everywhere and nothing has been deleted. What removal
+     would take is in OPEN QUESTIONS 8.
 
   4. DOWNSAMPLING TO 1 Hz: THE POPULATION IS 22, NOT 24, AND THE RATES ARE EXACT RATIONALS
 
@@ -849,10 +907,28 @@ OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
      Corpus-wide that is 2.87% — 51,337 station-days — and it is concentrated: CH.SLE drops
      from 14,445 vertical days to 7,917. ROUND 5 point 7. One line in the matmul.
 
-  7. *** NEW. *** Twenty-four vertical-bearing stations are not at 1.0 Hz (ROUND 5 point 6),
+  7. Twenty-four vertical-bearing stations are not at 1.0 Hz (ROUND 5 point 6),
      22 of them by 8,064 ppm = 697 samples of drift per day. `prepare_data` refuses a dt
-     mismatch, so these are not jobs with the 1.0 Hz bulk. Resample them, exclude them, or
-     correlate them only among themselves?
+     mismatch, so these are not jobs with the 1.0 Hz bulk.
+     **ANSWERED 2026-12-07: downsample to 1.0 Hz** (PI). Recommended ON READ via the
+     `needs_resample` flag rather than by rewriting the shards -- see ROUND 6 point 4. The
+     population is 22, not 24: the other two are lunar and are question 8's problem.
+
+  8. *** NEW, AND THE ONLY ONE THAT NEEDS A DECISION RATHER THAN A DESIGN. ***
+     Five Apollo lunar stations are in the locked 1,999-station manifest and three are
+     held as products (5,380 vertical days, 5.99 GB, already shipped to atos). Mars was
+     deleted outright in September; the Moon was not. ROUND 6 point 3.
+
+     They are now FLAGGED at every layer, and nothing has been removed, because two of the
+     three steps are escalate-to-PI under CLAUDE.md. Removing them properly means:
+       a. amend the locked manifest -- Stage 0's station set is FIXED by PI instruction,
+          and this is the same operation the Mars deletion performed (2,000 -> 1,999);
+       b. delete 3 consolidated products -- "modifies or deletes primary HDF5 datasets";
+       c. rebuild the index (it is a function of the products) and run one incremental
+          sync to atos, which would ship ~0 and remove 3. Minutes, not hours.
+     Or: keep them flagged and let `not_earth` exclude them at query time, which costs
+     nothing and loses nothing. **Deleting is tidier; flagging is reversible.** The Mars
+     precedent says delete. Not mine to choose.
 
 ---
 
