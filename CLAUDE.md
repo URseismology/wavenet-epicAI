@@ -167,11 +167,15 @@ though the capacity argument below still stands.
 > `debug` is the right home for the isolated single-change tests the testing policy
 > requires. Not for production — the cap makes it useless for anything real.
 >
-> **Use LEGACY BlueHive's `debug`, not BH3's, unless BH3 is specifically needed**
-> (PI, 2026-12-07). Legacy BH has **12** debug nodes against BH3's **one**, so there is
-> almost always an idle one. BH3's single node `bhd0090` was `down*` on 2026-12-07 and
-> jobs sat `PD (Nodes required for job are DOWN, DRAINED or reserved...)` indefinitely —
-> one node is not a partition, it is a single point of failure.
+> **Use LEGACY BlueHive's `debug` UNTIL BH3's IS AVAILABLE AGAIN** (PI, 2026-12-07).
+> This is an isolation state with a named release condition, per clause T2 — it is not
+> permanent.
+>
+> | | |
+> |---|---|
+> | **why** | BH3's single debug node `bhd0090` was `down*` on 2026-12-07; jobs sat `PD (Nodes required for job are DOWN, DRAINED or reserved…)` indefinitely. One node is not a partition, it is a single point of failure. Legacy BH has **12**. |
+> | **release when** | `ssh bluehive3 'sinfo -p debug -o "%N %t"'` reports `bhd0090` as `idle` or `mix` rather than `down*`/`drain*`. Then BH3 debug is preferable again for anything wanting more than 63 GB. |
+> | **check first** | run that `sinfo` before choosing — do not assume either way. |
 >
 > **The trade is memory, and it bites.** BH3's debug node is 56 CPU / 493 GB; legacy BH's
 > are **24 CPU / 63 GB** (`sinfo -p debug -o "%n %c %m %t"`). A `--mem` above ~60 G is

@@ -23,7 +23,7 @@ it.
 | 3 | Preprocessing | **RAN AT SCALE; doc stale, decision never recorded** | `production/orchestrator.py` |
 | 4 | Packaging | **RAN AT SCALE; doc stale, decision never recorded** | `hdf5_schema.md`, `CAMPAIGN_ISSUES.md` |
 | 5 | Delivered network coverage | **CLOSED 2026-12-07** — DECISION filled, D1–D6; awaiting PI review only | `stage_5_delivered_network_coverage.md` |
-| 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ · 6D/6E pending** | `STAGE6_HANDOFF.md` |
+| 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
 | 7 | Pair job index & correlation scheduling | **UNBLOCKED 2026-12-07** — researched through ROUND 5, PI answered Q1–Q3; index still NOT built | `stage_7_pair_job_index.md` |
 | 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for. Stage 5 no longer gates it | — |
 
@@ -128,7 +128,11 @@ index it, ship it, retire the old archive.
 - **6A ✓** consolidation tail closed — 1,712 products, 0 failures, every exclusion carries a reason.
 - **6B ✓** master index — `stations.parquet` + `station_days.parquet`, proven by rebuilding it twice from the same shards to identical digests.
 - **6C ⟳** shipped 2.1 TB to atos; per-file verification at rest in progress. Archive is **incremental**: the index ships with the shards and is the baseline for later syncs.
-- **6D** retire the stale 2026-09-30 archive. Gated on 6C *verifying*, and on PI approval.
+- **6D ✓** the stale 2026-09-30 archive is **retired, not deleted** (PI, 2026-12-07). It
+  finally has the `MANIFEST.md` its README promised in September — 1,013 rows with sha256
+  computed on atos — and a dated `RETIRED.md`. 990 of its shards are superseded; **23 are
+  the only copy** (3 of those have no raw and no scratch source anywhere), which is why it
+  is kept.
 - **6E** deferred repairs (R-19 units, R-22 location collisions, no-vertical recovery, D-6 zero-byte downloads).
 
 ---

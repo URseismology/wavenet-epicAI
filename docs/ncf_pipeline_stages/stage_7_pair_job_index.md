@@ -555,6 +555,131 @@ ROUND 5 — THE CORPUS-WIDE FILL SCAN (measured 2026-12-07; supersedes Round 4 p
 
 ---
 
+ROUND 6 — THE FLAGS, AND THREE STATIONS THAT ARE NOT ON EARTH (2026-12-07, PI direction)
+
+  PI: "is this just an incomplete record? if so create a flag so future consumers can
+  decide to discard or weight etc", and "if possible downsample the stations to 1 Hz".
+  Both turned into measurements. The second turned into something else as well.
+
+  1. YES, IT IS AN INCOMPLETE RECORD -- BUT COMPLETENESS AND QUANTITY ARE INDEPENDENT,
+     AND ONLY ONE OF THEM IS WHAT A FLOOR CONTROLS.
+
+     The bias does concentrate in low-overlap pairs, as expected:
+
+       shared days    pairs    median bias   p90     p99    >25% bias
+         1 -    7     8,982       0.333     0.974   1.000     58.8%
+         7 -   30    21,067       0.067     0.340   1.000     13.6%
+        30 -   90    39,843       0.036     0.228   0.959      9.4%
+        90 -  365   110,956       0.018     0.142   0.809      7.0%
+       365 - 1825    80,726       0.016     0.084   0.753      3.7%
+       1825 +        20,924       0.019     0.061   0.748      2.4%
+
+     *** BUT A FLOOR ON EFFECTIVE DAYS DOES NOT REMOVE THE TAIL. *** This is the result
+     that decides the design, and it is the opposite of what "it's just low-overlap pairs"
+     would predict:
+
+       floor on EFFECTIVE days    pairs kept    median bias    p99     still >25%
+             >=  1 d               277,080        0.021       0.763   18,234  6.58%
+             >=  7 d               269,599        0.021       0.755   14,842  5.51%
+             >= 30 d               245,853        0.019       0.748   10,831  4.41%
+             >= 90 d               205,055        0.016       0.732    5,978  2.92%
+
+     Even at a 90-day EFFECTIVE floor, 2.92% of surviving pairs are more than a quarter
+     absent and the p99 is still 0.73. A pair with 500 shared days each 20% full has 100
+     effective days -- it passes any floor you care to set and is four-fifths missing.
+
+     So there are TWO AXES and they are not substitutes:
+       HOW MUCH     `shared_days_effective`  -- a floor controls this
+       HOW COMPLETE `amplitude_bias`         -- a floor does NOT control this
+
+     AND THE SPARSE PAIRS ARE NOT EMPTY, which is why discarding them is the wrong
+     DEFAULT. Pairs biased >25% have a median of 82 raw shared days and **24.1 effective
+     days** -- that is a real stack, not nothing. Weight them; do not silently drop them.
+
+  2. THE FLAG, AS COLUMNS IN `pairs_effective.parquet`
+
+       record_class   complete   201,020   71.2%   bias <= 0.05
+                      partial     58,349   20.7%   0.05 < bias <= 0.25
+                      sparse      23,129    8.2%   bias > 0.25
+       amplitude_bias  the continuous value, for weighting
+       not_earth       either end is a lunar station (below)
+       needs_resample  exactly one end is off 1.0 Hz, so dt does not agree
+
+     `record_class` is a LABEL and nothing is dropped on it. A consumer discards on
+     `record_class == "sparse"`, or weights by `1 - amplitude_bias`, or ignores both --
+     which is the right answer for dispersion picking, where SNR is a ratio and the bias
+     cancels. The point is that the choice is now visible in the table rather than
+     requiring someone to read this document.
+
+  3. *** THREE STATIONS IN THIS CORPUS ARE ON THE MOON. ***
+
+     Chasing "downsample the off-rate stations to 1 Hz" led here. Two of the 24 off-rate
+     stations are at exactly **53/56 Hz = 6.625/7 Hz**, and 6.625 sps is the Apollo
+     Passive Seismic Experiment long-period rate. Checking their metadata against the
+     ALSEP deployments:
+
+       station   index date_first   Apollo landing   index lat/lon      ALSEP lat/lon
+       XA.S14    1971-02-05         1971-02-05       -3.6445 -17.4775   -3.6445 -17.4777
+       XA.S16    1972-04-21         1972-04-21       -8.9758  15.4965   -8.9759  15.4986
+       XA.S12    1970-01-01*        1969-11-19       -3.0108 -23.4246   -3.0094 -23.4246
+
+     Landing dates match to the DAY, coordinates to ~0.002 deg, and all three stop on or
+     before 1977-09-30, the day ALSEP was commanded off. These are Apollo 12, 14 and 16
+     lunar seismometers. (*S12's `date_first` is the day-grid epoch, not its landing date,
+     because the grid starts 1970-01-01 and its first two months predate day 0.)
+
+     WHY NOTHING CAUGHT THIS FOR THREE MONTHS, and it is worth stating because the same
+     blind spot will recur:
+       * NETWORK CODE IS USELESS HERE. `XA` is a generic temporary-network code; this
+         corpus also holds XA.MM01 (Massachusetts 1995), XA.O07H (Argentina 1987) and 15
+         XA.SA* (South Africa 1997-99), all perfectly ordinary terrestrial stations.
+       * SAMPLING RATE ONLY CATCHES TWO OF THE THREE. **XA.S12 is at exactly 1.0 Hz**, so
+         the rate check that found S14 and S16 does not see it -- and S12 is the largest
+         of the three, with 2,830 vertical days.
+       * COORDINATES ARE THE ONLY TEST THAT WORKS, because selenographic latitude and
+         longitude are perfectly valid terrestrial numbers. Nothing was malformed.
+
+     WHAT IT COSTS TODAY: 5,380 vertical days, 17 pairs and 5,907 shared days, each
+     carrying a `dist_km` computed as an Earth-surface great circle between selenographic
+     coordinates -- a distance between nothing. Small, and every one of them is a job the
+     index would have scheduled and a "Rayleigh arrival" somebody would later have tried
+     to interpret.
+
+     The check is now `lunar_stations()` in `stage7_effective.py`, which matches POSITION
+     against all six ALSEP sites rather than a hardcoded list of the three found -- so
+     S11, S15 and S17 are caught too if a Stage 6E re-package ever admits them.
+
+  4. DOWNSAMPLING TO 1 Hz: THE POPULATION IS 22, NOT 24, AND THE RATES ARE EXACT RATIONALS
+
+     Remove the two lunar stations and the resampling target is **22 terrestrial stations**,
+     all at exactly **125/124 Hz** (sample interval 124/125 = 0.992 s, 697 samples of drift
+     per day). They are short temporary deployments, 1999-2007, 10-604 days each:
+     BL.* (Brazil, 7), XT.* (Caribbean, 4), YF.* (Mediterranean, 4), YS.* (Pacific, 4),
+     ZL.* (Gulf of California, 3).
+
+       pairs with any off-rate end            3,590   1.27% of 282,498
+       pairs needing a resample (XOR)         3,519   the other 71 are both off-rate at
+                                                      the SAME rate and already agree
+       shared days in those                 694,027   0.47% of the corpus
+
+     125/124 is a clean rational resample -- exact, standard, no approximation.
+
+     A SEPARATE AND SMALLER POPULATION NEEDS NOTHING AT ALL. Four more stations are off
+     1.0 Hz by 20 ppm or less, which is under 2 samples of drift per day and physically
+     irrelevant. They fail only an EXACT float comparison. Resampling them would be a
+     lossy no-op; the fix for those is a tolerance in the dt check, not a transformation
+     of the data.
+
+     RECOMMENDATION -- RESAMPLE ON READ, NOT BY REWRITING THE ARCHIVE. The correlation
+     engine resamples the off-rate station's day as it loads it, keyed off the
+     `needs_resample` flag. The archive stays what the provider sent (principle C: preserve
+     what you cannot reconstruct), the operation is reversible, and no re-package, no
+     re-verification and no new archive sync is needed for 0.47% of the corpus. Rewriting
+     22 shards to gain 1.27% of pairs would put a lossy transformation into the only copy
+     of that data.
+
+---
+
 PROPOSED DESIGN
 
   TWO TABLES, BOTH DERIVED, BOTH REBUILDABLE, AUTHORITATIVE FOR NOTHING — same contract as

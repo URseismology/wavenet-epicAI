@@ -694,7 +694,36 @@ PURPOSE OF THIS FILE
       `stage6_staleness.py` exits 1 (13 stale, 1 missing) and cannot reach 0 while the 13
       legacy packagers run. Full reasoning in CAMPAIGN_ISSUES.md under R-28.
 
-  STAGE 6D — RETIRE THE STALE ARCHIVE
+  STAGE 6D — RETIRE THE STALE ARCHIVE                   *** DONE 2026-12-07 ***
+    RESULT: RETIRED, NOT DELETED (PI, 2026-12-07: "retire don't delete"). Nothing was
+    removed or moved; both archives are intact at 1,013 and 1,712 shards. Two files were
+    ADDED beside the old archive:
+
+      packaged_h5_ncf/MANIFEST.md   1,013 rows: station, bytes, mtime, **sha256 computed
+                                    on atos**, and superseded / ONLY-COPY-HERE.
+                                    *** This is the file the README has promised since
+                                    2026-09-30 and which did not exist. ***
+      packaged_h5_ncf/RETIRED.md    the dated note: what it is, what supersedes it, why,
+                                    and why it is KEPT rather than deleted.
+
+    MEASURED, by hashing all 450 GB on atos (~40 min, ~200 MB/s):
+      shards                 1,013
+      bytes                  483,352,698,252
+      superseded               990   a consolidated product for that station exists
+      ONLY-COPY-HERE            23   it does not
+    The 23 reproduce the earlier name-set comparison exactly, now by per-file check.
+
+    WHAT THE MANIFEST DELIBERATELY DOES NOT CLAIM. The README promised per-file CAMPAIGN
+    provenance. That is NOT recoverable: the mirror was a flat union of `packaged_h5`
+    across campaign roots and the root-of-origin was never recorded at copy time. The
+    manifest says so outright rather than implying a cover that does not exist. It records
+    what is measurable — size, mtime, sha256, and whether a consolidated product exists.
+    Note `superseded` means a product for that STATION exists, NOT byte-identity: the new
+    product is a merge and is a different, strictly more complete file by construction.
+
+    Working evidence kept at `wavenet_archive/_6d_work/` (rows.txt, counts.txt, the two
+    scripts).
+
     goal      `/volume1/NetBackup/wavenet_archive/packaged_h5_ncf/` (1,013 shards, 451 GB,
               2026-09-30) is retired with a note recording why
     entry     6C exits clean -- verification passed, not merely transferred
@@ -770,8 +799,14 @@ PURPOSE OF THIS FILE
          451 GB on a volume that is 7% full. There is no space pressure forcing (c) at all.
       d. Re-verify (b) landed before doing (c). Uploaded is not verified -- 6C's own trap.
 
-    STATUS: nothing deleted, nothing staged for deletion, awaiting PI direction on whether
-    to do (a) alone or (a)+(b)+(c). Evidence: `run/stage7_fill/clock_and_archive.json`.
+    *** RESOLVED BY THE PI 2026-12-07: "RETIRE DON'T DELETE." Option (a) only. ***
+    (a) is done — see the DONE block at the top of 6D. (b), the rescue copy, was
+    deliberately NOT done and should not be: its only purpose was to make (c) safe, and
+    with no deletion the 23 shards are already safe where they are. Copying
+    non-consolidated shards into the new archive's `shards/` would also contaminate the
+    very index that makes incremental syncs work — `plan` diffs `product_sha256` against
+    it, and a file with no row in the consolidation would show up forever as drift.
+    Evidence: `run/stage7_fill/clock_and_archive.json`, and the new `MANIFEST.md` itself.
 
   STAGE 6E — DEFERRED REPAIRS (do not start before 6D)
     D-3 re-measure R-19 repairability on ~30 stations
@@ -1103,8 +1138,53 @@ PURPOSE OF THIS FILE
                     2026-09-30 archive is their only known copy. `MANIFEST.md` re-confirmed
                     absent. Full answer and the retire-don't-delete recommendation: §6, 6D.
 
-  STILL RUNNING AFTER THE ADDENDUM: unchanged -- the same 13 `sweep_r1dec_pk` on legacy BH
-  and the held `sweep_cron`. Jobs 31682476, 31682493 both COMPLETED; BH3 empty.
+  ── ADDENDUM 2, same day: flags, the Moon, and 6D closed ───────────────────────────────
+
+  PI 2026-12-07, four more decisions, all acted on:
+
+    "retire don't delete"  -> 6D DONE. See the 6D block in §6. Nothing deleted; the
+                              archive gained the `MANIFEST.md` it promised in September
+                              plus a dated `RETIRED.md`. 990 superseded / 23 only-here,
+                              established by hashing all 450 GB on atos.
+    "is this just an incomplete record? if so create a flag"
+                           -> YES, and the flag is `record_class` in
+                              `pairs_effective.parquet`: complete 201,020 (71.2%) /
+                              partial 58,349 (20.7%) / sparse 23,129 (8.2%), on
+                              `amplitude_bias` thresholds 0.05 and 0.25. Nothing is
+                              dropped on it; consumers discard or weight.
+                              *** AND A FLOOR IS NOT A SUBSTITUTE FOR IT. *** At a 90-day
+                              EFFECTIVE floor, 2.92% of surviving pairs are still >25%
+                              absent (p99 = 0.73). Quantity and completeness are
+                              independent axes. Sparse pairs are not empty either —
+                              median 24.1 effective days — so weighting, not discarding,
+                              is the right default. ROUND 6 in the Stage 7 doc.
+    "downsample the stations to 1 Hz"
+                           -> 22 stations, not 24, all at exactly 125/124 Hz (697
+                              samples drift/day); a clean rational resample. 3,519 pairs
+                              / 694,027 shared days (0.47% of corpus) recovered.
+                              RECOMMENDED ON READ, not by rewriting the archive — flagged
+                              `needs_resample`. Four further stations are off by <=20 ppm
+                              and need a dt TOLERANCE, not resampling.
+    "use bh debug until bh3 is available"
+                           -> CLAUDE.md now states it as an isolation with a named release
+                              condition (clause T2): revert when
+                              `ssh bluehive3 'sinfo -p debug -o "%N %t"'` shows bhd0090
+                              idle/mix. Every job in both addenda ran on legacy BH debug.
+
+  *** AND THE THING THAT FELL OUT OF THE RESAMPLING QUESTION: THREE STATIONS IN THIS
+  CORPUS ARE ON THE MOON. *** XA.S12, XA.S14 and XA.S16 are the Apollo 12, 14 and 16
+  ALSEP seismometers — landing dates matching to the day, coordinates to ~0.002 deg, all
+  ending on or before ALSEP's 1977-09-30 shutdown. 5,380 vertical days, 17 pairs, 5,907
+  shared days, each carrying a `dist_km` computed as an Earth great circle between
+  selenographic coordinates. Flagged `not_earth`; nothing deleted.
+  Network code could not catch it (XA is also 17 ordinary terrestrial stations here) and
+  sampling rate catches only two of the three — **XA.S12 is at exactly 1.0 Hz** and is the
+  largest of them. Position is the only test that works, and `lunar_stations()` now checks
+  all six ALSEP sites so S11/S15/S17 are caught if 6E ever admits them.
+
+  STILL RUNNING AFTER BOTH ADDENDA: unchanged -- the same 13 `sweep_r1dec_pk` on legacy BH
+  and the held `sweep_cron`. Jobs 31682476, 31682493, 31682712, 31682723, 31682724 all
+  COMPLETED on legacy BH `debug`; BH3 empty.
 
   NEXT STAGE ENTRY
     * Stage 5 is CLOSED and no longer gates Stage 8. **Stage 7's index build is UNBLOCKED**

@@ -43,9 +43,60 @@ import pandas as pd
 S6 = "/scratch/tolugboj_lab/wavenet_ncf_production_v2/stage6"
 THETAS = (0.01, 0.10, 0.25, 0.50, 0.75, 0.90, 0.99)
 
+# Record-completeness classes (PI 2026-12-07: "is this just an incomplete record? if so
+# create a flag so future consumers can decide to discard or weight"). The thresholds are
+# on `amplitude_bias` = 1 - effective/raw, i.e. the fraction of the nominal record that is
+# not there. They are a LABEL, not a filter -- nothing is dropped on them.
+CLASS_EDGES = ((0.05, "complete"), (0.25, "partial"))   # else "sparse"
+
+# Apollo ALSEP deployments: (landing date, selenographic lat, lon). A station matching one
+# of these is on the MOON and is not correlatable with anything in this corpus. They reach
+# us because EarthScope distributes the Apollo PSE data under network XA, which is also a
+# generic temporary-network code used here by unrelated deployments in Massachusetts,
+# Argentina and South Africa -- so the network code cannot be the test. Coordinates can.
+ALSEP = {"S11": (0.6740, 23.4730), "S12": (-3.0094, -23.4246),
+         "S14": (-3.6445, -17.4777), "S15": (26.1322, 3.6339),
+         "S16": (-8.9759, 15.4986), "S17": (20.1908, 30.7717)}
+ALSEP_TOL_DEG = 0.05
+# Rates further than this from 1.0 Hz are a real traveltime error, not float noise.
+RATE_TOL = 1e-4
+
 
 def log(m):
     print("[eff] {}".format(m), flush=True)
+
+
+def lunar_stations(st):
+    """Stations whose coordinates land on an Apollo ALSEP site, to ALSEP_TOL_DEG.
+
+    DERIVED, NOT HARDCODED, on purpose. A hardcoded list of three would silently miss
+    S11/S15/S17 if a later re-package admitted them, and the whole reason this was missed
+    for three months is that nothing was testing for it. Matching on position also means
+    the test survives the thing that defeated the obvious checks: the network code XA is
+    shared with ordinary terrestrial deployments, and XA.S12 sits at exactly 1.0 Hz so no
+    sampling-rate check sees it either.
+    """
+    found = {}
+    for _, r in st.iterrows():
+        try:
+            la, lo = float(r.latitude), float(r.longitude)
+        except (TypeError, ValueError):
+            continue
+        if not np.isfinite(la) or not np.isfinite(lo):
+            continue
+        for site, (alat, alon) in ALSEP.items():
+            if abs(la - alat) <= ALSEP_TOL_DEG and abs(lo - alon) <= ALSEP_TOL_DEG:
+                found[r.station] = site
+    if found:
+        log("*** NOT ON EARTH -- Apollo ALSEP coordinate match: {} ***".format(
+            ", ".join("{}={}".format(k, v) for k, v in sorted(found.items()))))
+    return set(found)
+
+
+def offrate_stations(fl):
+    """Vertical-channel stations whose sampling rate is not 1.0 Hz within RATE_TOL."""
+    sr = fl.groupby("station", observed=True).sampling_rate.agg(["min", "max"])
+    return sr[(np.abs(sr["min"] - 1.0) > RATE_TOL) | (np.abs(sr["max"] - 1.0) > RATE_TOL)]
 
 
 def main():
@@ -85,8 +136,12 @@ def main():
     del S3
 
     # ---- fill, from the corpus-wide scan -------------------------------------------------
-    fl = pd.read_parquet(a.fill, columns=["station", "slot", "day_index", "fill"])
+    fl = pd.read_parquet(a.fill, columns=["station", "slot", "day_index", "fill",
+                                          "sampling_rate"])
     fl = fl[(fl.slot == "Z") & (fl.station.isin(set(stations)))]
+    offrate = offrate_stations(fl)
+    log("vertical stations off 1.0 Hz by more than {:g}: {}".format(
+        RATE_TOL, len(offrate)))
     # A station can hold more than one vertical channel (BHZ and HHZ). The day's usable
     # fill is the BEST of them -- a correlation reads one channel, not their union.
     fl = fl.groupby(["station", "day_index"], observed=True, as_index=False).fill.max()
@@ -172,6 +227,32 @@ def main():
                                      / np.maximum(out.shared_days_Z, 1)).astype(np.float32)
     for th in THETAS:
         out["shared_days_ge_%g" % th] = thr[th][ever]
+
+    # ---- the flags a consumer decides on, so nobody has to read this file --------------
+    #
+    # TWO INDEPENDENT AXES, and conflating them is the mistake this is here to prevent:
+    #   HOW MUCH  -> `shared_days_effective`, which a floor already controls
+    #   HOW COMPLETE -> `amplitude_bias`, which a floor does NOT control.
+    # Measured: at a 90-day EFFECTIVE floor, 2.92% of surviving pairs are still biased
+    # above 25% and the p99 is 0.73. A pair of 500 days each 20% full passes any floor you
+    # like and is still four-fifths absent.
+    out["record_class"] = "sparse"
+    for edge, name in reversed(CLASS_EDGES):
+        out.loc[out.amplitude_bias <= edge, "record_class"] = name
+    out["record_class"] = out.record_class.astype("category")
+
+    lun = lunar_stations(st)
+    out["lunar_a"] = out.sta_a.isin(lun)
+    out["lunar_b"] = out.sta_b.isin(lun)
+    out["not_earth"] = out.lunar_a | out.lunar_b
+
+    offr = set(offrate.index.astype(str)) if offrate is not None else set()
+    out["offrate_a"] = out.sta_a.isin(offr)
+    out["offrate_b"] = out.sta_b.isin(offr)
+    out["needs_resample"] = out.offrate_a ^ out.offrate_b    # XOR: only a MIXED pair needs
+    # a resample to make dt agree. Two stations at the same off rate already agree with
+    # each other, and two at 1.0 Hz never needed anything.
+
     out = out.sort_values(["sta_a", "sta_b"], kind="mergesort").reset_index(drop=True)
     pp = os.path.join(a.out, "pairs_effective.parquet")
     out.to_parquet(pp, index=False)
@@ -218,6 +299,19 @@ def main():
             "shared_day_weighted": round(
                 100.0 * (1 - out.shared_days_effective.sum()
                          / out.shared_days_Z.sum()), 4),
+        },
+        "record_class": {
+            k: int(v) for k, v in out.record_class.value_counts().items()},
+        "record_class_edges": {n: e for e, n in CLASS_EDGES},
+        "flags": {
+            "lunar_stations": sorted(lun),
+            "pairs_not_earth": int(out.not_earth.sum()),
+            "shared_days_not_earth": int(out.shared_days_Z[out.not_earth].sum()),
+            "offrate_stations": sorted(offr),
+            "pairs_needing_resample": int(out.needs_resample.sum()),
+            "shared_days_needing_resample": int(
+                out.shared_days_Z[out.needs_resample].sum()),
+            "pairs_with_any_offrate_end": int((out.offrate_a | out.offrate_b).sum()),
         },
         "pairs_file": pp,
         "elapsed_s": round(time.time() - t0, 1),
