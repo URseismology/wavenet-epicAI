@@ -11,6 +11,10 @@ Scope: the EarthScope ambient-noise waveform pipeline
 `docs/ml_pipeline_stages/` (the CPS-synthetic FTAN/U-Net work), which shares no data with
 it.
 
+**New to these documents?** [`GLOSSARY.md`](GLOSSARY.md) defines the ~40 terms they assume —
+shard, product, day grid, fill, pair-day, union vs channel-keyed, day-major, chunk,
+`coh_num`, hoisting, amplitude bias, the determinism bar, and the A–D / T1–T5 clauses.
+
 ---
 
 ## Status at a glance
