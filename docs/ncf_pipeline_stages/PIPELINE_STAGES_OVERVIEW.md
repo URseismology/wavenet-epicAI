@@ -28,7 +28,7 @@ shard, product, day grid, fill, pair-day, union vs channel-keyed, day-major, chu
 | 4 | Packaging | **RAN AT SCALE; doc stale, decision never recorded** | `hdf5_schema.md`, `CAMPAIGN_ISSUES.md` |
 | 5 | Delivered network coverage | **CLOSED 2026-12-07** — DECISION filled, D1–D6; awaiting PI review only | `stage_5_delivered_network_coverage.md` |
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
-| 7 | Pair job index & correlation scheduling | **BUILT + CHANNEL-KEYED 2026-12-08** — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–8 |
+| 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** (Stage 7 schema 3) — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–9 |
 | 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for. Stage 5 no longer gates it; Stage 7 no longer does either | — |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
@@ -111,8 +111,10 @@ reflow, which is what makes consolidation and incremental archiving possible at 
 actually delivered from the consolidated corpus rather than what was planned, and whether
 ray-path geometry supports global surface-wave tomography. Its DECISION field is filled:
 
-- **D1** delivered pair floor **282,498** — but ~2.9% optimistic, because shared-day counts
-  union a station's vertical channels and a correlation reads one.
+- **D1** delivered pair floor **282,498** (282,481 after the lunar removal). The "~2.9%
+  optimistic, because shared-day counts union a station's vertical channels" caveat once
+  attached here is **WITHDRAWN** — those channels are the same 1 Hz stream and the union is
+  correct. Stage 7 ROUND 9.
 - **D2** the network supports **~450 km resolution at 25 s period**, scaling as
   sqrt(period). Every one of 3,000 cells on a 412 km grid is lit by ≥710 paths with a
   median 5° azimuth gap; the limit is the Fresnel zone of 9,463 km median paths, and the
@@ -213,8 +215,8 @@ index was built the next day. Nothing now stands between the corpus and the corr
 
   | | |
   |---|---|
-  | `pairs.parquet` | 282,481 rows, 53 columns (schema 2) — one row per pair with ≥1 shared vertical day |
-  | `day_jobs.parquet` | 1,782,295 rows — one row per (day, station); **this is the scheduler's work list** |
+  | `pairs.parquet` | 282,481 rows, 40 columns (Stage 7 schema 3) — one row per pair with ≥1 shared vertical day |
+  | `day_jobs.parquet` | 1,782,295 rows, 11 columns — one row per (day, station), naming the **channel** to open; **this is the scheduler's work list** |
   | where | `/scratch/tolugboj_lab/wavenet_ncf/run/stage7_index/current/` |
   | cost | **20.1 s**, 4 cores / 64 GB, BH3 `standard`, no HDF5 file opened |
 
@@ -240,7 +242,7 @@ index was built the next day. Nothing now stands between the corpus and the corr
   |---|---|
   | "make manifest and corpus agree" | locked manifest **1,999 → 1,994**; all five Apollo rows removed in the Mars deletion's own changes schema. Found a live hole: `master.py init` defaulted to the raw 2,000-row FPS file and would have re-deployed **Mars**. Now defaults to the amended manifest *and* fails closed on any off-world station. |
   | "make schema consistent and recent" | atos archive index rebuilt and committed, release **`20261208_v2`**, **schema 3**. `plan` shipped 0 shards — the amendment changed no product bytes. Verified at rest by sha256 computed on atos. |
-  | "go for cheaper index" | keyed on (station, **channel**), per PAIR. **151,456,025 → 147,524,045** pair-days, **2.60% removed**. Pair population unchanged at 282,481 — it changes what each job is worth, not which pairs are jobs. |
+  | "go for cheaper index" | tried per-pair channel keying — **and ROUND 9 withdrew it the same day**, see below. |
 
   Two things the work itself turned up. Removing the manifest rows removed the only
   coordinates for XA.S11/S15 and silently un-flagged them — fixed with a station-code
@@ -248,8 +250,28 @@ index was built the next day. Nothing now stands between the corpus and the corr
   **failed its own determinism check**: a float32 `Fc @ Fc.T` over non-integer fills is not
   reproducible across BLAS thread counts; replaced by an explicit float64 reduction.
 
-  Still open: `shared_days_3C` is still union-keyed (a 3-component job needs the same
-  treatment per component; not scheduled, so not done carelessly).
+  **ROUND 9 — the channel keying was wrong and was reverted (PI correction, same day).**
+  *"lhz and bhz are the same since they've been resampled to the same frequency."* They
+  are: Stage 3 brings every channel to 1 Hz, and `orchestrator.select_lowest_rate_band`
+  has kept **one band per day** since 2026-09-30 (R-20). So a station's vertical channels
+  are not alternatives — they are interchangeable sources for one stream that partly
+  *partition* its days. Measured: 52.8% of a multi-channel station's days are held by
+  exactly one channel, and **51,102 station-days are held only by a non-dominant channel**,
+  every one of which the keying discarded. Where both channels hold a day they agree —
+  median correlation **0.98** in the 20–100 s band, lag exactly zero on **91%** of
+  day-pairs.
+
+  Reverted exactly: `pairs.parquet` hashes back to its pre-keying bytes. The channel moved
+  to **`day_jobs.channel`**, per (day, station), which is where it belongs — 26.1% of job
+  rows have a choice of channel and the same station can legitimately be read on LHZ one
+  day and BHZ the next, which a per-pair choice cannot express.
+
+  > The lesson is not "read more carefully". Round 8 measured precisely, asserted its
+  > invariants correctly and verified its determinism — and was wrong, because the quantity
+  > it computed was not the one the pipeline needed. **A derived table cannot be validated
+  > against itself.** Before keying an index on a field, read the code that wrote it.
+
+  Still open: `shared_days_3C` — union-keyed, and now known to be correctly so.
 - **Stage 8 — NCF production run.** Not written. Nothing gates it any more: Stage 5 is
   closed and Stage 7's index is built. Its requirements are recorded machine-readably in
   `stage7_manifest.json` under `stage8_requirements` — `coh_num_effective` beside `coh_num`,

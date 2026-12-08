@@ -16,8 +16,9 @@ specific to this pipeline.
 instrument + component. `BHZ` = Broadband, High-gain, Vertical. The first letter encodes
 the sample rate and corner period (`B`/`H` broadband, `L` long-period, `V`/`U` very/ultra
 long, `M` mid, `S`/`E` short). **A station may hold several vertical channels at once** —
-e.g. `LHZ` at 1 Hz and `BHZ` at 20 Hz — and that fact is responsible for a 2.6% error this
-pipeline carried until 2026-12-08 (see *union* below).
+e.g. `LHZ` at 1 Hz and `BHZ` at 20 Hz. After Stage 3 they are all at 1 Hz and are the same
+ground motion, so they are interchangeable rather than alternative (see *why the union over
+a station's channels is correct*).
 
 **slot** — `Z` / `H1` / `H2`, this pipeline's normalisation of component naming. Horizontals
 are called N/E *or* 1/2 depending on the operator; treating `BH1` as different from `BHN`
@@ -59,7 +60,7 @@ appeared as 0.0). They are now distinguishable.
 | **channel-day** | one channel, one day | 7,231,163 |
 | **station-day** | one station, one day, any vertical channel (`days_Z`) | 1,782,660 |
 | **station-day, 3C** | one station, one day, all three slots present | 1,720,710 |
-| **pair-day** | one *pair* of stations, one day both recorded | 151,456,025 (union) / 147,524,045 (channel-keyed) |
+| **pair-day** | one *pair* of stations, one day both recorded | 151,456,025 |
 
 A total summed over the wrong unit overstated the corpus by **35%** once already
 (per-(campaign, station) rows summed as if per-station). Before quoting a total, check what
@@ -77,18 +78,27 @@ recorded on the same day and are not jobs.
 boolean matrix product `C = B · Bᵀ`, where `B[s,d] = 1` iff station *s* holds day *d*:
 0.4 s under BLAS for all 1.1M pairs, exactly, with no sampling.
 
-**union vs channel-keyed** — the correction made on 2026-12-08.
-*Union* counts a shared day when both stations held **some** vertical channel that day.
-*Channel-keyed* requires **one named channel at each end**, chosen per pair to maximise the
-overlap. A correlation opens one channel, so only the second is a number any job can
-realise.
-> Worked example: `CH.SLE – G.SSB` has 13,068 union shared days. CH.SLE holds both LHZ and
-> BHZ; G.SSB holds LHZ. Reading LHZ at both ends gives **7,638** days — 42% less. The union
-> was counting days where CH.SLE had BHZ and G.SSB had LHZ, which is not a job.
+**why the union over a station's channels is correct** — and why this looked like a bug.
+A station often holds `BHZ` *and* `LHZ`, so counting a shared day when either is present
+looks optimistic. It is not. Stage 3 decimates **every** channel to 1 Hz and removes the
+response, and `orchestrator.select_lowest_rate_band` keeps exactly **one band per day**
+("LH, else BH, else HH" — PI rule, 2026-09-30, R-20). So the two codes are not two versions
+of the same days; they are **one 1 Hz stream filed under whichever band won each day**.
 
-Corpus-wide the union is **2.60%** optimistic. The *pair count does not change* — a union
-shared day implies some channel pair covers it — so the correction changes what each job is
-worth, not which pairs are jobs.
+> Worked example. A station runs LHZ 1995–2008 and BHZ 2008–2020. Its `days_Z` is the union
+> — the whole 25 years — and that is right: every one of those days exists exactly once, as
+> real data. Picking "the best single channel" would throw away whichever half is shorter.
+> Corpus-wide, **51,102 station-days are held only by a channel that is not the station's
+> dominant one.**
+
+Measured: 52.8% of a multi-channel station's days are held by exactly one channel; on the
+47.2% that carry two, the two agree — median correlation **0.98** in the 20–100 s band, lag
+exactly zero on **91%** of day-pairs, and splicing them gains a median 0.001%.
+
+A per-pair channel keying was built on 2026-12-08 and **withdrawn the same day** (Stage 7
+ROUNDS 8–9). What survives of it is the real need underneath: a reader must open **one**
+channel per station-day, and may open a different one the next day — so the channel is named
+per day in `day_jobs.channel`, never per pair.
 
 **`pair_id`** — a dense integer address for a pair, equal to its position in the
 upper-triangle enumeration. It is what lets the correlation engine hold one contiguous

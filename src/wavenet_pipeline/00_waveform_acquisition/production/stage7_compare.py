@@ -133,22 +133,25 @@ def main():
           not bool(pa.not_earth.any()))
     check("every pair has >= 1 shared day", bool((pa.shared_days_Z >= 1).all()))
 
-    # ---- channel keying (schema 2), and the manifest/corpus agreement it travelled with --
-    if "shared_days_Z_chan" in pa.columns:
-        check("channel keying keeps EVERY pair (the set cannot shrink)",
-              int((pa.shared_days_Z_chan < 1).sum()) == 0,
-              "{:,} pairs still >= 1 shared day".format(int((pa.shared_days_Z_chan >= 1).sum())))
-        check("the union is an upper bound on the channel-keyed count",
-              bool((pa.shared_days_Z_chan <= pa.shared_days_Z).all()))
-        check("days_lost_to_union is exactly the difference",
-              bool((pa.days_lost_to_union
-                    == pa.shared_days_Z - pa.shared_days_Z_chan).all()),
-              "{:,} pair-days lost, {:.2f}% optimistic".format(
-                  int(pa.days_lost_to_union.sum()),
-                  100.0 * pa.days_lost_to_union.sum() / max(pa.shared_days_Z.sum(), 1)))
-        check("every pair names a channel at each end",
-              bool(pa.chan_a.notna().all() and pa.chan_b.notna().all()
-                   and (pa.chan_a.str.len() > 0).all()))
+    # ---- the channel resolution (schema 3) ------------------------------------------------
+    # Schema 2's per-pair `*_chan` columns were WITHDRAWN: a station's vertical channels are
+    # the same 1 Hz stream and partly partition its days, so keying on one discarded real
+    # data. These checks assert the reversal actually landed.
+    withdrawn = [c for c in pa.columns if c.endswith("_chan")
+                 or c in ("chan_a", "chan_b", "days_lost_to_union")]
+    check("schema-2 per-pair channel columns are gone", not withdrawn,
+          "" if not withdrawn else "still present: " + ", ".join(withdrawn[:4]))
+    if "channel" in ja.columns:
+        check("every day_jobs row names a channel to open",
+              bool(ja.channel.notna().all()) and bool((ja.channel.str.len() > 0).all()))
+        check("named channels are all vertical",
+              bool(ja.channel.str[-1].str.upper().eq("Z").all()),
+              "{} distinct channels".format(ja.channel.nunique()))
+        multi = int((ja.n_channels_that_day > 1).sum())
+        check("per-day channel count is recorded",
+              bool((ja.n_channels_that_day >= 1).all()),
+              "{:,} rows ({:.1f}%) have a choice of channel".format(
+                  multi, 100.0 * multi / max(len(ja), 1)))
 
     # The manifest and the corpus must now AGREE about which stations exist (PI,
     # 2026-12-08). Checked from the index, which reads the deployed manifest -- not from

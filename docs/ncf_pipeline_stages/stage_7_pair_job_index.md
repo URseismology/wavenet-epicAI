@@ -2,14 +2,22 @@
 STAGE 7 — PAIR JOB INDEX AND CORRELATION SCHEDULING
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-**STATUS 2026-12-08: THE INDEX IS BUILT, AND CHANNEL-KEYED.** `pairs.parquet` (282,481
-rows x 53 columns, **schema 2**) and `day_jobs.parquet` (1,782,295 rows) exist, rebuild to
-identical file hashes, and reconcile against the corpus. **ROUND 7** is the build;
-**ROUND 8** is the three PI decisions of 2026-12-08 — the manifest now agrees with the
-corpus (1,994 stations), the atos archive index is current (schema 3, release
-`20261208_v2`), and the pair counts are keyed on CHANNEL, which removed 2.60% of
-pair-days that no correlation could ever have read. **Questions 6 and 8 are CLOSED.**
-Everything before ROUND 7 is the research and the design that argued for it.
+**STATUS 2026-12-08: THE INDEX IS BUILT.** `pairs.parquet` (282,481 rows x 40 columns) and
+`day_jobs.parquet` (1,782,295 rows x 11 columns), **Stage 7 schema 3**. Both rebuild to
+identical file hashes and reconcile against the corpus; 31 checks, 0 failed.
+
+- **ROUND 7** — the build.
+- **ROUND 8** — the three PI decisions: the manifest now agrees with the corpus (**1,994**
+  stations), the atos archive index is current (index schema 3, release `20261208_v2`), and
+  a per-pair channel keying that **ROUND 9 withdrew the same day**.
+- **ROUND 9** — the PI's correction: *LHZ and BHZ are the same stream after resampling.*
+  They are, the packager has kept one band per day since 2026-09-30, and keying on one
+  channel was discarding 51,102 station-days of real data. Reverted exactly —
+  `pairs.parquet` hashes back to its pre-keying bytes — and the channel moved to
+  `day_jobs`, per day, which is where it belongs.
+
+**Questions 6 and 8 are CLOSED.** Everything before ROUND 7 is the research and the design
+that argued for it.
 
 Rounds 1-6 were **RESEARCH and a DESIGN, not a result** (PI direction 2026-12-07: research
 and plan before implementation). They are kept as written. The measurements in them are
@@ -949,12 +957,16 @@ OPEN QUESTIONS FOR PI — these are decisions, and they are not mine to make
        CI.CIA - G.CRZF   18,348 km   SNR  3.0   (antipodal)
      All five return fundamental-mode Rayleigh at the right group velocity from 200 days.
 
-  6. KEY ON (station, CHANNEL)?  **ANSWERED AND DONE 2026-12-08 (PI: "go for cheaper
-     index"). See ROUND 8.** Keyed per PAIR, not per station. 151,456,025 union pair-days
-     -> 147,524,045 real ones, **2.60%**, with the pair population unchanged at 282,481.
-     88.2% of pairs are unaffected; the rest lose a median 2.9% and up to 68.9%. CH.SLE -
-     G.SSB, one of Stage 5's five named test pairs, drops from 13,068 shared days to
-     7,638. `chan_a` / `chan_b` name the channel Stage 8 must open.
+  6. KEY ON (station, CHANNEL)?  **ANSWERED: NO — THE UNION IS CORRECT. 2026-12-08.**
+     Tried in ROUND 8 and **withdrawn in ROUND 9** on the PI's correction: *"lhz and bhz
+     are the same since they've been resampled to the same frequency."* They are. Stage 3
+     brings every channel to 1 Hz and `select_lowest_rate_band` keeps ONE band PER DAY
+     (PI rule, 2026-09-30; R-20), so a station's vertical channels are interchangeable
+     sources for one stream that partly PARTITION its days. Keying on one discarded
+     **51,102 station-days** of real data.
+     `shared_days_Z` = 151,456,025, union-keyed, as it was in schema 1. What a reader
+     genuinely needs — which dataset to open — is a **per-day** fact and is now
+     `day_jobs.channel`.
 
   7. Twenty-four vertical-bearing stations are not at 1.0 Hz (ROUND 5 point 6),
      22 of them by 8,064 ppm = 697 samples of drift per day. `prepare_data` refuses a dt
@@ -1367,3 +1379,134 @@ ROUND 8 — THE CHEAPER INDEX, AND THE MANIFEST (2026-12-08, three PI decisions)
        rather than done carelessly, and the manifest says so under `channel_keying.note_3c`.
      * Stage 8 is still not started.
      * Band-limiting is still deferred.
+
+  *** ROUND 8 POINTS 1-6 ARE WITHDRAWN. The channel keying was WRONG and was reverted the
+  same day; see ROUND 9. Points 7-9 (the manifest, the Mars hole, the archive index) stand
+  unchanged. ***
+
+---
+
+ROUND 9 — THE CHANNEL KEYING WAS WRONG, AND THE REASON WAS ALREADY WRITTEN DOWN
+          (2026-12-08, PI correction)
+
+  PI: *"lhz and bhz are the same since they've been resampled to the same frequency.
+  Connect and evaluate."*
+
+  THE CORRECTION IS RIGHT AND ROUND 8's PREMISE WAS BACKWARDS. Round 8 treated a station's
+  vertical channels as competing ALTERNATIVES — pick one, count only its days — and on that
+  basis removed 3,931,980 pair-days as "days no correlation could read". They are not
+  alternatives. They are **interchangeable sources for one 1 Hz stream**, and keying on one
+  of them discards real data.
+
+  1. THE RULE WAS IN THE CODE AND IN THE ISSUES LOG THE WHOLE TIME
+
+     `orchestrator.select_lowest_rate_band`, called at `orchestrator.py:810`, keeps exactly
+     ONE band **PER DAY**: *"LH, else BH, else HH — always choose the channels with lowest
+     sample rate"* (PI rule, 2026-09-30; R-20). Its own docstring says *"Chosen per day,
+     since band coverage changes over a station's lifetime."* Stage 3 then decimates
+     whatever survived to 1 Hz and removes the response.
+
+     So a shard holding both `BHZ` and `LHZ` is not holding two versions of the same days.
+     It is holding **one 1 Hz vertical stream whose days are filed under whichever band code
+     won that day.** R-18 records the same structure from the other side: *"LH is 93.0%
+     complete while BH is 74.2% across 4x fewer operating days, on the same stations."*
+
+     *** THIS SHOULD HAVE BEEN READ BEFORE THE KEYING WAS BUILT, NOT AFTER. *** Round 5
+     point 7 found the union inflation from the BYTES and concluded "the index unions LHZ
+     and BHZ; a correlation picks one". The first half was an observation; the second was
+     an inference about the pipeline, and the pipeline's own packager already answered it.
+
+  2. MEASURED THREE WAYS BEFORE REVERTING — the PI said "evaluate", so none of this rests
+     on the argument above alone.
+
+     (a) THE DAYS PARTLY PARTITION. Over the 508 multi-channel stations' 986,694
+         station-days:
+
+           held by EXACTLY ONE channel    521,244   52.8%
+           held by TWO OR MORE            465,450   47.2%
+           held ONLY by a NON-DOMINANT channel        **51,102 station-days**
+
+         That last line is what Round 8 was throwing away. For 13 stations the minority
+         channel is the sole holder of more than 1,000 days.
+
+     (b) WHERE BOTH ARE PRESENT, THEY AGREE. `stage7_chanpair_eval.py`, legacy BH `debug`,
+         job 31684399: 40 clean stations + 13 R-22 collisions, 8 days each, 421 usable
+         day-comparisons, read from the bytes.
+
+           correlation in the 20-100 s band   median **0.979**   p95 0.99996
+           lag at maximum correlation          **exactly 0 on 91.3%** of day-pairs
+           amplitude ratio in band             median 0.90
+           r > 0.95                            78.4%
+
+         The R-22 collision group was sampled SEPARATELY, because those stations' two
+         channels may be two different instruments and averaging them in would have
+         described neither population. They look the same (median r 0.983), which is itself
+         informative: this is not a sensor-identity effect.
+
+     (c) SPLICING THE TWO BUYS NOTHING. On days where both exist, the union of their
+         non-zero samples beats the better single channel by a **median 0.001%** of a day.
+         So there is no case for sample-level merging — just read the better one.
+
+     HONEST LIMIT OF (b): 8.4% of day-pairs correlate below 0.5. The band-pass runs on the
+     contiguous day including gap zeros, so a day where the two channels have different gap
+     structure gets ringing and decorrelates for a reason that is an artefact of the
+     measurement, not of the data. The central result — median 0.98, zero lag — is not
+     sensitive to that tail, and the decision does not rest on (b) alone.
+
+  3. WHAT CHANGED, AND THE CHECK THAT MAKES THE REVERT CREDIBLE
+
+     Schema 2's per-pair columns are **WITHDRAWN**: `chan_a`, `chan_b`,
+     `shared_days_Z_chan`, `shared_days_effective_chan`, `amplitude_bias_chan`,
+     `days_lost_to_union`, and the seven `shared_days_ge_<theta>_chan`.
+     `shared_days_Z` — the union — is the usable day count again, as it was in schema 1.
+
+     **`pairs.parquet` now hashes to `32c597961a96c59d4258b5861b5995a6b31f1f1761…`, which
+     is byte-for-byte the table the first build produced before any keying.** The revert is
+     therefore exact and not merely approximately undone.
+
+  4. THE CHANNEL STILL HAS TO BE NAMED — AND IT BELONGS IN `day_jobs`, NOT IN `pairs`
+
+     This is the part Round 8 got right for the wrong reason. A reader *does* need to know
+     which dataset to open, because on 47.2% of a multi-channel station's days there are two
+     and reading both would double-count the same ground motion. But that is a **per-DAY**
+     fact about a station, not a per-pair one — the same station can legitimately be read on
+     LHZ one day and BHZ the next, which a single per-pair choice cannot express at all.
+
+       `day_jobs.parquet`  + `channel`                 the dataset to open that day
+                           + `n_channels_that_day`     1 for 73.9% of rows, 2+ for 26.1%
+
+     Chosen as the day's **highest-fill** channel, tie-broken by the packager's own
+     preference L > B > H > M > S > E. Fill first because by the time a day reaches the
+     product every channel is already 1 Hz, so the cost argument that made "lowest rate" the
+     packaging rule no longer applies; and choosing on fill keeps `day_jobs.channel`
+     consistent with `day_jobs.fill`, which is the max over that day's channels. The build
+     asserts both — every row names a channel (0 do not) and the named channel's fill equals
+     the row's fill.
+
+     Six distinct vertical channels are named across the corpus. 1,782,295 of 1,782,295 job
+     rows carry one.
+
+  5. WHAT THIS COSTS AND WHAT IT RESTORES
+
+       shared days, the number Stage 8 will use    **151,456,025**   (union, restored)
+       what Round 8 would have used                 147,524,045
+       restored                                       3,931,980 pair-days
+
+     Round 8 point 3's headline — "CH.SLE – G.SSB overstated by 42%" — is **withdrawn**.
+     13,068 is the right number for that pair. What is true, and was true before Round 8, is
+     that a correlation must open ONE channel per station-day; it may open a different one
+     on a different day, and `day_jobs` now says which.
+
+  6. THE LESSON, WHICH IS NOT "READ MORE CAREFULLY"
+
+     Round 8 measured the union inflation precisely, asserted the invariants around it
+     correctly, verified its determinism, and was wrong, because the quantity it computed
+     so carefully was not the quantity the pipeline needed. Nothing in the determinism bar,
+     the reconciliation checks or the 31-check comparator could have caught that — they all
+     verify internal consistency, and the error was in the premise.
+
+     The thing that would have caught it was reading `select_lowest_rate_band` before
+     keying on channels, and it is three calls up from the data the index is built on. The
+     PI's own 2026-09-30 rule, recorded in the function's docstring and in R-20.
+     **A derived table cannot be validated against itself.** Before keying an index on a
+     field, read the code that WROTE that field.

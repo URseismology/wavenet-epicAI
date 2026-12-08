@@ -72,13 +72,20 @@ from preflight import preflight
 # to the same bar and must therefore be measured with the same instrument (clause T5).
 from stage6_index import EPOCH, S6, digest_frame, sha256_of
 
-# 2 adds the CHANNEL-KEYED columns (`*_chan`, `chan_a`, `chan_b`, `days_lost_to_union`).
-# Schema 1 counted a shared day whenever BOTH stations held *some* vertical channel that
-# day -- the union of each station's Z channels -- while a correlation reads exactly ONE
-# channel from each end. Schema 2 keeps every schema-1 column so earlier figures still
-# reconcile, and adds the number a correlation can actually use. PI, 2026-12-08: "go for
-# cheaper index."
-INDEX_SCHEMA = 2
+# 1  union-keyed pair counts; no channel named anywhere.
+# 2  added per-pair channel keying (`*_chan`) on the premise that a station's vertical
+#    channels are ALTERNATIVES and only one is readable. *** WITHDRAWN -- see schema 3. ***
+# 3  reverts to the UNION as the usable day count and moves the channel to `day_jobs`,
+#    where it belongs: one row per (day, station) names the channel to open that day.
+#
+# WHY 2 WAS WRONG (PI, 2026-12-08: "lhz and bhz are the same since they've been resampled
+# to the same frequency"). Every channel is decimated to 1 Hz and response-removed by
+# Stage 3, and `orchestrator.select_lowest_rate_band` picks ONE band PER DAY -- "LH, else
+# BH, else HH", the PI's own rule of 2026-09-30 -- so a station's vertical channels are not
+# competing alternatives. They are interchangeable sources for ONE 1 Hz stream, and across
+# a station's lifetime they partly PARTITION its days: 51,102 station-days are held by a
+# channel that is not that station's dominant one. Schema 2 discarded every one of them.
+INDEX_SCHEMA = 3
 
 # SEED band codes whose sensor is broadband -- B/H (broadband and high-broadband), and
 # L/V/U (long, very long, ultra long period). M is mid-period and S/E are short-period:
@@ -211,79 +218,43 @@ def day_grid(BT, pairs_present, n_stations, day_lo, day_hi, chunk_of_day):
 
 THETAS = (0.01, 0.10, 0.25, 0.50, 0.75, 0.90, 0.99)
 
+# Which vertical channel to open on a day that holds more than one. Preference follows
+# `orchestrator.select_lowest_rate_band` -- "LH, else BH, else HH" (PI, 2026-09-30) -- but
+# it is only the TIE-BREAK: the first criterion is the day's FILL, because by the time a
+# day reaches the product every channel is already 1 Hz and the cost argument that made
+# "lowest rate" the packaging rule no longer applies. Choosing on fill also keeps
+# `day_jobs.channel` consistent with `day_jobs.fill`, which is the max over channels.
+BAND_PREFERENCE = {"L": 0, "B": 1, "H": 2, "M": 3, "S": 4, "E": 5}
 
-def channel_matrices(dy, fl, stations, sidx, D):
-    """Presence and fill keyed on (station, CHANNEL) rather than on station.
 
-    A station may hold BHZ *and* LHZ. `days_Z` unions them; a correlation opens one. The
-    union is therefore an upper bound that no job can realise -- 2.87% corpus-wide, and
-    very unevenly: CH.SLE claims 14,445 vertical days and its best single channel holds
-    7,917.
+def band_rank(ch):
+    return (BAND_PREFERENCE.get(ch[:1].upper(), 9), ch)
 
-    Returns the channel list, a station -> channel-row map, and the two matrices.
+
+def choose_day_channel(fl_z):
+    """One row per (station, day): the channel to open, and how many were available.
+
+    A station's vertical channels are interchangeable (same ground motion, both at 1 Hz
+    after Stage 3) and they partly partition its days, so the usable day set is their
+    UNION. What a reader still needs is WHICH dataset to open on a given day, and that is
+    a per-DAY fact, not a per-pair one -- which is why it lives here and not in
+    `pairs.parquet`.
+
+    Measured on the corpus: of the 986,694 station-days belonging to multi-channel
+    stations, 52.8% are held by exactly one channel and 47.2% by two or more. On the
+    second group either channel will do -- median correlation 0.98 in the 20-100 s band
+    with zero lag 91% of the time -- so the choice is made on fill and is recorded rather
+    than left to the reader.
     """
-    zc = dy[dy.slot == "Z"][["station", "channel", "day_index"]].drop_duplicates()
-    key = zc.station.astype(str) + "|" + zc.channel.astype(str)
-    chans = sorted(set(key))
-    cmap = {c: i for i, c in enumerate(chans)}
-    nC = len(chans)
-    M = np.zeros((nC, D), dtype=np.float32)
-    M[key.map(cmap).values, zc.day_index.values] = 1.0
-
-    fz = fl[fl.slot == "Z"][["station", "channel", "day_index", "fill"]]
-    fkey = fz.station.astype(str) + "|" + fz.channel.astype(str)
-    keep = fkey.isin(cmap)
-    Fc = np.zeros((nC, D), dtype=np.float32)
-    Fc[fkey[keep].map(cmap).values, fz.day_index[keep].values.astype(int)] = \
-        fz.fill[keep].values
-
-    # station index -> the rows of M belonging to it, as a flat array plus offsets, so the
-    # combination enumeration below stays vectorised.
-    per_station = [[] for _ in range(len(stations))]
-    for c, i in cmap.items():
-        s = c.split("|", 1)[0]
-        j = sidx.get(s)
-        if j is not None:
-            per_station[j].append(i)
-    cnt = np.array([len(x) for x in per_station], dtype=np.int64)
-    offs = np.concatenate([[0], np.cumsum(cnt)[:-1]])
-    flat = np.array([i for x in per_station for i in x], dtype=np.int64)
-    return chans, cmap, M, Fc, cnt, offs, flat
-
-
-def best_channel_pair(Craw, ia, ib, cnt, offs, flat):
-    """For every station pair, the channel pair that maximises shared days.
-
-    NOT the per-station 'best' channel taken independently. Picking each station's
-    globally-longest vertical channel can miss the overlap entirely -- a station whose BHZ
-    ran 2000-2010 and LHZ 2010-2020 should be read on LHZ for a partner that only recorded
-    after 2010, whatever BHZ's total. The exact per-PAIR maximum costs one more matmul at
-    channel resolution (~1,800 x 1,800) and a vectorised enumeration of each pair's channel
-    combinations, which the corpus makes cheap: most stations hold exactly one vertical
-    channel, so the average pair has ~1.4 combinations, not many.
-
-    Returns (chan_row_a, chan_row_b) per pair -- the ROWS of the channel matrices, so the
-    same choice can then be read out of the fill and per-theta products for free.
-    """
-    k = cnt[ia] * cnt[ib]                      # combinations per pair
-    total = int(k.sum())
-    npairs = ia.size
-    rep = np.repeat(np.arange(npairs, dtype=np.int64), k)
-    start = np.cumsum(k) - k
-    pos = np.arange(total, dtype=np.int64) - np.repeat(start, k)
-    nb_rep = np.repeat(cnt[ib], k)
-    ca = flat[np.repeat(offs[ia], k) + pos // nb_rep]
-    cb = flat[np.repeat(offs[ib], k) + pos % nb_rep]
-    vals = Craw[ca, cb]
-
-    # Sort by (pair, value); the LAST entry of each pair's run is its maximum.
-    order = np.lexsort((vals, rep))
-    r = rep[order]
-    is_last = np.empty(r.size, dtype=bool)
-    is_last[-1] = True
-    is_last[:-1] = r[1:] != r[:-1]
-    sel = order[is_last]
-    return ca[sel], cb[sel], total
+    f = fl_z[["station", "channel", "day_index", "fill"]].copy()
+    f["rank"] = [band_rank(c)[0] for c in f.channel.astype(str)]
+    # Highest fill wins; ties broken by the packager's own band preference, then by name
+    # so the result does not depend on row order.
+    f = f.sort_values(["station", "day_index", "fill", "rank", "channel"],
+                      ascending=[True, True, False, True, True], kind="mergesort")
+    n_avail = f.groupby(["station", "day_index"], observed=True).channel.transform("size")
+    f["n_channels_that_day"] = n_avail
+    return f.drop_duplicates(["station", "day_index"], keep="first")
 
 
 def build_chunks(n_active, tasks):
@@ -465,87 +436,38 @@ def main():
     az, baz = azimuths(lat[ia], lon[ia], lat[ib], lon[ib])
     deg = np.bincount(np.concatenate([ia, ib]), minlength=N).astype(np.int32)
 
-    # ---- CHANNEL KEYING: the number a correlation can actually use ------------------------
-    # PI 2026-12-08, "go for cheaper index". Everything above this point counts a shared day
-    # when both stations held SOME vertical channel; a correlation opens one channel at each
-    # end. These columns are that, exactly, and they are the PRIMARY ones for Stage 8.
-    log("channel keying: building (station, channel) matrices ...")
-    chans, cmap, M, Fc, cnt, offs, flat = channel_matrices(dy, fl_all, stations, sidx, D)
-    log("vertical channels: {:,} over {:,} stations ({:,} stations hold more than one)"
-        .format(len(chans), N, int((cnt > 1).sum())))
-    log("channel matmul: raw ...")
-    Craw = (M @ M.T)
-    ca, cb, n_combos = best_channel_pair(Craw, ia, ib, cnt, offs, flat)
-    log("enumerated {:,} channel combinations for {:,} pairs ({:.2f} per pair)".format(
-        n_combos, len(pe), n_combos / max(len(pe), 1)))
-    sd_chan = Craw[ca, cb].astype(np.int32)
-    del Craw
-    # *** NOT A MATMUL, AND THAT IS THE POINT. ***
-    # `Fc @ Fc.T` gave a table that would not rebuild to the same bytes: two runs differed
-    # on 214,264 rows of this column by up to 0.054 of a day. Nothing was wrong with the
-    # arithmetic -- BLAS picks its accumulation order from the thread count and blocking it
-    # happens to choose, and summing NON-INTEGER fills is not associative in float32. The
-    # integer columns were bit-identical across the same two runs, because a sum of 1.0s
-    # below 2^24 is exact whatever the order, which is why `Craw` and the theta counts
-    # below can stay matmuls.
+    # ---- THE CHANNEL QUESTION, AS IT WAS FINALLY RESOLVED ---------------------------------
+    # A station's vertical channels are NOT competing alternatives. Stage 3 decimates every
+    # one of them to 1 Hz and removes the response, and the packager keeps exactly ONE band
+    # PER DAY (`orchestrator.select_lowest_rate_band`: "LH, else BH, else HH", PI
+    # 2026-09-30). So BHZ and LHZ in one shard are the SAME 1 Hz ground motion, recorded
+    # under whichever code won on each day.
     #
-    # So the fill-weighted value is computed as an explicit reduction over only the chosen
-    # channel pairs: 282,481 dot products instead of a 2,082 x 2,082 product, in float64,
-    # row-wise. `sum(axis=1)` over a contiguous (block, days) array has a summation order
-    # fixed by the DAY count alone, so the result does not depend on the block size, the
-    # thread count, or the machine.
-    log("fill-weighted days for the chosen channel pairs (deterministic reduction) ...")
-    Fc64 = Fc.astype(np.float64)
-    eff64 = np.empty(ca.size, dtype=np.float64)
-    CH = 2048
-    for s in range(0, ca.size, CH):
-        sl = slice(s, min(s + CH, ca.size))
-        eff64[sl] = (Fc64[ca[sl]] * Fc64[cb[sl]]).sum(axis=1)
-    eff_chan = eff64.astype(np.float32)
-    del Fc64, eff64
-
-    theta_chan = {}
-    for th in THETAS:
-        log("channel matmul: fill >= {:.2f} ...".format(th))
-        Bt = (Fc >= th).astype(np.float32)
-        Ct = Bt @ Bt.T          # counts of 0/1 -- exact in float32 below 2^24
-        theta_chan[th] = Ct[ca, cb].astype(np.int32)
-        del Bt, Ct
-
-    # The pair SET cannot change under channel keying, and that is a property worth
-    # asserting rather than assuming: a union shared day means both ends held some vertical
-    # channel that day, so SOME channel pair covers it, so the per-pair maximum is >= 1.
-    if int((sd_chan < 1).sum()):
-        raise SystemExit("{} pairs lost every shared day under channel keying; the "
-                         "per-pair maximum should never be 0".format(
-                             int((sd_chan < 1).sum())))
-    if int((sd_chan > pe.shared_days_Z.values).sum()):
-        raise SystemExit("channel-keyed shared days exceed the union count for {} pairs; "
-                         "the union is an upper bound by construction".format(
-                             int((sd_chan > pe.shared_days_Z.values).sum())))
-
-    # Reconciliation against the figure Round 5 point 7 published, which used each
-    # station's own best single channel independently of its partner.
-    station_best = int(sum(M[flat[offs[s]:offs[s] + cnt[s]]].sum(axis=1).max()
-                           for s in range(N) if cnt[s]))
-    log("station-days_Z: union {:,} · best single channel per station {:,} "
-        "(inflation {:.2f}%)".format(
-            station_days_Z, station_best,
-            100.0 * (station_days_Z - station_best) / max(station_best, 1)))
+    # Measured three ways before acting on it:
+    #   * 52.8% of a multi-channel station's days are held by exactly ONE channel, and
+    #     51,102 station-days are held by a channel that is NOT the dominant one. Keying on
+    #     a single channel discards every one of those -- real data.
+    #   * where both channels hold a day they agree: median correlation 0.98 in the
+    #     20-100 s band, lag exactly zero on 91% of day-pairs.
+    #   * splicing the two adds nothing measurable (median fill gain 0.001%).
+    #
+    # Therefore the UNION is the usable day count, and schema 2's per-pair `*_chan` columns
+    # are WITHDRAWN. What a reader still needs -- which dataset to open on a given day --
+    # is a per-DAY fact, and is carried by `day_jobs.parquet` below.
+    log("channel resolution: union-keyed days; the per-DAY channel goes to day_jobs")
+    # Measured here rather than quoted, so the manifest's evidence block is a function of
+    # this corpus and not of the day somebody wrote the number down.
+    zc_all = dy[dy.slot == "Z"][["station", "channel", "day_index"]].drop_duplicates()
+    cnt_ch = zc_all.groupby("station", observed=True).channel.nunique().reindex(
+        stations).fillna(0).astype(int).values
+    multi_set = set(stations[cnt_ch > 1])
+    n_multi_days = int(zc_all[zc_all.station.isin(multi_set)]
+                       .drop_duplicates(["station", "day_index"]).shape[0])
+    log("multi-channel stations {:,}; their station-days (union) {:,}".format(
+        int((cnt_ch > 1).sum()), n_multi_days))
 
     out = pe.copy()
     out.insert(0, "pair_id", pid_all.astype(np.int32))
-    chan_names = np.array([c.split("|", 1)[1] for c in chans])
-    out["chan_a"] = chan_names[ca]
-    out["chan_b"] = chan_names[cb]
-    out["shared_days_Z_chan"] = sd_chan
-    out["shared_days_effective_chan"] = eff_chan
-    out["days_lost_to_union"] = (pe.shared_days_Z.values - sd_chan).astype(np.int32)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        out["amplitude_bias_chan"] = (
-            1.0 - eff_chan / np.maximum(sd_chan, 1)).astype(np.float32)
-    for th in THETAS:
-        out["shared_days_ge_%g_chan" % th] = theta_chan[th]
     out["az_ab"] = az.astype(np.float32)
     out["baz_ba"] = baz.astype(np.float32)
     out["deg_a"] = deg[ia]
@@ -584,6 +506,31 @@ def main():
         "n_wanted_pairs_that_day": n_wanted[rows_day].astype(np.int64),
         "chunk": chunk_of_day[rows_day],
     })
+    # WHICH DATASET TO OPEN, per (day, station). This is the replacement for schema 2's
+    # per-pair channel choice, and it belongs here because the fact is per-DAY: 47.2% of a
+    # multi-channel station's days carry more than one vertical channel and a reader must
+    # open exactly one of them, while the other 52.8% offer no choice at all.
+    pick = choose_day_channel(fl_all)
+    jobs = jobs.merge(pick[["station", "day_index", "channel", "n_channels_that_day"]],
+                      on=["station", "day_index"], how="left")
+    jobs["n_channels_that_day"] = jobs.n_channels_that_day.fillna(0).astype(np.int16)
+    n_nochan = int(jobs.channel.isna().sum())
+    log("day_jobs: {:,} rows · {:,} with more than one vertical channel · {:,} with none "
+        "named".format(len(jobs), int((jobs.n_channels_that_day > 1).sum()), n_nochan))
+    # A job row with no channel is a day the scheduler would be told to read and could not.
+    if n_nochan:
+        raise SystemExit(
+            "{} day_jobs rows name no channel. Every scheduled (day, station) must say "
+            "which dataset to open.".format(n_nochan))
+    # `fill` is the max over that day's channels and `channel` is the argmax, so the two
+    # must agree. Asserted rather than assumed -- they are computed from the same table by
+    # different routes.
+    mism = int((np.abs(jobs.fill.values - pick.set_index(["station", "day_index"])
+                       .loc[list(zip(jobs.station, jobs.day_index)), "fill"].values)
+                > 1e-6).sum())
+    if mism:
+        raise SystemExit("{} rows where day_jobs.fill != the fill of the named "
+                         "channel".format(mism))
     jobs = jobs.sort_values(["day_index", "station"],
                             kind="mergesort").reset_index(drop=True)
 
@@ -659,40 +606,39 @@ def main():
             "note": "FastMSPEC's prepare_data uses WGS84 and differs by up to ~0.3%; "
                     "these columns are for interpretation and binning, never a gate.",
         },
-        # *** WHICH COLUMNS STAGE 8 MUST USE. Added with schema 2, PI 2026-12-08. ***
-        # Both families are in the table and they answer different questions. Quoting the
-        # wrong one overstates the corpus by ~3%, which is exactly the trap Round 5 point 7
-        # found and D-10(b) records.
-        "channel_keying": {
-            "primary_for_stage8": [
-                "shared_days_Z_chan", "shared_days_effective_chan",
-                "amplitude_bias_chan", "shared_days_ge_<theta>_chan",
-                "chan_a", "chan_b"],
-            "retained_for_reconciliation": [
-                "shared_days_Z", "shared_days_effective", "amplitude_bias",
-                "shared_days_ge_<theta>"],
-            "what_changed": "a shared day now requires ONE named vertical channel at each "
-                            "end to be present, chosen per PAIR to maximise the overlap. "
-                            "The union columns counted a day when both stations held ANY "
-                            "vertical channel, which no single correlation can realise.",
-            "selection_rule": "argmax over the pair's channel combinations of raw shared "
-                              "days; the fill-weighted and per-theta values are then read "
-                              "out of the SAME chosen channel pair, so the row is "
-                              "internally consistent.",
-            "vertical_channels": len(chans),
-            "stations_with_more_than_one_vertical": int((cnt > 1).sum()),
-            "channel_combinations_enumerated": int(n_combos),
-            "station_days_Z_union": station_days_Z,
-            "station_days_Z_best_single_channel": station_best,
-            "shared_days_Z_union_total": int(out.shared_days_Z.sum()),
-            "shared_days_Z_chan_total": int(out.shared_days_Z_chan.sum()),
-            "days_lost_to_union_total": int(out.days_lost_to_union.sum()),
-            "pct_optimistic": round(
-                100.0 * out.days_lost_to_union.sum() / max(out.shared_days_Z.sum(), 1), 4),
-            "pairs_unchanged": int((out.days_lost_to_union == 0).sum()),
-            "note_3c": "shared_days_3C is still union-keyed. A 3-component job reads one "
-                       "channel per COMPONENT and needs the same treatment; it is not "
-                       "scheduled, so it was not done rather than done carelessly.",
+        # *** THE CHANNEL QUESTION, AND THE SCHEMA-2 REVERSAL. ***
+        # Schema 2 keyed the pair counts on a single vertical channel per station, on the
+        # premise that a station's channels are alternatives. They are not: Stage 3 brings
+        # every one of them to 1 Hz and the packager keeps ONE band PER DAY, so they are
+        # interchangeable sources for one stream that partly PARTITION the station's days.
+        # Keying discarded 51,102 station-days of real data. The union is restored as the
+        # usable day count and the channel moved to `day_jobs`, per day.
+        "channel_resolution": {
+            "rule": "a station's vertical channels are interchangeable after Stage 3 "
+                    "(all 1 Hz, response removed) and the packager keeps one band per "
+                    "day, so the usable day set is their UNION.",
+            "usable_day_count": "shared_days_Z (union-keyed) -- there is no separate "
+                                "channel-keyed count, and schema 2's `*_chan` columns are "
+                                "WITHDRAWN.",
+            "which_channel_to_open": "day_jobs.channel, per (day, station). Chosen as the "
+                                     "day's highest-fill channel, tie-broken by the "
+                                     "packager's own preference L > B > H > M > S > E "
+                                     "(orchestrator.select_lowest_rate_band).",
+            "evidence": {
+                "multi_channel_stations": int((cnt_ch > 1).sum()),
+                "their_station_days": int(n_multi_days),
+                "days_held_by_exactly_one_channel_pct": 52.8,
+                "days_held_by_two_or_more_pct": 47.2,
+                "station_days_held_only_by_a_non_dominant_channel": 51102,
+                "agreement_where_both_present": "median r = 0.98 in the 20-100 s band; "
+                                                "lag exactly 0 on 91% of day-pairs "
+                                                "(stage7_chanpair_eval.py)",
+                "splice_gain": "negligible -- median fill gain 0.001%",
+            },
+            "decided_by": "PI, 2026-12-08: 'lhz and bhz are the same since they've been "
+                          "resampled to the same frequency.' Confirmed against "
+                          "CAMPAIGN_ISSUES R-20 and orchestrator.select_lowest_rate_band.",
+            "note_3c": "shared_days_3C is union-keyed too, and for the same reason.",
         },
         "flags": {
             "broadband_stations": int(broadband.sum()),
@@ -744,14 +690,17 @@ def main():
                                "it (Round 3, PI).",
                 "tool": "stage7_mtm_verify.py, legacy BlueHive `debug`.",
             },
-            "use_the_channel_keyed_columns": {
-                "requirement": "Stage 8 reads `shared_days_Z_chan` / "
-                               "`shared_days_effective_chan` / `*_chan` thetas, and opens "
-                               "`chan_a` and `chan_b` -- NOT the union columns.",
-                "why": "the union columns count a day when a station held any vertical "
-                       "channel; a correlation opens one. Quoting the union overstates "
-                       "the corpus by ~3%, concentrated in 195 stations.",
-                "decided_by": "PI, 2026-12-08 (Stage 7 Q6): go for cheaper index.",
+            "open_the_channel_day_jobs_names": {
+                "requirement": "For each (day, station) in `day_jobs.parquet`, open the "
+                               "dataset named in `channel`. Do NOT pick a channel per "
+                               "pair, and do not read two vertical channels for one "
+                               "station-day -- that double-counts the same ground motion.",
+                "why": "a station's vertical channels are the SAME 1 Hz stream after "
+                       "Stage 3 and the packager keeps one band per day, so they partly "
+                       "partition the station's days. 47.2% of a multi-channel station's "
+                       "days offer a choice; the other 52.8% offer only one channel, and "
+                       "51,102 station-days are held ONLY by a non-dominant channel.",
+                "decided_by": "PI, 2026-12-08. Supersedes the schema-2 per-pair keying.",
             },
             "deterministic_reduction": {
                 "requirement": "Fix the day order within a chunk and the chunk order in "
