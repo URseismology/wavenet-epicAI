@@ -72,6 +72,34 @@ RESULTS — THE COST, MEASURED ON THE DENSEST REAL DAY (2026-12-08)
        96 tasks x 1 core     78 h
        192 tasks x 1 core    39 h   — BH3 has sustained 260+ concurrent tasks
 
+  3b. *** PADDING TO A POWER OF TWO IS NOT AVAILABLE. ANSWERED 2026-12-08 (PI asked). ***
+      `stage8_fftlen.py`, job 31684796, legacy BH `debug`.
+
+      THE CODE CONTAINS NO PADDING LOGIC AT ALL -- no `next_fast_len`, no `nextpow2`, no
+      power-of-two anywhere in the FastMSPEC tree. Every FFT length is either the window
+      length `n` or `l = 2n`. That is not an oversight; it is forced:
+
+        m = n
+        l = m * ceil(2n/m)            -> 2n, always, since m == n
+        ...
+        if l > m: z0 = z0[0 :: l//m]  <-- THE CONSTRAINT
+
+      `z0[0::l//m]` is a DECIMATION IN FREQUENCY: taking every (l/m)-th bin of an l-point
+      grid yields the m-point grid **only when l is an exact multiple of m**. At l = 65,536
+      and m = 21,601, `l//m` is 3, and bins 0, 3, 6 ... are the frequencies 0, 3/65536,
+      6/65536 ..., which are not k/21,601 for any k. And the taper term `fft(sx, n=n)` is a
+      length-n DFT by definition, which cannot be padded without moving the grid at all.
+
+      A power of two is a multiple of n only when n is itself a power of two, and
+      n = hours*3600 (+1) never is -- checked for 3, 4, 6, 8 and 12 h windows.
+
+      DEMONSTRATED, NOT JUST ARGUED (rule 14, both directions):
+
+        l = 2n   = 43,202   rel L2 against the shipped function   **0.000e+00**
+        l = pow2 = 65,536   rel L2 against the shipped function   **1.386e+00**  <- garbage
+
+      **So padding is not a lever. The window length is the only one.**
+
   3. *** THE WINDOW LENGTH IS 21,601 SAMPLES AND 21,601 IS PRIME. ***
 
      `build_windows` returns `win_length + 1` because the MATLAB it was translated from
@@ -83,15 +111,44 @@ RESULTS — THE COST, MEASURED ON THE DENSEST REAL DAY (2026-12-08)
        N = 21,600   2^5 x 3^3 x 5^2              fft(2N) on 7 traces   **0.0065 s**
                                                  -> **5.3x** on that term
 
-     Propagated through the whole run (the taper term does not change):
+     MEASURED END TO END, not propagated — the first estimate here said 31% because it
+     only counted the 2N transform. The length-n taper FFT is Bluestein too:
+
+       per pair-day, isolated   n=21,601  0.1033 s     n=21,600  0.0374 s   **2.76x**
+       per pair-day, real data  (inline, 420 traces, CI.ISA-CI.VTV)         **2.51x**
 
        as written, N = 21,601     7,518 CPU-h
-       with N = 21,600            **5,162 CPU-h**   — a 31% saving, ~2,350 CPU-hours
+       with N = 21,600            **~3,100 CPU-h**   — a saving of ~4,400 CPU-hours,
+                                                       roughly 59% of the whole run
+
+  3c. *** AND IT DOES NOT CHANGE THE ANSWER. Correctness checked on real data. ***
+      `stage8_winlen_check.py`, job 31684815. CI.ISA - CI.VTV (160.8 km), the 60
+      highest-fill shared days from the corpus, stacked BOTH ways:
+
+        n = 21,601   SNR 746.12   peak at 55.0 s = 2.92 km/s   126.9 s
+        n = 21,600   SNR 749.24   peak at 55.0 s = 2.92 km/s    50.5 s
+
+        pearson r between the two stacks   **0.998065**
+        lag offset                         **0 samples**
+        peak-lag difference                **0.0 s**
+        relative L2                        6.23e-02
+
+      The arrival, the velocity and the SNR are the same. They cannot be bitwise equal —
+      a different N is a different frequency grid and a different Slepian basis — so the
+      question was only ever whether the NCF anyone would interpret is the same one, and
+      it is.
+
+      *** STATED RATHER THAN BURIED: the 6.2% relative L2 is LARGER than the Python-vs-
+      MATLAB spread across ADAMA's 363 pairs (median 1.76e-3, p90 2.62e-2). *** Two
+      window lengths differ from each other by more than this implementation differs from
+      the MATLAB it was translated from. That is expected — the ADAMA comparison holds N
+      fixed and this one does not — but it means the choice cannot be defended as "within
+      numerical noise". It is defended by the arrival, the velocity and the SNR agreeing,
+      which is a seismological argument, not a numerical one.
 
      *** THIS IS A DECISION, NOT AN OPTIMISATION, AND IT IS THE PI'S. *** Dropping the
      sample is a deviation from the reference implementation, and the project's own
-     verification harness compares against that reference. It must be validated against
-     Octave before it is adopted, not simply taken because it is faster.
+     verification harness compares against that reference.
 
   4. THE ADAMA RUN IS AN INDEPENDENT CHECK, AND IT AGREES
 
@@ -140,8 +197,14 @@ DECISION — to be filled when the pilot has run. Nothing is decided yet.
 
 OPEN QUESTIONS FOR PI
 
-  1. *** THE WINDOW LENGTH. 21,601 (as the reference does it) or 21,600 (31% cheaper)? ***
-     Must be validated against Octave either way. Result 3.
+  1. *** THE WINDOW LENGTH. 21,601 (as the reference does it) or 21,600? ***
+     Padding is NOT an option (result 3b, proven). 21,600 is **2.5-2.8x cheaper per pair**
+     and takes the run from ~7,500 to ~3,100 CPU-hours. Correctness checked on real data
+     (result 3c): same arrival, same 2.92 km/s, SNR 746 vs 749, r = 0.998, zero lag
+     offset. The honest caveat is that the two differ by 6.2% relative L2, which is larger
+     than this implementation's own distance from MATLAB. **Recommendation: take 21,600,
+     and confirm it once in Octave before the full run** -- the pilot is cheap enough to
+     run both ways if you prefer.
   2. Verification bar for the pilot — ADAMA's median 1.76e-3 against MATLAB is the honest
      reference, not the README's 3.9e-6. Result 4.
   3. Concurrency: 24 chunks is the index's partition, but the run is free to use 96 or 192.
@@ -151,6 +214,8 @@ OPEN QUESTIONS FOR PI
 ---
 
 THE PLAN — THREE STEPS, AND THE FIRST TWO ARE SMALL
+
+  STEP 0  SETTLE THE WINDOW LENGTH -- done bar the PI's word. Results 3b and 3c.
 
   STEP 1  THE ENGINE, PROVEN AGAINST A KNOWN ANSWER
     Build the day-major driver: read `day_jobs` for a chunk, open the named channel per
