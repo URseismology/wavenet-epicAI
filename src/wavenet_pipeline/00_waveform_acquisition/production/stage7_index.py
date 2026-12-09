@@ -141,10 +141,21 @@ def azimuths(lat_a, lon_a, lat_b, lon_b):
 def pair_ids(a, b, n):
     """Flat upper-triangle index of (a, b), a < b, for an n x n pair space.
 
-    The SAME addressing `np.triu_indices(n, 1)` produces in order, so a pair's position in
-    the dense `pair_id` space and its position in a triu-ordered array are one number. That
-    is what lets the correlation engine hold one contiguous `float32[n_pairs, n_lags]` and
-    index it with `stack[pid] += ccf` (Round 2A).
+    The SAME addressing `np.triu_indices(n, 1)` produces in order, so a pair's position here
+    and its position in a triu-ordered array are one number. That makes `pair_id` a stable,
+    rebuild-invariant NAME for a pair, which is what it is for.
+
+    *** IT IS NOT A DENSE STACK ADDRESS, AND THIS DOCSTRING USED TO SAY IT WAS. ***
+    It claimed this "lets the correlation engine hold one contiguous `float32[n_pairs,
+    n_lags]` and index it with `stack[pid] += ccf`". That is false, and Stage 8 found it the
+    way it had to be found -- `IndexError: index 299750 is out of bounds for axis 0 with
+    size 282481` on the first dense day. The triu space over 1,494 vertical stations is
+    C(1494,2) = 1,115,271 slots and only 282,481 of them are pairs, so `stack[pair_id]`
+    needs 3.95x the memory: 96.4 GB against 24.4 GB at 10,801 complex64 bins.
+
+    THE DENSE ADDRESS IS THE ROW POSITION in `pairs.parquet`, which is sorted by `pair_id`.
+    `stage8_engine.py` builds `row_of[idx_a, idx_b] -> row` once and indexes with that.
+    GLOSSARY.md's `pair_id` entry carried the same error and is corrected too.
     """
     a = a.astype(np.int64)
     b = b.astype(np.int64)

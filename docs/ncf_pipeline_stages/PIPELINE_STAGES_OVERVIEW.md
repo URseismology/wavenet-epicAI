@@ -29,7 +29,8 @@ shard, product, day grid, fill, pair-day, union vs channel-keyed, day-major, chu
 | 5 | Delivered network coverage | **CLOSED 2026-12-07** — DECISION filled, D1–D6; awaiting PI review only | `stage_5_delivered_network_coverage.md` |
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
 | 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** (Stage 7 schema 3) — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–9 |
-| 8 | NCF production run (FastMSPEC) | **COSTED, not started** — Z-Z first (PI). ~7,500 CPU-h, 97% of it in the pair cross-spectrum | `stage_8_ncf_production.md` |
+| 8 | NCF production run (FastMSPEC) | **ENGINE BUILT AND VERIFIED 2026-12-09** — 18-check selftest PASS, transform **bitwise** vs the shipped library, 5/5 Stage 5 pairs. Full run NOT started (needs PI). Cost **1,485 CPU-h**, not 7,500 | `stage_8_ncf_production.md` RESULTS 6–13 |
+| 9 | Window length & bandwidth for a global network | **OPEN** — (n, NW) for a 9,509 km-median corpus; a 6 h window serves 25.5% of pairs at the taper floor | `stage_9_window_bandwidth.md` |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
 It still shows Stages 2–4 as "in progress" and Stage 5 as "Cross-Correlation — not started".
@@ -38,6 +39,14 @@ It does not know Stage 6 exists. **Do not use it to judge status**; use this fil
 ---
 
 ## Two structural problems, both worth fixing before adding anything
+
+> [!NOTE]
+> **The grep below is now out of date, and that is the point of this stage.** As of
+> 2026-12-09 `production/stage8_engine.py` exists and **this pipeline has computed a
+> cross-correlation**: all five Stage 5 pairs return fundamental-mode Rayleigh through it,
+> at SNR 3–17× the whitened time-domain NCF Stage 5 used. The paragraph is kept as written
+> because it is what was true until that day, and because the gap it names is the one the
+> engine closes.
 
 ### 1. The number 5 is used twice, and the real Stage 5 was never built
 
@@ -272,10 +281,31 @@ index was built the next day. Nothing now stands between the corpus and the corr
   > against itself.** Before keying an index on a field, read the code that wrote it.
 
   Still open: `shared_days_3C` — union-keyed, and now known to be correctly so.
-- **Stage 8 — NCF production run.** Not written. Nothing gates it any more: Stage 5 is
-  closed and Stage 7's index is built. Its requirements are recorded machine-readably in
-  `stage7_manifest.json` under `stage8_requirements` — `coh_num_effective` beside `coh_num`,
-  resample-on-read, a dt tolerance, and a fixed reduction order.
+- **Stage 8 — NCF production run. ENGINE BUILT AND VERIFIED 2026-12-09.**
+  `production/stage8_engine.py` (`selftest` / `run` / `merge` / `verify` / `ncf`), with all
+  six `stage8_requirements` implemented as checks rather than comments.
+
+  | | |
+  |---|---|
+  | selftest | **PASS, 18 checks** — the hoisted, grid-parameterised transform is **bitwise identical** to the shipped `compute_crosscorr_mtc_fastmspec`; a 1e-9 shape perturbation is rejected |
+  | STEP 1 exit test | **5/5** Stage 5 pairs return fundamental-mode Rayleigh, SNR 3–17× Stage 5's |
+  | measured cost | **0.0332 s/pair-day** → **1,485 CPU-h** for the corpus, **5.1×** under the 7,518 CPU-h costing |
+  | the lever | **padding, not the window length.** Result 3b's "padding is not available" was wrong — it moved `l` while pinning `m = n`, and `m` is the free variable |
+
+  Four things it corrected in documents that asserted them: `pair_id` is **not** a dense stack
+  address (1,115,271 triu slots vs 282,481 rows — 96.4 GB against 24.4 GB); `NW = 22.21` is
+  one example pair's swept value from another study, not ADAMA's production `wband = 0.001`;
+  ADAMA's Python-vs-MATLAB spread is the port's *intentional* complex-floor divergence, not a
+  noise floor; and the off-rate day offset is `d*86400` for every station after all, so
+  `needs_resample` is about the slot's content, not its position.
+
+- **Stage 9 — window length and bandwidth. OPEN, and it does not gate Stage 8.** The engine
+  takes `(n, NW, m)` as parameters, so whatever Stage 9 lands on is a flag rather than a
+  rebuild — and at 1,485 CPU-h a re-run under revised parameters is well under a day of cluster time.
+  The question is real: our median path is **9,509 km**, and at the hard `NW ≥ 3` taper floor
+  a **6 h window serves 25.5% of pairs, 12 h serves 72.3%, 24 h serves 100%** — the median
+  pair needs a window *longer than a day* to reach NW = 10. ADAMA's `winlength = 3` was
+  chosen for a regional array and does not transfer.
 
 The convention for a new stage: one `stage_N_<topic>.md` with HYPOTHESIS / SETUP / WHAT WAS
 TRIED / RESULTS / DECISION / OPEN QUESTIONS FOR PI, a row in `PROGRESS.md`, and an exit

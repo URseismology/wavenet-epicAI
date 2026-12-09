@@ -1,0 +1,24 @@
+#!/bin/bash
+#SBATCH -J s8pad
+#SBATCH -A tolugboj_lab
+#SBATCH -p debug
+#SBATCH -n 8
+#SBATCH --mem=48G
+#SBATCH -t 01:00:00
+#SBATCH -o /scratch/tolugboj_lab/wavenet_ncf/run/stage8/s8pad_%j.out
+#SBATCH -e /scratch/tolugboj_lab/wavenet_ncf/run/stage8/s8pad_%j.err
+#
+# Padding IS available in FastMSPEC -- result 3b padded the wrong variable. This validates a
+# grid-parameterised `fast_spectrum_batch` against the shipped one (known-good AND known-bad)
+# before using it, then times every candidate grid and checks the NCF on a short and a long
+# pair. 48G keeps it inside legacy BlueHive's 63 GB debug ceiling.
+set +u
+source /scratch/tolugboj_lab/softwares/anaconda/anaconda3/2021.05/etc/profile.d/conda.sh
+conda activate instaseis
+set -u
+CODE=/scratch/tolugboj_lab/wavenet_ncf/code/tree_20261013_r20/production
+OUT=/scratch/tolugboj_lab/wavenet_ncf/run/stage8/pad_n${N:-21601}
+export WAVENET_DAY_START=0
+export WAVENET_DAY_END=20786
+mkdir -p "$OUT"
+python3 "$CODE/stage8_pad.py" --out "$OUT" --n "${N:-21601}" --days "${DAYS:-15}" --nw "${NW:-21.601}"

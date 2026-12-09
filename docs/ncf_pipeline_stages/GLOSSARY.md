@@ -100,9 +100,18 @@ ROUNDS 8–9). What survives of it is the real need underneath: a reader must op
 channel per station-day, and may open a different one the next day — so the channel is named
 per day in `day_jobs.channel`, never per pair.
 
-**`pair_id`** — a dense integer address for a pair, equal to its position in the
-upper-triangle enumeration. It is what lets the correlation engine hold one contiguous
-`float32[n_pairs, n_lags]` array and write `stack[pid] += ccf`.
+**`pair_id`** — a pair's position in the upper-triangle enumeration over **all** 1,494
+vertical stations. It is a stable, rebuild-invariant *name* for a pair.
+
+> **It is not a dense address, and this entry used to say it was** ("what lets the correlation
+> engine hold one contiguous `float32[n_pairs, n_lags]` array and write `stack[pid] += ccf`").
+> The triu space is C(1494,2) = **1,115,271** slots and only **282,481** are pairs, so
+> `stack[pair_id]` needs **3.95×** the memory — 96.4 GB against 24.4 GB — and raises
+> `IndexError` against an array sized to the pair count. Stage 8 hit exactly that on its first
+> dense day (2026-12-09). **The dense address is the ROW POSITION in `pairs.parquet`**, which
+> is sorted by `pair_id`; `stage8_engine.py` builds `row_of[idx_a, idx_b]` once and uses that.
+> `stage7_index.pair_ids()`'s docstring carried the same error and is corrected too. Third
+> time this shape of defect has cost something here — see Stage 7 ROUND 9.
 
 **day-major vs pair-major** — the iteration order, and the single biggest performance
 decision in the pipeline.

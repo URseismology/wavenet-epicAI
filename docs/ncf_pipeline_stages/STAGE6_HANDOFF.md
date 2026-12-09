@@ -1001,6 +1001,171 @@ PURPOSE OF THIS FILE
 
 ───────────────────────────────────────────────────────────────
 
+## STAGE 8 — THE CORRELATION ENGINE — done — 2026-12-09
+
+  Not a Stage 6 sub-stage, written here because §5 is the protocol every stage ends with and
+  the next session reads this file first. **Stage 6 itself did not move**: 6E has not
+  started, the tier-2 purge is still held, and nothing in the atos archive or the 6B index
+  was touched.
+
+  **THIS PIPELINE HAS NOW COMPUTED A CROSS-CORRELATION.** The grep that returned nothing for
+  three months returns `production/stage8_engine.py`.
+
+  WHAT CHANGED ON DISK
+    /scratch/tolugboj_lab/wavenet_ncf/run/stage8/        <- ALL of it, nothing in production
+        probe/            chunk accumulator sizing, off-rate census, the five Stage 5 pairs
+        bandwidth_6h/, bandwidth_12h/   the (window, NW, distance) sweep
+        dayoffset/        the d*86400 vs native-rate test
+        selftest/         18 checks
+        ncf_n21601/       the five Stage 5 pairs, stacked through the engine
+        pilot2d/, pilot_pinned/   two chunks x 2 days, partials + merged + verify
+    repo: src/wavenet_pipeline/00_waveform_acquisition/production/
+        stage8_engine.py      NEW -- selftest / run / merge / verify / ncf
+        stage8_probe.py       NEW -- the four facts the engine's shape depends on
+        stage8_bandwidth.py   NEW -- (window, NW) against distance, vs the single-taper ref
+        stage8_dayoffset.py   NEW -- where day d actually starts in an off-rate product
+        stage8_pad.py         NEW -- the grid-parameterised transform, validated both ways
+        stage8_{run,ncf,probe,bandwidth,dayoffset,engine_selftest,mergeverify,
+                threadtest}.slurm + *_legacy.slurm   NEW
+        stage7_index.py       `pair_ids()` docstring CORRECTED
+    docs: stage_8_ncf_production.md   RESULTS 6-13 + DECISION filled; Q1/Q2 closed
+          stage_9_window_bandwidth.md NEW -- the open (n, NW) question
+          PIPELINE_STAGES_OVERVIEW.md status table + Stage 8/9 sections
+          GLOSSARY.md                 `pair_id` entry CORRECTED
+
+    *** NOTHING DELETED, NOTHING SHIPPED, NO PRODUCTION ROOT WRITTEN. *** preflight
+    `kind=test` passed with ZERO crossings on every job.
+
+  WHAT WAS MEASURED, AND HOW
+    the engine        **0.0332 s/pair-day** at n=21,601, NW=21.601, m=2^15, 8 pinned
+                      threads, on real dense days (chunk 10, 2015-04-10/11, 231 stations,
+                      53,155 pair-days). NOT scaled from an aggregate.
+                      -> **1,485 CPU-h for the corpus** against the costing's 7,518: 5.1x.
+    padding           result 3b's "padding is not available" is WRONG. It raised `l` while
+                      pinning `m = n`; `l = m*ceil(2n/m)` is always an exact multiple of m,
+                      so the decimation is valid for EVERY m >= n. m = 2^15 is 3.8x cheaper
+                      than m = n and deviates from the reference in NOTHING -- it beats
+                      dropping the 21,601st sample, which did deviate.
+    selftest          **18 checks, PASS.** The hoisted, grid-parameterised transform is
+                      BITWISE identical to the shipped `compute_crosscorr_mtc_fastmspec`
+                      (relative L2 0.000e+00); a 1e-9 SHAPE perturbation is rejected at
+                      1.085e-09 against a 1e-13 bar; the generalised windowing reduces
+                      exactly to `prepare_data.build_windows` at 3/4/6/8/12 h.
+    STEP 1 exit test  **5/5 Stage 5 pairs** return fundamental-mode Rayleigh, SNR 3-17x
+                      Stage 5's whitened NCF. 161 km reproduces lag and velocity exactly.
+    merge             partials merge correctly: `coh_num` and `coh_num_effective` exact
+                      against a serial re-run (28 vs 28, 28.0 vs 28.0).
+    determinism       *** THE STACK IS NOT BITWISE REPRODUCIBLE, AND IT IS THE HARDWARE. ***
+                      A thread-count explanation was proposed and was WRONG -- pinning both
+                      sides to 8 still left 4.6e-10. Bisected in six steps
+                      (`stage8_repro.py`, run on BOTH clusters): the same FFT twice, one
+                      pair-day twice, the autospec cache, `_complex_floor`, and chunk-style
+                      over 188 stations vs serial over 2 are **ALL exactly 0.000e+00**; the
+                      merge's association is 8e-17. What is NOT zero is WHERE it ran: one
+                      pair-day's |sum| is **1.246405e+02 on legacy BH and 1.246407e+02 on
+                      BH3** from identical code, bytes and pinned threads -- numpy's FFT
+                      dispatches on CPU SIMD features. Within a cluster ~6e-10; across
+                      clusters ~2.5e-5, which is ~70x BELOW this implementation's own
+                      1.76e-3 median distance from the MATLAB it was translated from. So it
+                      is a REPRODUCIBILITY property, not a correctness one. Handled by
+                      recording: `host_fingerprint()` writes CPU/host/numpy into every
+                      manifest, `verify` prints both CPUs and warns on a mismatch, and the
+                      bar is 1e-8. Threads are also pinned before numpy is imported -- which
+                      turned out to be FASTER too, 0.0332 vs 0.0459 s/pair-day, because the
+                      unpinned run oversubscribed the node's 56 cores from 8 tasks.
+    STEP 2 exit       job 2720722, both sides on one Xeon Gold 6330 at 8 pinned threads:
+                      coh_num 28 vs 28 and coh_num_effective 28.0 vs 28.0 EXACT on all three
+                      pairs; relative L2 3.99e-10 / 1.62e-09 / 7.48e-10 against a 1e-8 bar.
+                      **VERDICT: PASS.**
+    the day offset    `consolidate.py`'s hardcoded `d*86400` is CORRECT for every station,
+                      including the 22 at 125/124 Hz -- measured from the last non-zero
+                      sample, error **0** against -8.75 MILLION for the native-rate rule.
+                      Those datasets are merely allocated longer than their data.
+                      `needs_resample` is about the slot's CONTENT: 86,400 slots span
+                      85,709 s, so an exact `resample_poly(x, 124, 125)` is applied ON READ.
+    bandwidth         a predicted hard cutoff at `tau_max ~ N/(2NW)` is **REFUTED** -- the
+                      3,590 km arrival survives at 2.7x it. What is real: FastMSPEC's SNR
+                      advantage over single-taper declines 19.7x -> 1.4x from 161 km to
+                      18,348 km, and 12 h beats 6 h by 3x at 3,590 km and 2x at 18,348 km.
+    corpus geometry   median pair separation **9,509 km**. At the hard NW>=3 taper floor a
+                      6 h window serves **25.5%** of pairs, 12 h 72.3%, 24 h 100%.
+
+  WHAT WAS DECIDED, AND BY WHOM
+    PI 2026-12-09   FastMSPEC confirmed. Padding at the FFT level, because "choice of n is a
+                    data constraint and padding just interpolates spectrum doesn't add data".
+                    **Deployment before the (n, NW) choice**, with the choice to come from
+                    informed empirical tests -- which is why Stage 9 exists and does not gate
+                    Stage 8.
+    this session    MATLAB/Octave confirmation DROPPED on the merits, not for lack of a
+                    tool: MATLAB r2024b runs on BH3, but the reference reflects on the wrong
+                    parity and is broken at 21,600 (21,600 mod 4 = 0), and its complex-floor
+                    on SXY is an intentional divergence the port fixed. The bar used instead
+                    is the 5% Cosine Single-Taper path, verified to 4.8e-9 against MATLAB.
+    this session    threads pinned at 8 by default and recorded; `merge` refuses to mix.
+    NOT decided     (n, NW) for the global dataset -- Stage 9. The full run -- needs the PI.
+
+  TWO THINGS THAT WENT WRONG AND WERE CAUGHT
+    1. THE KNOWN-BAD CHECK WAS BLIND, AND THE CHECK WAS WRONG, NOT THE ENGINE. The first
+       selftest perturbed one trace by (1 + 1e-9) and the comparison did NOT reject it
+       (relative L2 4.7e-16). That is correct: the coherency is `sxy/(sqrt(sxx)*sqrt(syy))`,
+       so a per-trace scalar cancels exactly. A known-bad case the quantity is INVARIANT to
+       proves nothing about the comparison. Replaced with additive noise; the invariance is
+       now asserted in its own right so the next person does not write the same broken check.
+    2. THE FIRST MERGE-VERIFY "FAILED" AT 1e-9 AND IT WAS A SCHEDULING ARTEFACT. The chunk
+       ran on 8 cores and the verify on 4. Diagnosed by running the same verify at both
+       thread counts in one job: matched gives 7.9e-17, mismatched 1.4e-9. Exactly Stage 7
+       ROUND 8's defect in a different library. Nothing was wrong; a stack that cannot be
+       reproduced cannot tell a real change from a scheduling artefact, so the fix is to pin.
+
+  WHAT IS STILL RUNNING, AND WHERE   (live_jobs.py, both clusters AND both login-node
+                                      process tables)
+    BlueHive3   `s8run` 2717151_[10-11] -- the PINNED pilot re-run, 2 chunks x 2 days, on
+                `standard`. Submitted by this session. Its merge + verify is the clean STEP 2
+                exit and had not landed when this block was written.
+    legacy BH   13 x `sweep_r1dec_pk`, 4d08h to 7d17h elapsed of a 15-DAY walltime, on
+                bhd0048 / bhd0055. Progressing, not stuck. Unchanged by this session.
+    legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- **STILL HELD.** The release gate's
+                three conditions are unchanged and unmet. Not released.
+    BlueHive3   the PI's `rterg` soundscape_rtergpy array was NOT present on any check this
+                session. Not ours either way; left alone.
+    NOWHERE     the detached login-node inspector remains stopped (`state/STOP`), as
+                instructed. Both login-node process tables were readable on every check.
+
+  WHAT IS STILL OPEN
+    STAGE 9 -- (n, NW) for a 9,509 km-median network, cross-day windows, band-limiting.
+    THE FULL RUN -- not started, needs PI approval. 1,485 CPU-h, 15.5 h wall at 96 tasks.
+    6E deferred repairs; tier-2 scratch purge (113 stations) stays HELD.
+    The 13 stale stations still need one incremental sync once the packagers drain --
+    ~13 files, not 2 TB. Rebuild the 6B index, then Stage 7, immediately before that sync.
+
+  EXIT CONDITION
+    $ stage8_engine.py selftest        -> VERDICT: PASS (18 checks)
+         hoisted == shipped library (m = n)   relative L2 0.000e+00, BITWISE
+         a 1e-9 SHAPE perturbation is REJECTED  1.085e-09 vs a 1e-13 bar
+    $ stage8_engine.py ncf --pairs stage5 --days 200
+         -> VERDICT: PASS -- 5/5 pairs return a plausible Rayleigh group velocity
+    $ stage8_engine.py run --chunk 10 ... ; merge ; verify      (job 2720722)
+         -> coh_num 28 vs 28, coh_num_effective 28.0 vs 28.0 EXACT
+            relative L2 3.99e-10 / 1.62e-09 / 7.48e-10 vs a 1e-8 bar   VERDICT: PASS
+
+  NEXT STAGE ENTRY
+    * The engine takes `(n, NW, m)` as PARAMETERS and records them in every manifest. Do not
+      hardcode them back; `NW` defaults to `n/1000`, the production `wband = 0.001`, not the
+      22.21 the costing used.
+    * **Pin `WAVENET_FFT_THREADS` and keep it the same across run, merge and verify.** The
+      engine sets the library variables before numpy is imported, which is the only point at
+      which they are read.
+    * **Pin the CLUSTER too if a byte-identical rebuild matters.** A 24-chunk stack whose
+      tasks land on different CPUs cannot be rebuilt bitwise; the spread is ~6e-10 within a
+      cluster and ~2.5e-5 across them. Stage 7's determinism bar does NOT transfer to this
+      product, and `host_fingerprint()` in every manifest is what makes a difference
+      explainable instead of alarming.
+    * `pair_id` is a NAME, not an address. Index the stack by row position in
+      `pairs.parquet`. Both documents that said otherwise are corrected.
+    * Read `stage_8_ncf_production.md` RESULTS 6-13, not 1-5, where they disagree.
+
+───────────────────────────────────────────────────────────────
+
 ## STAGE 7 — PAIR JOB INDEX — done — 2026-12-08
 
   Not a Stage 6 sub-stage, but written here because §5 is the protocol every stage ends
