@@ -1119,11 +1119,15 @@ PURPOSE OF THIS FILE
 
   WHAT IS STILL RUNNING, AND WHERE   (live_jobs.py, both clusters AND both login-node
                                       process tables)
-    BlueHive3   `s8run` 2717151_[10-11] -- the PINNED pilot re-run, 2 chunks x 2 days, on
-                `standard`. Submitted by this session. Its merge + verify is the clean STEP 2
-                exit and had not landed when this block was written.
-    legacy BH   13 x `sweep_r1dec_pk`, 4d08h to 7d17h elapsed of a 15-DAY walltime, on
-                bhd0048 / bhd0055. Progressing, not stuck. Unchanged by this session.
+    BlueHive3   NOTHING OF OURS. Every job this session submitted has ended: the probe
+                (2714453), the pinned pilot (2717151_[10-11]), the merge+verify (2720722,
+                the STEP 2 PASS) and the reproducibility bisection (2720692) all COMPLETED.
+                On legacy BlueHive the same is true of 31686380/81 (bandwidth), 31686844
+                (day offset), 31686849/31687546 (selftest), 31686850 (the five pairs),
+                31687352 (padding) and 31687516/27/29 (the bisection).
+    legacy BH   13 x `sweep_r1dec_pk`, 4d15h to 7d23h elapsed of a 15-DAY walltime, on
+                bhd0048 / bhd0055. Progressing, not stuck. Unchanged by this session, and
+                still the reason 6C's staleness cannot reach 0.
     legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- **STILL HELD.** The release gate's
                 three conditions are unchanged and unmet. Not released.
     BlueHive3   the PI's `rterg` soundscape_rtergpy array was NOT present on any check this
