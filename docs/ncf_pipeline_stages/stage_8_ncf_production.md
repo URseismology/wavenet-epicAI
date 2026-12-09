@@ -13,9 +13,10 @@ Read RESULTS 1–5 as the COSTING (2026-12-08) and RESULTS 6–13 as the BUILD (
 **Where they disagree, 6–13 win** — in particular result 3b ("padding is not available") is
 corrected by RESULT 6, and the cost is **1,485 CPU-h** rather than 7,518.
 
-The outstanding questions — the window length and bandwidth for a 9,509 km-median global
-network, multi-day windows, and band-limiting — are **Stage 9**
-(`stage_9_window_bandwidth.md`), not loose ends here.
+The outstanding questions are **Stage 9** (`stage_9_window_bandwidth.md`), and **Stage 9 now
+GATES the full run** (PI, 2026-12-09). Stage 9 is not "pick n and NW": it is *a protocol for
+judging the quality of a correlation* — Bessel/barcode quality in frequency, FTAN quality in
+time — from which (n, NW) then follows. Without it the sweep has no objective function.
 
 Gated on nothing. Stage 5 closed 2026-12-07; Stage 7's index was built 2026-12-08.
 
@@ -597,7 +598,10 @@ THE PLAN — STATUS
                                    shipped library; 5/5 Stage 5 pairs. RESULTS 13, DECISION.
   STEP 2  ONE CHUNK END TO END     **MEASURED**: 0.0459 s/pair-day on a real dense day, and
                                    the partial-merge path exercised on two chunks.
-  STEP 3  THE FULL RUN             **NOT STARTED. Needs PI approval.**
+  STEP 3  THE FULL RUN             **NOT STARTED, AND NOW GATED ON STAGE 9** (PI,
+                                   2026-12-09): it is the tail of Stage 9 or a Stage 10,
+                                   after a protocol for judging correlation quality exists
+                                   and has chosen (n, NW). Not merely "needs approval".
 
 ---
 

@@ -30,7 +30,7 @@ shard, product, day grid, fill, pair-day, union vs channel-keyed, day-major, chu
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
 | 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** (Stage 7 schema 3) — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–9 |
 | 8 | NCF production run (FastMSPEC) | **ENGINE BUILT AND VERIFIED 2026-12-09** — 18-check selftest PASS, transform **bitwise** vs the shipped library, 5/5 Stage 5 pairs. Full run NOT started (needs PI). Cost **1,485 CPU-h**, not 7,500 | `stage_8_ncf_production.md` RESULTS 6–13 |
-| 9 | Window length & bandwidth for a global network | **OPEN** — (n, NW) for a 9,509 km-median corpus; a 6 h window serves 25.5% of pairs at the taper floor | `stage_9_window_bandwidth.md` |
+| 9 | Correlation-quality protocol, then (n, NW) | **OPEN, and it GATES Stage 8's full run** (PI 2026-12-09) — a protocol first: Bessel/barcode quality in frequency, FTAN quality in time, both against a per-path GDM52 reference | `stage_9_window_bandwidth.md` |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
 It still shows Stages 2–4 as "in progress" and Stage 5 as "Cross-Correlation — not started".
@@ -299,13 +299,24 @@ index was built the next day. Nothing now stands between the corpus and the corr
   noise floor; and the off-rate day offset is `d*86400` for every station after all, so
   `needs_resample` is about the slot's content, not its position.
 
-- **Stage 9 — window length and bandwidth. OPEN, and it does not gate Stage 8.** The engine
-  takes `(n, NW, m)` as parameters, so whatever Stage 9 lands on is a flag rather than a
-  rebuild — and at 1,485 CPU-h a re-run under revised parameters is well under a day of cluster time.
-  The question is real: our median path is **9,509 km**, and at the hard `NW ≥ 3` taper floor
-  a **6 h window serves 25.5% of pairs, 12 h serves 72.3%, 24 h serves 100%** — the median
-  pair needs a window *longer than a day* to reach NW = 10. ADAMA's `winlength = 3` was
-  chosen for a regional array and does not transfer.
+- **Stage 9 — a quality protocol, then (n, NW). OPEN, and it GATES Stage 8's full run**
+  (PI, 2026-12-09: the full run is the tail of Stage 9 or a Stage 10, not before).
+
+  The ordering matters: **without a protocol for judging a correlation there is no objective
+  function for choosing (n, NW)**, and a stack built at undefended parameters becomes the thing
+  everything downstream cites. Two axes, both already implemented somewhere and neither yet
+  pointed at this corpus:
+
+  | | |
+  |---|---|
+  | **frequency — Bessel quality** | the *barcode*: zero-crossings (`jn_zeros(0,·)`) plus maxima/minima (`jn_zeros(1,·)`) of `J_0(2πfr/c(f))`, scored by precision **and** recall with hard corridor rejection. **Caveat: the design document revises itself** — naive M/N detection gave ~5× as many "reliable" events as Z, all noise, so only Z is soundly implemented and the turning-point gate is a named open item |
+  | **time — FTAN quality** | not peak-over-RMS. `03_machine_learning/validate_ftan.recompute_ftan_from_coherence()` already takes a coherence spectrum — exactly the engine's output. **Its canonical grid is 1–20 s at dt=0.5 for 127 km CPS synthetics and must be widened** for a 1 Hz, 9,509 km-median corpus |
+  | **the reference** | `dispcurve_pick/hybrid_reference_curve.py` gives a per-path phase-velocity curve for **any** pair (GDM52 global ≥25 s, ADAMA for Africa) — it lives in the deployed BH3 tree, not repo HEAD |
+
+  And bandwidth is a function of **period as well as distance**: `2W ≲ c(f)/(2r)` with `c_min`
+  taken over the *analysis band*, while the far-field condition `r ≳ 2λ` decides which band a
+  path carries at all. At 127 km even 20 s is outside the far field; at 9,509 km the band holds
+  ~214 Bessel crossings. **The two axes do not peak at the same place.**
 
 The convention for a new stage: one `stage_N_<topic>.md` with HYPOTHESIS / SETUP / WHAT WAS
 TRIED / RESULTS / DECISION / OPEN QUESTIONS FOR PI, a row in `PROGRESS.md`, and an exit
