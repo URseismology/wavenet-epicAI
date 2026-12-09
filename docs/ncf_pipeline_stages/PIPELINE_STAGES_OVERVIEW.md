@@ -30,7 +30,7 @@ shard, product, day grid, fill, pair-day, union vs channel-keyed, day-major, chu
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
 | 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** (Stage 7 schema 3) — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–9 |
 | 8 | NCF production run (FastMSPEC) | **ENGINE BUILT AND VERIFIED 2026-12-09** — 18-check selftest PASS, transform **bitwise** vs the shipped library, 5/5 Stage 5 pairs. Full run NOT started (needs PI). Cost **1,485 CPU-h**, not 7,500 | `stage_8_ncf_production.md` RESULTS 6–13 |
-| 9 | Correlation-quality protocol, then (n, NW) | **OPEN, and it GATES Stage 8's full run** (PI 2026-12-09) — a protocol first: Bessel/barcode quality in frequency, FTAN quality in time, both against a per-path GDM52 reference | `stage_9_window_bandwidth.md` |
+| 9 | Correlation-quality protocol, then (n, NW) | **OPEN, and it GATES Stage 8's full run** (PI 2026-12-09) — one stack, two readings: **phase** velocity from the coherence picker, **group** velocity from FTAN, coupled by `U = c/[1+(T/c)dc/dT]` | `stage_9_window_bandwidth.md` |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
 It still shows Stages 2–4 as "in progress" and Stage 5 as "Cross-Correlation — not started".
@@ -302,21 +302,47 @@ index was built the next day. Nothing now stands between the corpus and the corr
 - **Stage 9 — a quality protocol, then (n, NW). OPEN, and it GATES Stage 8's full run**
   (PI, 2026-12-09: the full run is the tail of Stage 9 or a Stage 10, not before).
 
-  The ordering matters: **without a protocol for judging a correlation there is no objective
-  function for choosing (n, NW)**, and a stack built at undefended parameters becomes the thing
-  everything downstream cites. Two axes, both already implemented somewhere and neither yet
-  pointed at this corpus:
+  **One stack, two readings.** The engine produces one coherency `gamma(f)` per pair, and the
+  two quality axes are two different physical quantities pulled out of the same array:
 
-  | | |
-  |---|---|
-  | **frequency — Bessel quality** | the *barcode*: zero-crossings (`jn_zeros(0,·)`) plus maxima/minima (`jn_zeros(1,·)`) of `J_0(2πfr/c(f))`, scored by precision **and** recall with hard corridor rejection. **Caveat: the design document revises itself** — naive M/N detection gave ~5× as many "reliable" events as Z, all noise, so only Z is soundly implemented and the turning-point gate is a named open item |
-  | **time — FTAN quality** | not peak-over-RMS. `03_machine_learning/validate_ftan.recompute_ftan_from_coherence()` already takes a coherence spectrum — exactly the engine's output. **Its canonical grid is 1–20 s at dt=0.5 for 127 km CPS synthetics and must be widened** for a 1 Hz, 9,509 km-median corpus |
-  | **the reference** | `dispcurve_pick/hybrid_reference_curve.py` gives a per-path phase-velocity curve for **any** pair (GDM52 global ≥25 s, ADAMA for Africa) — it lives in the deployed BH3 tree, not repo HEAD |
+  | | | |
+  |---|---|---|
+  | **frequency** | `Re gamma(f) ~ J_0(2πfr/c(f))`, zero crossings matched to `J_0` zeros | **PHASE** velocity `c(f)` |
+  | **time** | `ifft(gamma)` → EGF → band-pass → envelope peak at lag `r/U` | **GROUP** velocity `U(T)` |
 
-  And bandwidth is a function of **period as well as distance**: `2W ≲ c(f)/(2r)` with `c_min`
-  taken over the *analysis band*, while the far-field condition `r ≳ 2λ` decides which band a
-  path carries at all. At 127 km even 20 s is outside the far field; at 9,509 km the band holds
-  ~214 Bessel crossings. **The two axes do not peak at the same place.**
+  They are derivative-coupled, `U(T) = c(T)/[1 + (T/c)·dc/dT]`, so `U < c` under normal
+  dispersion and group velocity is the noisier, more sensitive one. **They fail differently** —
+  phase by discrete cycle-skipping, FTAN by the ridge continuously breaking up — which is why
+  both are carried, and their mutual consistency is a quality signal that needs **no reference
+  curve**.
+
+  **The coherence barcode is ABANDONED** (PI, 2026-12-09). The phase-dispersion picking branch
+  superseded the scanner, and that branch's own design document says so. What Stage 9 builds on
+  is what that branch *found* — `round2_hypothesis_evaluation.tex`, which lives on BH3 and not
+  in the repo:
+
+  - **No interior optimum in bandwidth.** Wider was monotonically better out to 1.5× the
+    resolution ceiling, on convergence *and* both quality scalars. Sweep **above** `NW_high`.
+  - **A real existence cliff at distance**: their farthest quartile, 780–1,538 km, returned
+    **zero** converged units from 75 attempts. **Our median path is 9,509 km** — the whole
+    corpus sits an order of magnitude beyond where every multitaper technique they tested
+    returned nothing. That is this stage's central risk.
+  - **`NW_high` is exactly a sample count**: `n_bins = 2·NW_high` independent DFT bins per
+    zero-crossing interval. A first-principles floor, prior to any variance argument.
+  - **The picker's `bad_quality_fraction` is contaminated by the reference curve** — two of its
+    three criteria use `c_ref(f)/(2r)`. Same 376 crossings, same picker, reference offset by
+    1.5 km/s: flags went 119 → 210.
+  - **"Did not converge" ≠ "bad correlation."** Over the full band their failing quartile had a
+    strong multi-lobed envelope; the picker's cropped view misled. Two mechanistic explanations
+    were tested and both came back negative.
+  - **The window-length fix was tested once, negative, and confounded**: splicing collapsed
+    `coh_num` 1,605 → 107. **At 24 h windows we would still have 9,364 traces — 5.8× their
+    uncollapsed baseline** — so the experiment they could not afford is affordable here.
+
+  And bandwidth depends on **period as well as distance**: `c_min` is taken over the *analysis
+  band*, while the far-field condition `r ≳ 2λ` decides which band a path carries at all. At
+  127 km even 20 s is outside the far field; at 9,509 km the band holds ~214 Bessel crossings
+  against ~3 at 127 km. **The two axes do not peak at the same place.**
 
 The convention for a new stage: one `stage_N_<topic>.md` with HYPOTHESIS / SETUP / WHAT WAS
 TRIED / RESULTS / DECISION / OPEN QUESTIONS FOR PI, a row in `PROGRESS.md`, and an exit

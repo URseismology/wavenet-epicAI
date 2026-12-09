@@ -6,275 +6,307 @@ STAGE 9 — A QUALITY PROTOCOL FOR CORRELATIONS,
 **STATUS 2026-12-09: OPEN. Nothing here is decided.**
 
 **THE FULL STAGE 8 RUN IS NOT AUTHORIZED AND DOES NOT PRECEDE THIS STAGE** (PI, 2026-12-09).
-It belongs at the tail of Stage 9 or in a Stage 10, after the protocol below exists and has
-been exercised. Stage 8's own DECISION says a stack built before this closes is a stack built
-at parameters nobody has defended; that is now a scheduling rule, not a caveat.
+It is the tail of Stage 9 or a Stage 10, after the protocol below exists and has been
+exercised.
 
-This document was first written on 2026-12-09 asking for `(n, NW)` first and a quality metric
-second. **That order was wrong and the PI corrected it the same day.** Without a protocol for
-judging a correlation there is no objective function for the sweep, and `stage8_bandwidth.py`
-can only report peak-over-RMS against a hand-drawn arrival window.
+Two corrections already applied to this document, both from the PI on 2026-12-09:
 
----
-
-WHAT THIS STAGE IS FOR, STATED PLAINLY
-
-  **We need a protocol to judge the quality of a correlation.** Not a cost model, not a
-  convergence flag, not "it ran" — a measurement that says whether an NCF is good, applied the
-  same way to every pair in a 9,509 km-median global corpus.
-
-  PI, 2026-12-09, which sets the whole structure:
-  - *"we need a protocol to judge quality of correlations"*
-  - *"Fastmspec looks at quality of correlation as Bessel quality: max, min, zero crossing"*
-  - *"Choice of bandwidth is actually a function of period as well as distance"*
-  - *"for time domain SNR, the better test is FTAN quality"*
-  - *"evaluate on a sample of full corpus that represents our distance distribution"*
+1. It first asked for `(n, NW)` and treated quality as a detail. **Backwards** — without a
+   protocol for judging a correlation the sweep has no objective function.
+2. It then proposed implementing the **coherence barcode**. **Abandoned.** *"The phase
+   dispersion curve picking branch superseded the scanner."* The barcode's own design document
+   says so too; this stage builds on what that branch **found**, not on the scanner it retired.
 
 ---
 
-PART A — THE TWO QUALITY AXES, AND WHERE EACH ALREADY EXISTS
+PART A — ONE STACK, TWO READINGS, AND THE RELATION BETWEEN THEM
 
-  A correlation is judged in two domains and they fail differently. Both instruments exist
-  already; neither has been pointed at this corpus.
+  This is the part to be clear on before anything is implemented, because the two quality axes
+  are not two opinions about one number — they are two different physical quantities extracted
+  from **the same array** by two different transforms.
 
-  **A1. FREQUENCY DOMAIN — BESSEL QUALITY (the barcode).**
+  The engine produces one thing per pair: the stacked complex coherency
 
-  Aki (1957): the real part of the coherence follows `rho(f, r) ~ J_0(2*pi*f*r / c(f))`. Its
-  structure is exactly known given `c(f)`, so a candidate spectrum can be scored against a
-  *physical template* rather than against itself.
+      gamma(f) = coh_sum / coh_num        one-sided, on the m-point grid
 
-  `docs/coherence_barcode_design.tex` (FastMSPEC repo) defines the **barcode** as the ordered,
-  typed, frequency-tagged event sequence of a coherence curve:
+  **A1. FREQUENCY-DOMAIN READING -> PHASE VELOCITY c(f).**
+  Aki (1957): under a diffuse field the real part follows `Re gamma(f) ~ J_0(2*pi*f*r/c(f))`.
+  Its zero crossings sit at the tabulated zeros `j_{0,k}` of `J_0`, so each observed crossing
+  implies a velocity `c = 2*pi*f*r / j_{0,k}` — one candidate per possible `k`, which is the
+  **2*pi cycle ambiguity**, resolved against a reference curve. This is phase velocity, and it
+  is what `dispcurve_pick.extract_dispcurve` picks.
 
-      Z   zero-crossing     J_0(x) = 0                 at x = j_{0,k}  scipy.special.jn_zeros(0,.)
-      M   local maximum     J_0'(x) = -J_1(x) = 0      at x = j_{1,k}  scipy.special.jn_zeros(1,.)
-      N   local minimum     same family, interlacing strictly with Z
+  **A2. TIME-DOMAIN READING -> GROUP VELOCITY U(T).**
+  The inverse transform of `gamma(f)` is the time-domain NCF; folding its causal and acausal
+  sides gives the EGF. FTAN band-passes the EGF at a series of centre periods, takes the
+  analytic-signal envelope of each, and reads the lag of the envelope peak: at period `T` an
+  arrival at lag `t` implies `U(T) = r/t`. This is group velocity, and it is what
+  `validate_ftan.recompute_ftan_from_coherence` computes — **its first line is literally
+  `np.fft.ifft(coh_real)`**, so it consumes exactly what A1 consumes.
 
-  **Template events are ANALYTICALLY EXACT** — the Bessel-zero targets are tabulated, so only
-  the root-find for `f` in `x(f) = 2*pi*f*r/c(f)` carries tolerance. M/N come from
-  `jn_zeros(1,.)` — Hawkins & Sambridge (2019) extending Ekström et al. (2009)'s zero-crossing
-  construction to turning points. Z/M/N interlace, which is a free internal consistency check.
+  **A3. THE TWO ARE DERIVATIVE-COUPLED, NOT INDEPENDENT.**
+  With `k = omega/c(omega)` and `U = d omega / dk`:
 
-  Scoring, as that document settles it: same-type matching with a tolerance scaled to the
-  template's **local** event spacing; **precision AND recall** combined (recall alone rewards a
-  noisy candidate — raw single-taper produced ~1,135 crossings where FastMspec produced 126);
-  **hard corridor rejection** of any event implying a velocity no corridor member can explain
-  (AkiNet's architectural ±0.8 km/s bound, not a soft penalty); and **frequency-dependent
-  trust**, weighting mismatches more heavily at long period where a reference model is most
-  reliable and regional deviation is least legitimate.
+      U = c / [ 1 - (omega/c) dc/domega ]      equivalently, in period,
+
+      **U(T) = c(T) / [ 1 + (T/c) dc/dT ]**
+
+  Consequences that the protocol has to respect:
+
+  - For normal dispersion (`dc/dT > 0`, phase velocity rising with period) **U < c** always.
+    A protocol that compares an FTAN pick against a *phase*-velocity reference without
+    converting will find a systematic deficit and misread it as a defect.
+  - **Group velocity is a derivative of phase velocity.** It amplifies both real small-scale
+    structure and error. So `U(T)` is the more sensitive and the noisier of the two; `c(T)` is
+    smoother but carries a discrete cycle ambiguity that `U(T)` does not.
+  - **They fail differently, which is the whole reason to carry both.** The phase reading fails
+    by **cycle-skipping** — committing to the wrong Bessel branch, a discrete, catastrophic,
+    often confident-looking failure (AkiNet names this as the characteristic failure mode of
+    this class of method). The FTAN reading fails **continuously** — the ridge broadens,
+    fragments, or is contaminated by overtones and precursors.
+  - **Cross-consistency is a quality signal neither axis provides alone, and it is
+    reference-free.** Differentiate the picked `c(T)` to predict `U(T)`, or integrate the FTAN
+    `U(T)` to predict `c(T)` up to a constant, and compare. This matters more than it looks —
+    see PART B's finding that the picker's own quality scalar is *contaminated by reference-
+    curve error*, while a phase/group consistency check is not.
+
+  - A caveat worth stating rather than discovering: the NCF approximates the **time derivative**
+    of the Green's function, a `pi/2` phase shift and an `omega` factor. That moves phase and
+    amplitude; it leaves the envelope peak — hence the group arrival — essentially alone. And
+    `recompute_ftan_from_coherence` folds causal and acausal into a symmetric EGF, so azimuthal
+    asymmetry is averaged away. Both are fine for a quality metric and both must be stated if a
+    number from it is ever quoted as a measurement.
+
+---
+
+PART B — WHAT THE PICKING BRANCH ALREADY FOUND (this replaces the barcode)
+
+  Sources, and **two of the three are not in the public repo** — they are in the deployed tree
+  at `/scratch/tolugboj_lab/FastMSPEC_dispcurve_batch/`:
+
+      report_build/round2_hypothesis_evaluation.{tex,pdf}   <- BH3 only, the findings document
+      python/dispcurve_pick/hybrid_reference_curve.py       <- BH3 only, per-path c(f)
+      data/results/dispcurve_quality/{README.md,manifest.csv,round2_sweep/}   in the repo
+
+  Round 1: 380 pairs x 4 techniques = 1,520 units, zero errors. Round 2: 60 distance-stratified
+  pairs x 5 bandwidths = 300 units, FastMspec only.
+
+  **B1. CONVERGENCE, AND SINGLE-TAPER'S ZERO IS MECHANISTIC.**
+
+      single-taper   0/380    0.0%     unsmoothed coherence defeats cycle-jump tracking
+      FastMspec     99/380   26.1%
+      Mspec         58/380   15.3%
+      MspecBestK   100/380   26.3%
+
+  **B2. THERE WAS NO INTERIOR OPTIMUM IN BANDWIDTH. WIDER WAS MONOTONICALLY BETTER.** (H2)
+
+      NW/NW_high                    1.5     1.0     0.7     0.45    0.25
+      convergence (excl. K=0)       37%     28%     21%     17%     14%
+      mean bad_quality_fraction    0.634   0.651   0.663   0.666   0.800
+      mean freq_coverage_fraction  0.540   0.486   0.476   0.358   0.366
+
+  Every measure improves monotonically out to **1.5x the nominal resolution ceiling** with no
+  turnover. The bias-variance framework predicts an interior optimum and the sweep did not find
+  one. **Stage 9 must not assume one exists**, and the branch's own recommendation is to extend
+  the sweep ABOVE `NW_high` (2.0-3.0x) rather than below it.
+
+  **B3. A REAL EXISTENCE CLIFF AT DISTANCE, AND THE FIX IS WINDOW LENGTH.** (H3)
+
+  Quartile 4 (780-1,538 km): **zero converged units out of 75 attempts**, every pair
+  individually, including at 1.5x its own already-small `NW_high` (2.30-5.08). Not a decline —
+  an absence. The recommendation that follows is explicit: *"the only lever that helps every far
+  pair simultaneously is a longer window — no choice of bandwidth within a fixed N can rescue a
+  pair whose ceiling is already below where the method needs to operate."*
 
   > [!WARNING]
-  > **THAT DOCUMENT REVISES ITSELF, AND THE REVISION IS THE PART TO IMPLEMENT.** Its section
-  > *"Revision: From Barcode Matching to Instrumented Reference-Guided Picking"* discards the
-  > raw Z/M/N event scanner outright. Naive local-extremum detection on noisy data produced
-  > **~5x as many "reliable" M/N events as Z events, dominated by per-bin noise wiggles**, and
-  > the conclusion drawn is that this *"is not a tunable threshold problem — naive local-event
-  > detection on raw noisy data is simply not a sound foundation for a quality metric."*
-  >
-  > What replaces it: pick a real dispersion curve FIRST, with a picker that has internal
-  > quality control, and read the quality out of **that** process. `python/dispcurve_pick/`
-  > vendors and instruments seislib's `extract_dispcurve` to surface the diagnostics it already
-  > computes and then throws away. **A principled quality gate for M/N turning points is an
-  > explicitly NAMED OPEN ITEM there**, deferred until the Z-based picker is validated at scale.
-  >
-  > So *"Bessel quality: max, min, zero crossing"* is the right ambition and **only Z is
-  > currently implemented soundly.** Stage 9 must either use Z-only and say so, or do the M/N
-  > work the upstream document deferred — which is real work, not a flag.
+  > **ADAMA'S FAILING QUARTILE IS 780-1,538 km. OUR MEDIAN PATH IS 9,509 km.**
+  > Our *entire* corpus sits roughly an order of magnitude beyond the regime where every
+  > multitaper technique they tested returned nothing at a 3 h window. This is the central risk
+  > of the stage and the reason it exists.
 
-  The instrumented picker's exposed signals (`dispcurve_pick/diagnostics.py`) — the usable
-  Bessel-quality score today:
+  **B4. `NW_high` IS ALREADY A SAMPLE COUNT — a first-principles floor, exactly.**
 
-      converged                whether a curve was returned at all
-      bad_quality_fraction     share of candidate crossings failing seislib's own 3-criterion
-                               gate: adjacent-peak amplitude ratio > 3.0, crossing amplitude
-                               below half the smoothed local envelope, or spacing > 1.5x the
-                               reference-predicted step. LOWER IS BETTER.
-      n_candidate_crossings    how many crossings existed to work with at all
-      n_accepted_picks         survivors of the kernel-density picking loop
-      freq_coverage_fraction   span of the log-frequency grid the final curve covers
-      mean_amp_ratio           sharpness of each accepted pick's density peak
+      n_bins = Delta_f_zero / (1/N) = N*c/(2r) = **2 * NW_high**
 
-  **A2. TIME DOMAIN — FTAN QUALITY, NOT A PEAK-TO-RMS SNR.**
+  So `NW_high = 10` means 20 independent DFT bins per zero-crossing interval, `NW_high = 3`
+  means 6, and `NW_high < 1` means fewer than 2 — not enough grid points to represent that two
+  crossings exist at all, whatever the smoothing. This is a Rayleigh-resolution argument about
+  the transform length, prior to and independent of any estimator-variance bound. The branch
+  notes that the `K = 0` floor sits at `NW ~ 3` — the same place — and reads the two as
+  plausibly the same limit seen twice, without claiming a proof.
 
-  Stage 8 judged the time domain with peak-in-an-arrival-window over late-coda RMS. That is a
-  blunt instrument: the window must be drawn in advance, it collapses a dispersed wavetrain to
-  one number, and it moved when the lag axis changed length (Stage 8 RESULT 6b's own caveat).
-  **The better test is FTAN** — the group-velocity/period image — because a real fundamental-
-  mode Rayleigh arrival is a *ridge*, and a bad NCF fails by having no ridge, a broken ridge,
-  or a ridge in the wrong place, none of which a scalar SNR distinguishes.
+  **B5. THE PICKER'S QUALITY SCALAR IS CONTAMINATED BY THE REFERENCE CURVE.** *(the finding
+  that most constrains how Stage 9 may use it)*
 
-  **THIS IS ALREADY BUILT IN THIS REPO**, for the CPS-synthetic ML pipeline, and it consumes
-  exactly the quantity Stage 8's engine produces:
+  Two of seislib's three `bad_quality` criteria depend on `expected_fstep = c_ref(f)/(2r)` —
+  computed from the **reference** velocity, not the true one. Isolated synthetically: the same
+  376 crossings through the same unmodified picker, changing **only** the reference curve
+  (3.5 km/s truth vs a 1.5 km/s offset), moved criterion-2 flags from **119 to 210**.
 
-      src/wavenet_pipeline/03_machine_learning/validate_ftan.py
-          recompute_ftan_from_coherence(coh_real, freqs_hz, sep_km, dt, dj, fmin, fmax)
-          -> ifft the coherence, detrend, 5% cosine taper, band-pass, fold to the one-sided
-             EGF, pycwt Morlet CWT (dj = 1/24), regrid onto (period x group velocity)
+  So `bad_quality_fraction` is a joint measure of coherence quality **and** reference-curve
+  accuracy, and the two are not currently separated. The reference curve also (2) resolves the
+  cycle ambiguity and seeds the walk, and (3) defines the band `freq_coverage_fraction` is
+  measured against. The mismatch was present in all four quartiles, so it does not explain the
+  near/far gap — but it does mean **a protocol that scores quality with this scalar alone is
+  partly scoring its own prior.** The named, not-done follow-up is to compare
+  `bad_quality_fraction` against per-pair reference-curve deviation. PART A3's phase/group
+  consistency check is the other way out, because it uses no reference at all.
 
-      src/wavenet_pipeline/03_machine_learning/ftan_grid.py
-          weighted_centroid_curve(...)    the group-velocity pick off the image
-          PERIOD_GRID, VEL_GRID           the canonical axes
+  **B6. "DID NOT CONVERGE" IS NOT "BAD CORRELATION".** Over the full 0-0.35 Hz band, quartile
+  4's coherence has a real, strong, multi-lobed envelope — the picker's own cropped diagnostic
+  view suggested unstructured noise and was misleading. Two mechanistic explanations for
+  quartile 4's failure (branch-continuity fragmentation, walk reseeding) were tested and **both
+  came back negative**. This is the single strongest argument for carrying FTAN as an
+  independent axis: at exactly the distances that are our whole corpus, the picking verdict
+  alone misread the data.
 
-  > [!IMPORTANT]
-  > **THE CANONICAL GRID IS WRONG FOR THIS CORPUS AND MUST BE WIDENED FIRST.** `ftan_grid` is
-  > `PERIOD 1-20 s` x `VEL 2-5 km/s` with `dt = 0.5` and `fmin, fmax = 0.05, 1.0 Hz`, chosen
-  > for **127 km CPS synthetics**. Our data is **1 Hz** (`dt = 1.0`, Nyquist 0.5 Hz) and our
-  > median path is **9,509 km**, where the usable band is tens to ~200 s. Run unchanged it
-  > would evaluate every global pair in a band it has no energy in and report a uniformly empty
-  > FTAN — a failure that looks like bad data. Widening the period axis is a prerequisite.
+  **B7. THE WINDOW-LENGTH FIX WAS TESTED ONCE AND THE RESULT WAS NEGATIVE — BUT THE TEST WAS
+  CONFOUNDED IN A WAY OURS WOULD NOT BE.**
 
-  Candidate FTAN-quality measures, to be CHOSEN in Stage 9 rather than assumed here: ridge
-  **prominence** (peak-to-flank within a period row), ridge **continuity** across period,
-  **period coverage** (fraction of the band carrying a ridge above threshold), and **deviation
-  of the picked group velocity from the per-path reference**. The last needs A3.
+  They spliced a quartile-4 pair's 3 h windows into ~24 h (`N` 10,801 -> 86,401) and it still
+  did not converge. The stated confounds: splicing collapsed `coh_num` from the baseline's
+  **1,605 to 107** — a ~15x loss of multi-record averaging to buy an 8x gain in `N`; only one
+  bandwidth was tested at the new `N`; and sub-daily averaging structure was lost. Their own
+  verdict: *"the right follow-up, not yet done: repeat this test across several quartile-4
+  pairs, with a small NW sweep at the new N each time."*
 
-  Note the two axes measure different velocities — the barcode constrains **phase** velocity,
-  FTAN measures **group** velocity. They are not interchangeable and a protocol that reports
-  one as a check on the other has to say how it converts.
+  **That follow-up is affordable here and the confound is far weaker**, because we have days
+  they did not. Traces per pair at each window length (`windows/day = floor(24/h)*2-1`):
 
-  **A3. THE REFERENCE CURVE — AND IT EXISTS FOR ANY PAIR ON EARTH.**
+      window   win/day   CI.ISA-CI.VTV   CH.SLE-G.SSB   CI.CIA-G.CRZF
+      3 h        15        140,460         196,020         142,815
+      6 h         7         65,548          91,476          66,647
+      12 h        3         28,092          39,204          28,563
+      **24 h      1          9,364          13,068           9,521**
 
-  Both axes need `c(f)` for *this* path: the barcode template is built from it, and the FTAN
-  pick is judged against it.
-
-      FastMSPEC_dispcurve_batch/python/dispcurve_pick/hybrid_reference_curve.py
-          build_reference_curve(point_a, point_b, wave_type) -> per-path curve
-          Gdm52Map    GLOBAL, >= 25 s (used 45-150 s here)   <- the universal fallback
-          AdamaMap    Africa only, 6-40 s, higher resolution
-
-  Slowness-averaged along the great circle (Ekström convention, `1/c_avg = mean(1/c(s))`),
-  smoothed with a penalized regression spline, and **every sample tagged with its source and a
-  `low_confidence` flag** rather than silently averaged into one curve.
-
-  > [!NOTE]
-  > **`hybrid_reference_curve.py` and `gvib_loader.py` are in the DEPLOYED tree on BH3 and NOT
-  > in the public FastMSPEC repo HEAD** (verified by diff, 2026-12-09: `ccf_pipeline/` and
-  > `thomson_multitaper/` are byte-identical between the two; only `dispcurve_pick*` differs).
-  > Use `/scratch/tolugboj_lab/FastMSPEC_dispcurve_batch/python/`, and record that the newer
-  > half's provenance is the deployed tree, not the repo.
+  At 24 h our worst case is **9,364 traces — 5.8x ADAMA's uncollapsed 3 h baseline of 1,605.**
+  So the window-length fix can be tested here as a real experiment rather than a confounded
+  one, and doing so is one of this stage's most valuable deliverables.
 
 ---
 
-PART B — BANDWIDTH IS A FUNCTION OF PERIOD AS WELL AS DISTANCE (the review)
+PART C — BANDWIDTH IS A FUNCTION OF PERIOD AS WELL AS DISTANCE
 
-  Stage 8 used `W_high = c/(4r)` with a single `c = 3.5 km/s`. Right relation, wrong `c`, and
-  it hides the period dependence. The correct statement, from
-  `docs/stage5_bandwidth_theory.tex`:
+  Stage 8 used `W_high = c/(4r)` with a single `c = 3.5 km/s`: right relation, wrong `c`, and it
+  hides the period dependence. From `docs/stage5_bandwidth_theory.tex`:
 
-      2W  <~  Delta_f_zero(f) = c(f) / (2r)       the resolution criterion, PER FREQUENCY
-      NW_high(r) ~ N * c_min / (4 r)              c_min = the MINIMUM phase velocity over the
-                                                  ANALYSIS BAND, not the mean or the maximum
+      2W <~ Delta_f_zero(f) = c(f)/(2r)        the resolution criterion, PER FREQUENCY
+      NW_high(r) ~ N * c_min / (4r)            c_min = MINIMUM phase velocity over the
+                                               ANALYSIS BAND, not the mean
 
-  **"The constraint is tightest wherever c(f) is smallest"** — and for Rayleigh `c(f)` rises
-  with period, so `c_min` sits at the SHORT-period end of whatever band is analysed. **The band
-  choice therefore sets the bandwidth ceiling.** That is the first period dependence, and for
-  us it is weak: over 20-200 s, `c_min` moves 3.85 -> 4.25 km/s, about 10% on the required `N`.
+  **First period dependence (weak here).** `c(f)` rises with period, so `c_min` sits at the
+  short-period end of whatever band is analysed — *the band choice sets the ceiling*. Over
+  20-200 s, `c_min` moves 3.85 -> 4.25 km/s: ~10% on the required `N`.
 
-  **The second period dependence is the strong one, and it runs the other way.** A path carries
-  a period band set by geometry — Aki's formulation needs the far field, conventionally
-  `r >~ 2*lambda = 2*c*T`:
+  **Second period dependence (strong, and it runs the other way).** The far-field condition
+  `r >~ 2*lambda = 2cT` decides which band a path carries at all:
 
-      T_max(r) ~ r / (2c)        long paths carry long periods
-      r_min(T) ~ 2*c*T           and SHORT paths cannot carry long ones at all
+      T_max(r) ~ r/(2c)       long paths carry long periods
+      r_min(T) ~ 2cT          short paths cannot carry long ones
 
-  At our minimum separation of **127 km**, even 20 s needs 154 km — **the shortest pairs are
-  outside the far field for the whole band a 1 Hz global corpus is good for.** And the number
-  of Bessel events in a band scales as `(f2 - f1) * 2r / c`:
+  At our minimum separation of **127 km**, even 20 s needs 154 km — the shortest pairs are
+  outside the far field for the whole band a 1 Hz global corpus is good for. And the event count
+  in a band scales as `(f2-f1)*2r/c`: ~**3** zero crossings at 127 km over 5-50 s against ~**214**
+  at 9,509 km over 20-200 s.
 
-      r = 127 km,    band 5-50 s     ~ 3 zero-crossings     little to match, easy to resolve
-      r = 9,509 km,  band 20-200 s   ~ 214 zero-crossings   much to match, hard to resolve
+  **So the two axes do not peak at the same place.** The phase/Bessel axis wants many crossings
+  *resolved* — long path, small `W`. The FTAN/group axis wants enough bandwidth and lag reach to
+  see a ridge. And B2 measured convergence still *improving* at 1.5x the resolution ceiling,
+  which points the opposite way from the theory. Stage 9 resolves this empirically or not at all.
 
-  **So the two quality axes do not peak at the same place.** Barcode quality wants many
-  crossings *resolved*, which wants a long path AND a small `W`; FTAN quality wants a clean
-  dispersed wavetrain, which wants enough bandwidth to see a ridge at all. The protocol must
-  report both, and the `(n, NW)` choice must trade them per regime.
+  Window length required, with a PLACEHOLDER global Rayleigh `c(f)` that Stage 9 must replace
+  with the real per-path GDM52 average:
 
-  Carried through to the window length — with a PLACEHOLDER global Rayleigh `c(f)` that Stage 9
-  must replace with the real per-path GDM52 average from A3:
+      R (km)      usable band     c_min      N at NW_high=3    N at NW_high=10
+      3,183       20-200 s        3.85       2.8 h             9.2 h
+      6,206       20-200 s        3.85       5.4 h             17.9 h
+      **9,509     20-200 s        3.85       8.2 h             27.4 h**
+      12,992      20-200 s        3.85       11.2 h            37.5 h
+      19,989      20-200 s        3.85       17.3 h            57.7 h
 
-      R (km)      usable band     c_min      N at NW=3       N at NW=10
-      3,183       20-200 s        3.85       2.8 h           9.2 h
-      6,206       20-200 s        3.85       5.4 h           17.9 h
-      **9,509     20-200 s        3.85       8.2 h           27.4 h**
-      12,992      20-200 s        3.85       11.2 h          37.5 h
-      19,989      20-200 s        3.85       17.3 h          57.7 h
+  Read `NW_high = 3` as "6 DFT bins per crossing, thin" and `NW_high = 10` as "20 bins,
+  comfortable" (B4). The branch's own caveat applies: **10 is an empirical anchor, not derived**
+  — it is roughly what their nearest quartile already had — and B4 makes `5-6` the better-
+  grounded target. **The median pair needs a window longer than a day to reach NW_high = 10**,
+  and a window beyond 86,400 samples cannot be built from one day: cross-day windowing is a
+  change to the Stage 8 engine, not a parameter.
 
-  Restricting to long period only (100-200 s) raises `c_min` to 4.25 and buys ~9% — real, and
-  not the lever. **The lever is `N`, and the median pair needs a window longer than a day to
-  reach NW = 10.** Stage 8's architectural flag stands: a window beyond 86,400 samples cannot
-  be built from one day, so cross-day windowing is a change to the engine, not a parameter.
-
-  AND THE TAPER FLOOR IS HARD, NOT SOFT. `FastMultitaper` RAISES at `K = 0`, which this
-  project's `cutoff = 1-1e-5` hits below `NW ~ 3` — a guard added upstream on 2026-09-04 after
-  65/300 sweep points failed with a confusing downstream error. There is no "just use a
-  smaller bandwidth" escape below it.
+  AND THE TAPER FLOOR IS HARD. `FastMultitaper` RAISES at `K = 0`, below `NW ~ 3`. The branch's
+  standing instruction: **floor any sweep grid well above it by construction** rather than
+  rediscovering it — they lost 65/300 points, 51% of quartile 4's, to exactly this.
 
 ---
 
-PART C — THE SAMPLE: REPRESENTATIVE OF THE CORPUS, NOT FIVE PAIRS
+PART D — THE SAMPLE
 
   PI: *"evaluate on a sample of full corpus that represents our distance distribution."*
 
-  Stage 5's five pairs span the regimes but are five, and the differences this stage reads are
-  smaller than the pair-to-pair spread. The corpus distribution, from `pairs.parquet`:
+  Corpus distribution, from `pairs.parquet` (282,481 pairs):
 
       p0 127 km · p10 3,183 · p25 6,206 · **p50 9,509** · p75 12,992 · p90 15,569 · p100 19,989
 
-  Design requirements for the sample:
-  - **Stratified by distance decile**, so the result is a function of regime rather than an
-    average over one.
-  - **Fixed across the whole sweep**, so every `(n, NW)` comparison is within-pair.
-  - **Query-filtered, not hand-picked**: a `shared_days_ge_<theta>` floor and an
-    `amplitude_bias` ceiling are already columns (Stage 7's "every floor is a query filter").
-  - **No station reused across strata.** Stage 5 hit this: selecting by maximum shared days put
-    G.DRV in three of five pairs — testing one station's data three times and calling it five
-    pairs.
-  - **Enough days per pair that the metric is not noise.** Stage 8's bandwidth sweep used 15
-    days and its long-pair peak wandered ±700 s; the 200-day exit test did not. Size this from
-    a convergence check, not from taste.
-  - Sized against the measured cost. At **0.0332 s/pair-day**, 200 pairs x 200 days x ~20
-    `(n, NW)` points is ~4,500 CPU-h — more than the whole corpus at one setting (1,485), which
-    is itself the budget question for PART E.
+  - **Stratified by distance decile**, so the result is a function of regime.
+  - **Fixed across the sweep**, so every `(n, NW)` comparison is within-pair.
+  - **Query-filtered, not hand-picked**: `shared_days_ge_<theta>` and `amplitude_bias` are
+    columns (Stage 7: every floor is a query filter).
+  - **No station reused across strata.** Stage 5 selected on maximum shared days and put G.DRV
+    in three of five pairs — one station's data tested three times.
+  - **Report quality for ALL units, not just converged ones.** The branch's own caveat: its
+    quality scalars were averaged over converged units only, so as convergence fell the average
+    was taken over a shrinking, selected subset — as few as 3.
+  - Size the days per pair from a convergence check. Stage 8's 15-day sweep had a ±700 s peak
+    wander at long range; its 200-day run did not.
+  - Budget: at **0.0332 s/pair-day**, 200 pairs x 200 days x ~20 `(n, NW)` points is ~4,500
+    CPU-h, against 1,485 for the whole corpus at one setting. The sweep is the expensive part.
 
 ---
 
-PART D — WHAT STAGE 9 MUST PRODUCE
+PART E — WHAT STAGE 9 MUST PRODUCE
 
-  1. **A written protocol** for judging a correlation's quality: the Bessel/barcode score
-     (Z-only, or Z+M/N with the deferred turning-point gate actually designed), the FTAN score,
-     the reference curve each is measured against, how the two are combined or reported
-     separately, and the cases where it declines to judge.
-  2. **Instruments that can fail**, validated known-good AND known-bad before use, as Stage 8's
-     engine selftest and padding test were. A quality metric that cannot fail is the same
-     mistake as a comparison that cannot fail.
-  3. **The widened FTAN grid** for a 1 Hz, long-period, global corpus, with the period and
-     velocity ranges justified against the data rather than inherited from the CPS grid.
-  4. **A measured table of (distance regime, n, NW)** with the evidence per row, and an explicit
-     statement of which regimes a within-day window serves and which it does not.
-  5. **A position on cross-day windows**: needed or not, from what distance, at what cost.
-  6. **A position on the band**: still full, or band-limited — now answerable from real stacks.
+  1. **A written protocol** for judging a correlation: the phase axis (picker diagnostics, with
+     B5's reference-curve contamination handled, not ignored), the FTAN group axis, the
+     per-path reference each is measured against, the **phase/group cross-consistency check**
+     from A3, and the cases where it declines to judge.
+  2. **Instruments validated known-good AND known-bad** before use, as `stage8_engine.py
+     selftest` and `stage8_pad.py` were. A quality metric that cannot fail is the same mistake
+     as a comparison that cannot fail.
+  3. **A widened FTAN grid** for a 1 Hz, long-period, global corpus — see the warning below.
+  4. **The window-length experiment B7 asked for and could not afford**: several far pairs, a
+     small NW sweep at each new `N`, with `coh_num` reported so the confound is visible.
+  5. **A measured (distance regime, n, NW) table**, and which regimes a within-day window serves.
+  6. **A position on cross-day windows**, and **on the band** (still full, or limited).
+
+  > [!IMPORTANT]
+  > **THE FTAN GRID IS WRONG FOR THIS CORPUS AND MUST BE WIDENED FIRST.**
+  > `03_machine_learning/ftan_grid.py` is `PERIOD 1-20 s` x `VEL 2-5 km/s` with `dt = 0.5` and
+  > `fmin, fmax = 0.05, 1.0 Hz`, chosen for **127 km CPS synthetics**. Our data is **1 Hz**
+  > (`dt = 1.0`, Nyquist 0.5 Hz) and our median path is **9,509 km**, where the usable band is
+  > tens to ~200 s. Run unchanged it returns a uniformly empty FTAN for every global pair — a
+  > failure that looks like bad data. Note also that `VEL 2-5 km/s` is a **group** velocity
+  > axis; the per-path reference from `hybrid_reference_curve.py` is **phase** velocity, and
+  > A3's relation is the conversion between them.
 
 EXIT CONDITION
 
-  The protocol exists, is implemented, has been run on the stratified sample, and the
-  `(n, NW)` table is filled from its output. Then a row in `PIPELINE_STAGES_OVERVIEW.md`, a
-  handoff block per `STAGE6_HANDOFF.md` §5, and a recommendation on PART E.
+  The protocol exists, is implemented, its instruments pass known-good and known-bad, it has
+  been run on the stratified sample, and the `(n, NW)` table is filled from its output — with a
+  stated position on cross-day windows and on band-limiting. Then a row in
+  `PIPELINE_STAGES_OVERVIEW.md`, a handoff block per `STAGE6_HANDOFF.md` §5, and a
+  recommendation on PART F.
 
 ---
 
-PART E — THE FULL RUN
+PART F — THE FULL RUN
 
-  **NOT AUTHORIZED. It is the tail of Stage 9 or a Stage 10** (PI, 2026-12-09).
+  **NOT AUTHORIZED. Tail of Stage 9, or a Stage 10** (PI, 2026-12-09).
 
-  Stage 8 measured it at **1,485 CPU-h, 15.5 h wall at 96 tasks** — cheap enough that running
-  it twice is not the obstacle. The obstacle is that a stack built at undefended parameters
-  becomes the thing everything downstream cites, and the second run never happens.
+  Stage 8 measured it at **1,485 CPU-h, 15.5 h wall at 96 tasks** — cheap enough that running it
+  twice is not the obstacle. The obstacle is that a stack built at undefended parameters becomes
+  the thing everything downstream cites, and the second run never happens.
 
   Open for the PI once the protocol exists:
-  - ONE `(n, NW)` for the corpus, or per-distance-regime? A partitioned product is harder to
-    describe in a paper and cheaper to compute well.
-  - Is cross-day windowing in scope, or is 24 h a hard ceiling? That bounds item 4 before the
-    sweep starts.
+  - ONE `(n, NW)` for the corpus, or per-distance-regime?
+  - Is cross-day windowing in scope, or is 24 h a hard ceiling?
   - Pin the cluster? Stage 8 RESULT 14: a stack whose chunks land on different CPUs cannot be
     rebuilt bitwise (~6e-10 within a cluster, ~2.5e-5 across).
 
@@ -282,7 +314,8 @@ PART E — THE FULL RUN
 
 WHAT THIS STAGE MUST NOT DO
 
+  * Not revive the barcode scanner. The picking branch superseded it (PI, 2026-12-09).
   * Not re-open the algorithm. FastMSPEC is settled (PI, 2026-12-07, reaffirmed 2026-12-09).
   * Not re-open the station selection. Stage 0 is fixed.
-  * Not launch the full Stage 8 run before PART D is met.
+  * Not launch the full Stage 8 run before PART E is met.
   * Not pick a number and defend it afterwards. The exit condition is a measurement.
