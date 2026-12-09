@@ -29,7 +29,7 @@ shard, product, day grid, fill, pair-day, union vs channel-keyed, day-major, chu
 | 5 | Delivered network coverage | **CLOSED 2026-12-07** — DECISION filled, D1–D6; awaiting PI review only | `stage_5_delivered_network_coverage.md` |
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
 | 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** (Stage 7 schema 3) — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–9 |
-| 8 | NCF production run (FastMSPEC) | **not written** — the product the project is named for. Stage 5 no longer gates it; Stage 7 no longer does either | — |
+| 8 | NCF production run (FastMSPEC) | **COSTED, not started** — Z-Z first (PI). ~7,500 CPU-h, 97% of it in the pair cross-spectrum | `stage_8_ncf_production.md` |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
 It still shows Stages 2–4 as "in progress" and Stage 5 as "Cross-Correlation — not started".
