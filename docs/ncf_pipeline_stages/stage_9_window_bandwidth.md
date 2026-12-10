@@ -819,6 +819,65 @@ RESULTS
   to 6,600 km and ~13% beyond** — a different conclusion from the 20-40 s-only reading, and
   the reason the comparison band should be a per-regime parameter rather than one constant.
 
+  **R19. *** `NW_high` IS A PHASE CRITERION AND DOES NOT GOVERN THE GROUP AXIS. THE TWO AXES
+  OBEY DIFFERENT CEILINGS, AND THE RATIO BETWEEN THEM IS PREDICTED. *** **
+  (PI, 2026-12-10: *"what do the NW results mean for theory, taper size etc? Does it differ
+  for phase vs group? Do the theoretical predictions match empirical results? If not, why?"*)
+
+  Two ceilings exist and they are not the same quantity:
+
+      resolution (PHASE)   2W <= Delta_f_zero = c/(2r)   ->  NW_high = n*c_min/(4r)
+      lag reach  (GROUP)   tau_max = n/(2 NW) >= r/U     ->  NW_lag  = n*U/(2r)
+
+      **NW_lag / NW_high = 2U/c_min = 2.14**   (U = 3.830, c_min = 3.574 km/s over 20-200 s)
+
+  Measured, 20 pairs, 12 h, NW that maximises `band_snr`:
+
+      | | vs NW_high | vs NW_lag |
+      |---|---|---|
+      | GROUP axis, median | **1.73** | **0.81** |
+      | | exceeds the ceiling at **19 of 20** | respects it at **18 of 20** |
+      | PHASE axis, median (n = 4) | 1.10 | 0.51 |
+
+  **A ceiling that is exceeded at 19 of 20 pairs is not the ceiling for that measurement.**
+  The group optimum violates the resolution criterion by 1.5-4.8x and respects the lag-reach
+  criterion almost everywhere — and the median overshoot against `NW_high`, 1.73, sits
+  between 1 and the 2.14 that separates the two bounds. That is the signature of a quantity
+  limited by the *second* bound and not the first.
+
+  **WHY THE THEORY "FAILS" — it does not; it was applied to the wrong axis.** `NW_high` was
+  derived to keep two Bessel **zero crossings** resolvable in the frequency domain. That is
+  what the phase picker needs. The group axis reads the **lag of an envelope peak** in the
+  time domain and has no crossing-resolution requirement at all; what it cannot survive is
+  spectral smoothing wide enough to attenuate the arrival's own lag. Applying a frequency-
+  resolution ceiling to a time-domain envelope measurement was the error, and the empirical
+  1.73 is the size of it.
+
+  **AND THE BINDING CONSTRAINT SWITCHES WITH DISTANCE**, which is visible in `NW_best/NW_lag`:
+
+      826 - 3,751 km     0.40 - 0.47      interior optimum; NEITHER ceiling binds
+      3,948 - 8,116 km   0.57 - 0.73      transition
+      9,477 - 17,462 km  0.93 - 0.99      pressed against the LAG-REACH boundary
+
+  At short range SNR is already 250-420 and extra tapers buy nothing while costing velocity
+  resolution, so the optimum is genuinely **interior** — the interior optimum the
+  bias-variance framework predicts and that Round 2's sweep (H2) did not find. At long range
+  tapers are scarce, every one counts, and the optimum sits right at the bound.
+
+  **TAPER COUNT.** `K ~ 2*NW` at the optimum runs **72 at 826 km down to 4 at 17,462 km**, and
+  `r` (the fast transform's transition tapers) stays 11-24 throughout, as Round 2 reported for
+  NW 5-1600. So the whole corpus is served without re-architecting the estimator — which is
+  FastMSPEC's structural claim, holding here unconditionally rather than because NW happened
+  to land somewhere convenient.
+
+  **CAVEAT, STATED.** The phase row is **n = 4 pairs** and carries one outlier (2,502 km at
+  5.19x `NW_high`). "Phase respects its ceiling, group respects the other one" is consistent
+  with the data and is not established by it; the phase pass needs the full sample.
+
+  **R20. DECISION: THE MEASUREMENT BAND IS 40-80 s** (PI, 2026-12-10). R18's table measured
+  it; this records it as the setting. 20-40 s remains the right statement about *excitation
+  overlap*, and is retained as a secondary diagnostic for short paths.
+
 ---
 
 WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
