@@ -30,7 +30,7 @@ shard, product, day grid, fill, pair-day, union vs channel-keyed, day-major, chu
 | 6 | Consolidation & archive | **6A ✓ 6B ✓ 6C ✓ 6D ✓ · 6E pending** | `STAGE6_HANDOFF.md` |
 | 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** (Stage 7 schema 3) — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–9 |
 | 8 | NCF production run (FastMSPEC) | **ENGINE BUILT AND VERIFIED 2026-12-09** — 18-check selftest PASS, transform **bitwise** vs the shipped library, 5/5 Stage 5 pairs. Full run NOT started (needs PI). Cost **1,485 CPU-h**, not 7,500 | `stage_8_ncf_production.md` RESULTS 6–13 |
-| 9 | Correlation-quality protocol, then (n, NW) | **OPEN, and it GATES Stage 8's full run** (PI 2026-12-09) — one stack, two readings: **phase** velocity from the coherence picker, **group** velocity from FTAN, coupled by `U = c/[1+(T/c)dc/dT]` | `stage_9_window_bandwidth.md` |
+| 9 | Correlation-quality protocol, then (n, NW, alpha) | **PROTOCOL AND INSTRUMENTS DONE AND VERIFIED 2026-12-10** (selftest **23/23**); **the measurement is NOT** — swept twice, voided twice. Found **R-31**, a defect in the Stage 8 engine: a 24 h window is one sample longer than a day and silently became a CONSTANT | `stage_9_window_bandwidth.md` |
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
 It still shows Stages 2–4 as "in progress" and Stage 5 as "Cross-Correlation — not started".
@@ -82,7 +82,7 @@ practice — gzip with one-day chunks, one HDF5 per station, response removal, a
 units. **The decisions were made by the code and never written down.**
 
 That is why defect history lives in `CAMPAIGN_ISSUES.md` (R-1 … R-30) rather than in the
-stage docs: the stage docs stopped tracking reality in September.
+stage docs: the stage docs stopped tracking reality in September. (R-1 … R-31 as of 2026-12-10.)
 
 ---
 
@@ -343,6 +343,57 @@ index was built the next day. Nothing now stands between the corpus and the corr
   band*, while the far-field condition `r ≳ 2λ` decides which band a path carries at all. At
   127 km even 20 s is outside the far field; at 9,509 km the band holds ~214 Bessel crossings
   against ~3 at 127 km. **The two axes do not peak at the same place.**
+
+  **WHAT THE PROTOCOL FOUND, 2026-12-09 → 10.** `production/stage9_quality.py`, on
+  `stage9_reference.py`, `stage9_gdm52.py` and `stage9_ftan.py`. `selftest`: **PASS, 23
+  checks**. Three findings survived every revision, and the stage corrected itself three times
+  getting to them.
+
+  - **The reference is GDM52, per path, giving BOTH phase and group.** `stage9_gdm52.py`
+    drives Ekström's own distributed FORTRAN (`GDM52_dispersion`, "dispersion for a path"),
+    which integrates along the great circle, 250–25 s, with azimuthal anisotropy. Known-good
+    is the author's own sample output: **max |dc| = max |dU| = 0.000e+00** over 100 rows.
+  - **The phase axis is admissible across the corpus** — 150–20,075 km. An earlier version of
+    this section said 27.14%, from using the continental-vs-oceanic 1-D **end-member
+    contrast** (3.5%) as if it were a path uncertainty. The measured GDM52 path-to-path spread
+    is **0.37% at 200 s**, 9× smaller, and the earlier conclusion was an artefact of that one
+    input.
+  - **A cycle skip is a TILT, not a level shift**, which is how the group axis bounds the
+    phase axis (PI). A uniform branch error displaces `c` by `cT/(2r)` — linear in period —
+    and the reference's *shape* is better known than its level (1.06% vs 1.54%). Margins are
+    **5.0× / 3.5× / 1.7×** at 6,600 / 9,509 / 19,989 km. Separately, and not in conflict: the
+    U-vs-U cross-check is exactly **blind** to a uniform skip (group moves 1.4e-04).
+  - **Group velocity agrees with the continued global model to 3–6%** in the 20–40 s band —
+    the band where an ambient-noise FTAN may legitimately be compared with an
+    earthquake-derived model at all (PI). The data was never the problem.
+
+  > [!WARNING]
+  > **R-31 — THE 24 h WINDOW WAS A CONSTANT, AND IT IS A DEFECT IN THE STAGE 8 ENGINE.**
+  > Under the reference convention `n = hours*3600 + 1`, a 24 h window needs **86,401 samples
+  > and a day holds 86,400**. `build_windows_day`'s overrun branch computed `b = -1`, and
+  > `x[-1:86400]` is one element, which numpy broadcast across the window. A constant has a
+  > flat spectrum, so the coherency came out frequency-independent and its transform is a
+  > **delta at lag zero**. Stage 9's FTAN scored that as a perfect ridge and ranked 24 h best;
+  > `_snr_at` on the same stacks reads **14.0 against 220.0** (826 km).
+  >
+  > Stage 8's selftest covers 3/4/6/8/12 h only and its production `n` is 21,601, so **no
+  > Stage 8 product is affected** and nothing it tested could have caught it. FIXED — the
+  > builder now refuses; Stage 8's 18/18 re-verified (job 2730356).
+  >
+  > **The consequence is physical, not just a bug fix: a 24 h window cannot be cut from one
+  > day. 12 h is the longest window that exists within a day**, which settles the cross-day
+  > question outright.
+
+  **THE OBJECTIVE FUNCTION WAS WRONG THREE TIMES** — and none was caught by review (rule 19,
+  added for this). Each was self-consistent and measuring the wrong thing; they were caught by
+  comparing against an already-verified instrument, by measuring a noise null, and by plotting
+  the image. The stage now separates three quantities one number had conflated: **DETECTION**
+  (`band_snr`, reference-free, the engine's question per period), **ACCURACY** (`|dU|/U`, only
+  in 20–40 s) and **RESOLUTION** (`dv/v ~ k(alpha)·T·U/r`, a property of the instrument and
+  the path — recorded, never optimised).
+
+  **Still outstanding: the measured `(distance regime, n, NW, alpha)` table.** The sweep has
+  been voided twice and is in flight a third time on corrected instruments.
 
 The convention for a new stage: one `stage_N_<topic>.md` with HYPOTHESIS / SETUP / WHAT WAS
 TRIED / RESULTS / DECISION / OPEN QUESTIONS FOR PI, a row in `PROGRESS.md`, and an exit

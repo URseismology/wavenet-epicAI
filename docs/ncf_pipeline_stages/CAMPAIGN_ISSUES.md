@@ -1502,6 +1502,54 @@ a stale one is a guess wearing a number.
 
 ---
 
+## R-31 · A 24 h window is ONE SAMPLE longer than a day, and `build_windows_day` silently returned a CONSTANT
+
+**Found** 2026-12-10, by Stage 9 — the first thing on this project to ask for `n = 86,401`.
+**Severity** latent for every shipped product, fatal for anything that asks for 24 h.
+**Status** FIXED. `stage8_engine.build_windows_day` now refuses. Stage 8 selftest 18/18
+(job 2730356). No Stage 8 product is affected: its production `n` is 21,601.
+
+The reference convention is `n = hours*3600 + 1` (`prepare_data.build_windows` uses an
+inclusive `pts_begin:pts_end`). So a "24 h" window asks for **86,401 samples and a day holds
+86,400**. The overrun branch
+
+```
+if e > spd:
+    b, e = spd - n, spd        # b = 86400 - 86401 = -1
+out[i] = x[b:e]                # x[-1:86400] is ONE element
+```
+
+assigns a single element into an 86,401-sample slot, and numpy **broadcasts** it. Every 24 h
+window was a constant equal to the day's last sample.
+
+**Why it is worse than an empty result.** A constant has a flat, real, positive spectrum, so
+the coherency comes out frequency-independent and its inverse transform is a **delta at lag
+zero** — an EGF with no wavetrain at all. Stage 9's FTAN read those near-delta rows as a
+*perfectly sharp ridge* and its objective ranked 24 h as the best window in the corpus. The
+verified instrument disagreed by a factor of 15 on the same stacks:
+
+| pair | engine `_snr_at`, 12 h | 24 h |
+|---|---|---|
+| CH.SLE–GE.RGN, 826 km | **220.0** | 14.0 |
+| G.SSB–G.TAM, 2,502 km | **144.8** | 6.2 |
+
+**Why nothing caught it.** Stage 8's selftest asserts this function against the reference at
+**3/4/6/8/12 h only** — `n` = 10,801 / 14,401 / 21,601 / 28,801 / 43,201, all comfortably
+inside a day. The guard that existed (`win <= spd`) tests `win = n - 1`, which is exactly
+86,400 at the failing `n`: the off-by-one was in the guard as well as in the slice.
+
+**The fix refuses rather than repairs**, because the right answer is not a shorter window —
+it is that **24 h is already a cross-day window** and cannot be built from one day at all.
+That is now a stated consequence rather than a silent one, and it decided Stage 9's
+cross-day question outright.
+
+**The general lesson, and it is rule 19.** The defect was found by comparing a new instrument
+against an already-verified one, after the new instrument produced a *spectacular* result.
+A result that is surprisingly good deserves the same scrutiny as one that is surprisingly
+bad — more, because nobody goes looking.
+
+---
+
 ## Closed
 
 

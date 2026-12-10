@@ -311,6 +311,546 @@ PART F — THE FULL RUN
     rebuilt bitwise (~6e-10 within a cluster, ~2.5e-5 across).
 
 ---
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+THE PROTOCOL — WRITTEN DOWN AND IMPLEMENTED, 2026-12-09
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  PART E.1. The implementation is `production/stage9_quality.py`; the modules it stands on are
+  `stage9_reference.py` (the reference layer and the coupling) and `stage9_ftan.py` (the
+  group axis). The protocol is five steps and it is written so that each one can REFUSE.
+
+  ┌──────────────────────────────────────────────────────────────────────────────────┐
+  │ STEP A   ADMISSIBILITY, decided BEFORE any measurement is attempted              │
+  └──────────────────────────────────────────────────────────────────────────────────┘
+
+  Two bounds squeeze the usable band from opposite ends:
+
+      far field     r >~ 2*lambda = 2cT        ->  T <= r/(2c)     long paths carry long periods
+      decidable     1/(2 N_cycles) > 2*eps(T)  ->  T >  4*eps*r/c  N_cycles = r/(cT) = r/lambda
+
+  The second bound is the one this stage had to derive, and it is short. `get_zero_crossings`
+  turns one observed crossing at frequency `f` into one candidate velocity per Bessel zero,
+  `c = 2*pi*f*r / j_{0,k}`. Consecutive zeros of `J_0` are ~`pi` apart, so with
+  `j = 2*pi*f*r/c = 2*pi*N_cycles`:
+
+      **|dc|/c  =  pi/j  =  1 / (2 * N_cycles)**     the gap between ADJACENT branches
+
+  The reference does not have to be accurate in the abstract. It has to be accurate
+  **compared to that gap**, and only at the frequency where the walk is SEEDED — seislib
+  starts at `freqmin`, the longest period, and Round 2 verified directly that the tracked
+  branch index then rises smoothly and monotonically across the whole band. So the cycle
+  count is chosen once, where the branches are furthest apart.
+
+  **`eps(T)` IS MEASURED — AND THE FIRST THING IT WAS MEASURED FROM WAS THE WRONG QUANTITY.**
+  See RESULTS R1. The value used is the **GDM52 path-to-path spread** over 20 real corpus
+  paths (1.20% at 50 s falling to **0.37% at 200 s**), not the continental-vs-oceanic 1-D
+  end-member contrast (3.5%), which answers a different question and is ~9x larger at 200 s.
+
+  **THE SEED IS WHAT HAS TO BE DECIDABLE, NOT EVERY POINT IN THE BAND.** seislib's walk starts
+  at `freqmin` — the LONGEST period — and tracks branch continuity upward in frequency; Round 2
+  verified directly that the tracked branch index then rises smoothly and monotonically across
+  the whole band. So the cycle count is chosen **once**, where the branches are furthest apart.
+
+      T                 50 s      100 s      150 s       200 s
+      eps              1.20%      0.92%      0.54%       0.37%
+      max seedable r  4,166 km  11,350 km  30,445 km  **62,853 km**
+
+  > [!IMPORTANT]
+  > **THE PHASE AXIS IS ADMISSIBLE ACROSS THE CORPUS — 150 to 20,075 km, contiguous.**
+  > Seeding at the long-period end makes every path in the corpus (127–19,989 km) decidable
+  > except the shortest, which fail the *far-field* condition instead. The binding constraint
+  > moves off the reference entirely and onto the resolution ceiling `NW_high >= 3`, which is a
+  > **window-length** question — see R5/R6.
+
+  **AND THERE IS A SECOND, INDEPENDENT HANDLE ON THE BRANCH: THE TILT.** (PI, 2026-12-09:
+  *"group velocity can bound phase dispersion"*.) A measured `U(T)` fixes the SHAPE of
+  `k(omega)` exactly, leaving only the constant of integration — which **is** the cycle count.
+  A uniform branch error sends `k -> k ± pi/r`, displacing `c` by `cT/(2r)`: proportional to
+  period, so a **tilt**, not a level shift. The reference's shape is far better known than its
+  level (measured: 1.06% tilt error against 1.54% level error), and one branch tilts by 5.31%
+  at 6,600 km, 3.73% at 9,509 km and 1.80% at 19,989 km — margins of 5.0x / 3.5x / 1.7x. The
+  tilt test is strongest exactly where the level test is weakest.
+
+  **IT STILL RETRODICTS ROUND 2's CLIFF.** At their diagnostic band's low edge (~25 s) branch
+  spacing across their four distance quartiles is **21.6 / 10.8 / 7.0 / 4.3%** against measured
+  convergence of **80 / 53 / 13 / 0%** — monotone in the same order, and their reference was a
+  single generic curve whose mismatch they documented as large and dataset-wide. They tested
+  branch-continuity fragmentation and walk reseeding and both came back negative (B6); this is
+  a third mechanism they did not test. The lesson their data supports is not "far pairs cannot
+  be picked" — it is **"seed at long period against a path-specific reference"**.
+
+  ┌──────────────────────────────────────────────────────────────────────────────────┐
+  │ STEP B   THE GROUP AXIS — and it consults no prior at all                        │
+  └──────────────────────────────────────────────────────────────────────────────────┘
+
+  `ifft(gamma)` → fold causal and acausal into the symmetric EGF → Gaussian band-pass at each
+  centre period → analytic-signal envelope → the lag of the peak gives `U(T) = r/t`. Three
+  numbers come out, all scale-free and all reference-free:
+
+      U_kms              velocity of each period row's maximum
+      prominence         row max over that row's own median AWAY from the peak (±5% in
+                         velocity), so a broad-but-real arrival is not punished for being
+                         broad while a flat row scores ~1
+      usable_rows        the longest run of ADJACENT periods that are measured and over which
+                         the ridge moves less than 8% — "how much of the dispersion curve did
+                         this correlation actually give us"
+
+  `usable_rows` is the sweep's objective function, and it is deliberately **a count**. The
+  alternative was a product of coverage, continuity and prominence with three invented
+  coefficients, which buries the choice inside the metric.
+
+  **THE GRID IS NOT THE ML PIPELINE'S AND COULD NOT BE.** `03_machine_learning/ftan_grid.py`
+  is `1–20 s × 2–5 km/s` at `dt = 0.5` with `fmax = 1.0 Hz`, every one of those chosen for
+  **127 km CPS synthetics**. Our `dt` is 1.0 (so `fmax` is past Nyquist) and our median path is
+  9,509 km, where the band is tens to ~200 s: the two period axes **do not overlap at all**,
+  and run unchanged the result is a uniformly empty FTAN that reads as bad data. Stage 9's grid
+  is **15–250 s, log-spaced, 48 rows**, and `selftest` asserts the same constructor reproduces
+  the ML grid bitwise when handed the ML parameters. The ML module is not edited — its
+  constants are a trained model's input contract.
+
+  The long end is set by the data, read from the code that wrote it rather than inferred from
+  the 1 Hz sample rate: `orchestrator.py` removes the response with
+  `pre_filt = (0.001, 0.005, 0.4, 0.5)` Hz and lowpasses at 0.4 Hz, so the corpus is
+  **full-fidelity from 2.5 s to 200 s** and merely tapered out to 1000 s. 200–250 s is inside
+  the taper; it is included and flagged, not silently used and not cut.
+
+  ┌──────────────────────────────────────────────────────────────────────────────────┐
+  │ STEP C   THE PHASE AXIS, with the reference contamination SEPARATED              │
+  └──────────────────────────────────────────────────────────────────────────────────┘
+
+  seislib's `bad_quality` is three criteria OR-ed together and only the merged fraction is
+  surfaced. `bad_quality_by_criterion` transcribes the block (`_vendored_seislib_
+  an_processing.py` lines 1093–1121) keeping them apart:
+
+      C1  peak-ratio          max/min spectral peak between neighbouring crossings > 3
+                              *** REFERENCE-FREE — this is the data-quality number ***
+      C2  envelope amplitude  crossamps < 0.5*peakamps, peakamps resampled THROUGH
+                              `expected_fstep = c_ref(f)/(2r)`            reference-dependent
+      C3  crossing spacing    diff(w_axis) > 1.5*expected_fstep           reference-dependent
+
+  B5 is therefore handled rather than noted: **C1 alone is reported as data quality**, and the
+  merged `bad_quality_fraction` is kept beside it as what the picker itself used.
+
+  ┌──────────────────────────────────────────────────────────────────────────────────┐
+  │ STEP D   CROSS-CONSISTENCY — and a correction to this document's own design      │
+  └──────────────────────────────────────────────────────────────────────────────────┘
+
+  Differentiate the picked `c(T)` to predict `U(T)`; compare against the FTAN `U(T)` on the
+  periods they share. No reference enters the comparison, so a reference error cannot
+  manufacture a disagreement.
+
+  > [!WARNING]
+  > **PART A3 SAID THIS CATCHES CYCLE-SKIPPING. IT DOES NOT, AND CANNOT.**
+  > A uniform branch error is a **constant offset in wavenumber** — consecutive `J_0` zeros are
+  > a constant ~`pi` apart, so choosing the neighbouring branch sends `k = j/r` to `k ± pi/r`
+  > at *every* frequency alike. And `U = d(omega)/dk` is invariant to a constant in `k`.
+  > Measured, not argued: one branch off moves phase velocity **4.42%** at 4,000 km and
+  > **1.91%** at 9,509 km, and moves the predicted group velocity by **1e-6 relative** —
+  > machine precision. Both readings shift together and the comparison stays silent.
+  >
+  > So **STEP A is not a convenience that a later consistency check could rescue. It is the
+  > only defence against a uniform cycle skip**, because no quantity derived from the group
+  > axis carries the information. That raises the stakes on the 72.69% above rather than
+  > lowering them.
+
+  What STEP D **does** catch, and it is worth having: a branch index that **changes within**
+  the band — a slip rather than an offset — which puts a step in `k(omega)` and a singularity
+  in its derivative (**max |dU|/U = 171%** for a one-branch step at 100 s, against a median of
+  0.0%); an FTAN ridge latched onto an overtone or a precursor; and plain incoherence. The
+  verdict therefore uses **two** statistics — a median bar of 8% for a broadly wrong curve and
+  a max bar of 30% for a localised blow-up. A median-only verdict called the slip consistent,
+  which was the metric failing, not the test.
+
+  > This is the **second** time on this project that a proposed known-bad case turned out to be
+  > one the measured quantity is invariant to. Stage 8's first selftest scaled one trace by
+  > `(1 + 1e-9)` and was not rejected — correctly, because a per-trace scalar cancels in a
+  > coherency. The pattern is worth naming: **before trusting a check, displace the thing it is
+  > supposed to notice and confirm the number moves.**
+
+  ┌──────────────────────────────────────────────────────────────────────────────────┐
+  │ STEP E   WHEN IT DECLINES — an outcome of its own, never folded into "bad"       │
+  └──────────────────────────────────────────────────────────────────────────────────┘
+
+      coh_num below `min_coh_num` (50)       too thin to judge — but the group axis is still
+                                             MEASURED and reported, so every unit carries the
+                                             same fields
+      STEP A's window empty                  phase axis declined; verdict `group-only`
+      fewer than 6 measured FTAN rows        group axis has nothing to report
+      the picker raised                      recorded as `error`, never as `bad`
+
+  **"DID NOT CONVERGE" IS NOT "BAD CORRELATION"** (B6), and quality is reported for ALL units,
+  converged or not. Round 2's own caveat is that its quality scalars were averaged over
+  converged units only, so as convergence fell the mean was taken over a shrinking, selected
+  subset — as few as 3. Nothing in this protocol is conditioned on an outcome.
+
+---
+
+INSTRUMENTS — VALIDATED KNOWN-GOOD **AND** KNOWN-BAD BEFORE USE (PART E.2)
+
+  `stage9_quality.py selftest` — **VERDICT: PASS, 17/17**, BlueHive3 `debug`, job 2721851, and
+  identical numbers on axon-1. Rule 14 / clause T4: a checker earns trust once, with both
+  cases, when it is written.
+
+  The synthetic everything is tested against is built **from a known dispersion curve**:
+  `gamma(f) = J_0(2*pi*f*r/c(f))`. That is the Aki form the phase axis is *defined* by, and
+  because `J_0(x) ~ sqrt(2/(pi x)) cos(x - pi/4)` its inverse transform is a dispersive
+  wavetrain whose envelope peaks at the **group** arrival of the same curve. One synthetic,
+  two known answers — the architecture under test, not a convenience.
+
+  | check | what it establishes |
+  |---|---|
+  | `grid_reduces_to_ml_grid` | the constructor reproduces `ftan_grid.PERIOD_GRID`/`VEL_GRID` **bitwise** (76 × 300) |
+  | `corpus_grid_covers_our_band` | 15–250 s, 48 log rows — and is **not** the ML grid |
+  | `coupling_phase_to_group` | `U = c/[1+(T/c)dc/dT]` vs CPS's own independent `U` column: max rel err **1.13e-03** |
+  | `coupling_group_to_phase` | `k = k0 + ∫dω/U` vs CPS's own `C`: max rel err **2.43e-04** — integration beats differentiation 5×, which is A3's "group is the noisier one", quantified |
+  | `known_good_ftan_recovers_group_velocity` | 34 rows, median **0.14%** against the curve it was built from |
+  | `known_good_ridge_is_continuous` | continuity 1.00 |
+  | `known_bad_noise_is_distinguishable` | pure noise: median 28.3% vs 0.1% |
+  | `scaling_gamma_is_a_no_op_by_construction` | **an invariance asserted in its own right**, so nobody writes it as a known-bad |
+  | `ref_offset_moves_C2_C3_but_not_C1` | Round 2's isolation re-run on our own synthetic: 1,464 identical crossings, reference +1.5 km/s → **C1 535→535 unchanged, C2 435→512** |
+  | `criteria_split_matches_picker` | the three-way split reproduces the picker's merged number **exactly**: 0.559426 vs 0.559426 |
+  | `far_pair_declines_the_phase_axis` | 4,000 km admissible; 15,000 km declined |
+  | `far_pair_still_reports_the_group_axis` | 48 rows at 15,000 km — declining one axis is not declining |
+  | `alpha_sensitivity_is_bounded` | the FTAN resolution constant swept 20→200: median error 0.1–0.2% |
+  | `cross_check_accepts_the_truth` | median 0.014% |
+  | `cross_check_rejects_a_mid_band_branch_slip` | median 0.0%, **max 171%** → rejected |
+  | `cross_check_is_BLIND_to_a_uniform_cycle_skip` | phase 4.42%, group **1.4e-04** — the STEP D correction, as a passing assertion |
+  | `reference_error_is_measured_and_period_dependent` | 15.1% at 20 s vs 3.2% at 100 s |
+
+  One degradation, stated: on BH3 the ML `ftan_grid` module is not in the deployed tree, so
+  the first check falls back to shape and endpoints there. The **bitwise** comparison is the
+  axon-1 run, where both modules are present.
+
+---
+
+WHAT WAS TRIED — THE SAMPLE
+
+  `stage9_sweep.py sample` (job 2721852). **20 pairs, 40 distinct stations.**
+
+  - Stratified by **distance decile of the full corpus**, not of the filtered subset: the
+    strata have to describe the population the answer will be applied to.
+  - Floors are **query filters on columns** (Stage 7's rule), not hand-picks:
+    `shared_days_effective >= 300`, `amplitude_bias <= 0.10`, `not needs_resample`,
+    `not not_earth`. **115,228 of 282,481** pairs survive.
+  - **No station appears twice in the whole sample**, enforced in the builder. Stage 5 put
+    G.DRV in three of five pairs and tested one station's data three times.
+  - `needs_resample` pairs are excluded: the on-read 124/125 resample is correct and is
+    covered by the engine's own selftest, but carrying it into a study whose point is to
+    isolate two variables would add a third.
+  - Fixed across the sweep, so every `(n, NW)` comparison is **within-pair**.
+
+  The sample's own table already answers one of PART C's questions before any correlation is
+  computed — `NW_high(r) = N*c_min/(4r)` with `c_min` taken over the **analysis band**
+  (3.58 km/s at 20 s, not Stage 8's single 3.5):
+
+      decile   dist_km     NW_high at   3 h    6 h   12 h   24 h      phase axis
+      0            826                 11.7   23.4   46.8   93.5      admissible
+      0          2,502                  3.9    7.7   15.4   30.9      admissible
+      1          3,751                  2.6    5.1   10.3   20.6      admissible
+      2          5,484                  1.8    3.5    7.0   14.1      admissible
+      2          6,646                  1.5    2.9    5.8   11.6      declined
+      4          9,252                  1.0    2.1    4.2    8.3      declined
+      5          9,673                  1.0    2.0    4.0    8.0      declined
+      7         13,598                  0.7    1.4    2.8    5.7      declined
+      9         17,462                  0.6    1.1    2.2    4.4      declined
+
+  > [!WARNING]
+  > **THE 6 h PRODUCTION WINDOW PUTS `NW_high` BELOW THE HARD TAPER FLOOR FOR MOST OF THE
+  > CORPUS.** `FastMultitaper` RAISES at `K = 0` below `NW ~ 3`. From decile 2 outward,
+  > `NW_high` at 6 h is **2.9 and falling** — so there is no bandwidth that both satisfies the
+  > resolution criterion and produces a usable taper. Only at **24 h** does the median pair
+  > reach `NW_high ~ 8`. This is Stage 8 RESULT 10 restated with the right `c_min` and against
+  > real pairs, and it is the sharpest argument in the stage for a long window.
+
+---
+
+RESULTS
+
+  > [!WARNING]
+  > **THIS SECTION HAS BEEN REWRITTEN TWICE IN TWO DAYS AND BOTH REWRITES WERE RETRACTIONS.**
+  > Every superseded claim is kept beside what replaced it, because on this stage the
+  > corrections *are* the findings: three of them came from PI push-back on a result that
+  > looked clean, and two came from plotting a thing instead of arguing about its summary
+  > statistic.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  PART 1 — THE REFERENCE
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  **R1. THE REFERENCE ERROR WAS MEASURED FROM THE WRONG QUANTITY, AND THAT WROTE OFF 73% OF
+  THE CORPUS ON PAPER.** STEP A's arithmetic is `branch spacing > 2*eps`. The arithmetic was
+  right; `eps` was not. It was taken as the **continental-vs-oceanic spread of two 1-D CPS
+  models** (3.5% at 200 s) — an honest measurement of *how far apart the end members are*, and
+  not of *how uncertain the average along a given path is*. A 9,509 km path crosses both and
+  averages them.
+
+  Measured properly (`stage9_gdm52.py build`, BH3 job 2722505) over the 20 real sample paths,
+  826–17,462 km, the GDM52 **path-integrated** curves agree with one another to
+
+      T                  50 s    75 s   100 s   150 s   200 s
+      path-to-path       1.20%   1.12%   0.92%   0.54%   **0.37%**
+      1-D end member     3.93%      —       —       —    3.51%     <- what was used before
+
+      | eps at 200 s | max seedable r | phase axis |
+      |---|---|---|
+      | 3.51% (wrong quantity) | 6,626 km | 27.1% of pairs |
+      | **0.37% (measured path spread)** | **62,853 km** | **150 – 20,075 km, the corpus** |
+
+  **R2. GDM52 IS NOW THE REFERENCE, VIA EKSTROM'S OWN PATH INTEGRATION, AND IT RETURNS BOTH
+  VELOCITIES.** `stage9_gdm52.py` drives the distributed `GDM52_dispersion` FORTRAN (option 6,
+  "dispersion for a path"), integrating along the great circle and returning **phase AND
+  group** at 100 frequencies from 4 to 40 mHz (250–25 s), with azimuthal anisotropy for
+  Rayleigh. Known-good is the author's own distributed sample: **max |dc| = max |dU| =
+  0.000e+00** over 100 rows, on axon-1 and BH3. All 15 Rayleigh maps (`R025`–`R250`) are held
+  as well. The group half is what gave the FTAN ridge a per-path prior for the first time.
+
+  **R3. A CYCLE SKIP IS A TILT, NOT A LEVEL SHIFT — WHICH IS HOW THE GROUP AXIS BOUNDS THE
+  PHASE AXIS.** (PI, 2026-12-09.) A measured `U(T)` fixes the SHAPE of `k(omega)` exactly;
+  the only free parameter is the constant of integration, which **is** the cycle count. A
+  uniform branch error sends `k -> k ± pi/r`, displacing `c` by `cT/(2r)` — proportional to
+  period, hence a **tilt**. The reference's shape is far better known than its level
+  (measured: 1.06% tilt error against 1.54% level error), against a one-branch signature of
+  **5.31% / 3.73% / 1.80%** at 6,600 / 9,509 / 19,989 km — margins **5.0x / 3.5x / 1.7x**,
+  i.e. it works at every distance in the corpus. `stage9_reference.tilt_signature`.
+
+  **R4. AND STEP D IS STILL BLIND TO A UNIFORM SKIP. BOTH ARE TRUE.** `U = d(omega)/dk` is
+  invariant to a constant in `k`: one branch off moves phase velocity **4.42%** and predicted
+  group velocity **1.4e-04**. R3 is not a group-vs-group comparison — it compares the *c(T)
+  shape the group curve implies* against a reference shape. The group axis supplies the
+  shape; the reference breaks the degeneracy. Neither does it alone.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  PART 2 — TWO DEFECTS IN THE INSTRUMENTS, ONE OF THEM IN PRODUCTION CODE
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  **R5. RETRACTED: the `tau_max >= 3 x arrival` threshold and `n >= 18 r / U`.** Controlled
+  within distance bands it looked solid. Controlled for distance **and window length
+  together** it vanishes — at 24 h in the 3,000–6,600 km band the ratio columns read
+  18 / 18 / 17 / 17, at 12 h 0 / 0 / 0. A high ratio is only *reachable* at a long window, so
+  the ratio bins were window bins. The corpus-coverage table derived from it does not stand.
+
+  **R6. *** THE 24 h WINDOW WAS A CONSTANT. A DEFECT IN `stage8_engine`, NOT IN STAGE 9. ***
+  THIS IS THE SINGLE MOST CONSEQUENTIAL FINDING OF THE STAGE SO FAR.**
+
+  The reference convention is `n = hours*3600 + 1`, so a "24 h" window asks for **86,401
+  samples and a day holds 86,400**. `build_windows_day`'s overrun branch computed
+  `b = spd - n = -1`, and `x[-1:86400]` is **one element**, which numpy broadcast across the
+  whole 86,401-sample slot. **Every 24 h window was a constant equal to the day's last
+  sample.** A constant has a flat, real, positive spectrum, so the coherency came out
+  frequency-independent and its inverse transform is a **delta at lag zero** — an EGF with no
+  wavetrain at all (visible directly in `fig/ftan_explained_1.png`, middle-right panel).
+
+  It is silent, and it inverted the stage's headline. The 2026-12-09 sweep read the resulting
+  near-delta rows as a spectacular FTAN ridge and ranked 24 h best; `_snr_at` on the same
+  stacks reads **SNR 14.0 at 24 h against 220.0 at 12 h** (826 km) and **6.2 against 144.8**
+  (2,502 km). Every 24 h number in that sweep is void.
+
+  Stage 8's selftest asserts this function against `prepare_data.build_windows` at
+  **3/4/6/8/12 h only**, and Stage 8's production `n` is 21,601 — so nothing it tested could
+  catch it and no Stage 8 product is affected. Stage 9 is the first thing to ask for 24 h.
+
+  **FIXED**: the builder now refuses `n > 86,400`, naming the off-by-one, and refuses any
+  window that would come out short or broadcast. Every previously-tested `n` is unchanged
+  (identical `nwin` and per-window std), and **Stage 8's 18-check selftest still passes**
+  (job 2730356).
+
+  > **AND THE CONSEQUENCE IS A PHYSICAL ONE, NOT JUST A BUG FIX.** A 24 h window **cannot be
+  > cut from one day** under the reference convention. 24 h is *already* a cross-day window.
+  > So the "12 h or 24 h or multi-day" question collapses: **12 h is the longest window that
+  > exists within a day**, which is what the PI had proposed freezing on.
+
+  **R7. `NW_high` IS BELOW THE HARD TAPER FLOOR AT 3 h AND 6 h FOR MOST OF THE CORPUS.**
+  With `c_min` over the analysis band (3.574 km/s, not Stage 8's single 3.5): from decile 2
+  outward, `NW_high` at 6 h is **2.9 and falling**. Round 2's normalised fraction grid
+  therefore **degenerates to one floored point** for exactly the pairs this stage exists for,
+  which is why an absolute NW ladder runs beside it.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  PART 3 — THE OBJECTIVE FUNCTION WAS WRONG THREE TIMES, AND THE THIRD TIME WAS STRUCTURAL
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  **R8. TWO BUGS IN `prominence`, BOTH CAUGHT BY MEASUREMENT AND NEITHER BY REVIEW.**
+  (i) The bar was 2.0 — "the peak stands twice the typical level" — which is the **median of
+  pure noise** (null: median 2.43, p99 4.7). A noise input scored 10 `usable_rows` against 6
+  for a noisy signal. (ii) Raising `S9F.MIN_PROMINENCE` to 8.0 then **changed nothing**,
+  because `assess()` carried its own literal `min_prominence=2.0` and shadowed it —
+  principle B in a default argument. `selftest` now asserts the two agree. **No correlation
+  was recomputed to fix either**: every unit records `group_all_prominence`, so
+  `stage9_table.py --bar` rebuilds the objective from the artifact.
+
+  **R9. *** AND THEN THE STATISTIC ITSELF WAS THE WRONG QUESTION. *** The fix made it worse,
+  which is what forced the picture.** `prominence` compares the peak against the background
+  **within** the velocity window, across velocity. But at 826 km the whole 2–5 km/s window is
+  `0.3 r` = **248 s** of lag, and a 50 s wavepacket is ~80 s long — a third of it. There is no
+  background inside the window; the statistic was measuring the signal against itself.
+  Measured against the verified `_snr_at`, both versions came out first uncorrelated and then
+  **anti-correlated**: 1.2 where the engine read SNR 220, 13.8 where it read 5.7.
+
+  Replaced by two quantities that are kept apart because they are different questions:
+
+      DETECTION   `band_snr`    peak envelope INSIDE the velocity window over RMS envelope
+                                BEYOND it, per period. Reference-free, and it is the engine's
+                                own question resolved in period.
+      ACCURACY    `dU_over_U`   against the reference, and ONLY in the comparison band.
+
+  A third quantity, the lobe width, is **RESOLUTION** — recorded, never optimised. See R11.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  PART 4 — WHAT THE PICTURE SHOWED (PI: "show me the FTAN image", 2026-12-10)
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  **R10. THE EGF AND THE NCF GIVE THE SAME SNR, AND THE RATIO IS A FREE SYMMETRY DIAGNOSTIC.**
+  (PI's question.) `_snr_at` runs on the two-sided NCF, the FTAN on the folded EGF:
+
+      826 km     engine 220.4   EGF 207.8   ratio **0.94**
+      2,502 km   engine 145.0   EGF 154.1   ratio **1.06**
+
+  The same measurement, as the PI said. A sqrt(2) gain was expected here and is wrong: that
+  assumes the causal and acausal noise are INDEPENDENT, and in a converged ambient NCF they
+  are the same wavefield. The ratio's departure from 1 therefore measures how **symmetric**
+  the NCF is, i.e. how balanced the sources are — a diagnostic that came free from asking.
+
+  **R11. VELOCITY RESOLUTION IS SET BY THE GAUSSIAN BANDWIDTH, AND IT HAS A FLOOR THE
+  SIMPLE RELATION DOES NOT PREDICT.** (PI: "improving the FTAN image has to do with the
+  bandwidth of the Gaussian windows and velocity resolution".) A filter
+  `exp(-alpha*((f-f0)/f0)^2)` makes a packet of `k(alpha) = sqrt(2*alpha)/(2*pi)` periods, and
+  `v = r/t` gives
+
+      **dv/v  ~  k(alpha) * T * U / r**
+
+  Measured at 826 km, 12 h, NW 20, in the 20–40 s band:
+
+      alpha           5       20       50      200
+      k            0.50     1.01     1.59     3.18
+      lobe width  27.4%    29.5%    42.7%    70.8%      <- resolution, measured
+      predicted    5.5%    11.0%    17.4%    34.8%      <- k*T*U/r alone
+      |dU|/U       4.7%     5.6%     4.3%     7.4%      <- ACCURACY, ~flat in alpha
+
+  The image sharpens dramatically as alpha falls — but the measured width sits **2–5x above**
+  the packet-duration prediction at small alpha and converges only at large alpha. A small
+  alpha is a WIDE filter, which spans a range of group velocities, so dispersion inside the
+  band floors the lobe. The two terms trade, and the measured optimum is **alpha ~ 5–20**,
+  not the 50 that was defaulted to.
+
+  **R12. ACCURACY IS NOT RESOLUTION, AND THE MEASUREMENT WAS NEVER THE PROBLEM.** The ridge is
+  **broad and correctly centred**: `|dU|/U` against the reference is **3–6%** at both short
+  pairs and at every alpha. Conflating the two is what produced three wrong objective
+  functions in a row.
+
+  **R13. THE COMPARISON BAND IS 20–40 s, AND THE SHORT-PERIOD CONTINUATION CHECKS OUT.**
+  (PI, 2026-12-10: GDM52 is earthquake-derived and starts at 25 s; the ambient field peaks in
+  the microseisms. The honest overlap is 20–40 s.) Below 25 s the prediction is continued with
+  the CPS 1-D **shape**, anchored to GDM52 over 25–40 s. The anchor scale is **1.0061**
+  (826 km) and **1.0135** (2,502 km) — two independent models agreeing to **0.6–1.4%**, which
+  is a real check on the continuation rather than an assumption about it.
+
+  **R14. ON A BROAD LOBE THE ROW ARGMAX BEATS THE PROJECT'S CENTROID EXTRACTOR.**
+  `03_machine_learning/ftan_grid.weighted_centroid_curve` is reused rather than reimplemented
+  (PI, 2026-12-10), and needed one semantics-preserving line (`from __future__ import
+  annotations`) to import under the cluster's Python 3.8. Measured at 826 km: argmax
+  **4.3–5.6%** against centroid **6.1–8.0%**; the centroid is pulled toward the middle of the
+  velocity axis by the broad high-velocity shoulder. It is the right estimator on a *resolved*
+  ridge and the wrong one on a 27–71%-wide lobe.
+
+  **R15. THE VELOCITY WINDOW IS WIDENED TO 1.5–5.0 km/s** (PI, 2026-12-10) — the lag span it
+  covers is `r*(1/vmin - 1/vmax)`, so this is +56% at 826 km, and it is what makes the
+  short-period structure below 2 km/s visible at all.
+
+---
+
+WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  AGAINST THE EXIT CONDITION
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  | the exit condition asks for | status |
+  |---|---|
+  | a written protocol | **DONE** — PART "THE PROTOCOL", implemented in `stage9_quality.py` |
+  | instruments passing known-good AND known-bad | **DONE** — `selftest` **23/23**; plus GDM52 exact against the author's own sample, and the engine's own 18/18 re-verified after the fix |
+  | a widened FTAN grid | **DONE**, and then widened again in velocity and restricted per path |
+  | the window-length experiment | **DONE, AND IT FOUND A DEFECT INSTEAD OF AN ANSWER** (R6). 24 h is unbuildable from one day; the question collapsed rather than resolved |
+  | a measured `(distance regime, n, NW)` table | **NOT DONE.** The 2026-12-09 sweep is void (R6, R8, R9). The re-run on corrected instruments and a corrected objective is in flight |
+  | a position on cross-day windows | **DONE, and it is now a fact rather than a preference** — see below |
+  | a position on band-limiting | **PARTIAL** — the *comparison* band is settled at 20–40 s (R13); the *storage* band is untouched |
+
+  **So: the protocol and the instruments are finished and verified; the measurement they exist
+  to make is not.** That is a fair summary and it is the third time the measurement has been
+  restarted, each time because an instrument turned out to be measuring the wrong thing.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  WHAT IS SAFE TO CARRY FORWARD
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  These survived every revision and are independent of the objective-function history:
+
+  * **GDM52 per-path, phase and group, verified exactly** against the author's distribution.
+  * **The phase axis is admissible across the corpus** (150–20,075 km) once `eps` is the
+    measured path spread rather than an end-member contrast.
+  * **A cycle skip is a tilt**, and the tilt test has 1.7–5.0x margin at every distance.
+  * **`build_windows_day` refuses an impossible window** instead of emitting a constant.
+  * **Group velocity agrees with the continued global model to 3–6%** in 20–40 s. The data is
+    good; it was the scoring that was broken.
+  * **`dv/v ~ k(alpha)*T*U/r` with a dispersion floor**, and the three-way separation of
+    DETECTION / ACCURACY / RESOLUTION that it forces.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  CROSS-DAY WINDOWS — the position, and it is no longer a judgement call
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  **12 h is the longest window that can be built from one day.** Not a preference: under the
+  reference's own `n = hours*3600 + 1`, 24 h needs 86,401 samples and a day has 86,400.
+  Anything at or beyond 24 h is a **cross-day change to the engine**, with a straddling window
+  needing both days present — answerable in advance from `day_jobs.fill`, but a real
+  extension, not a parameter. **Recommended: freeze 12 h for the corpus** (PI's own
+  instruction, now independently forced), and treat cross-day as a separate, costed proposal
+  if the long-distance regime turns out to need it.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  THE FULL-CORPUS SWEEP — costed, since the PI tilted toward it
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  `alpha` nests free inside a stack (it filters a finished coherency), so the cost is the
+  `(n, NW)` grid only: 3 windows x ~11 NW = **33 points**, against Stage 8's measured
+  **1,485 CPU-h** for the whole corpus at one setting.
+
+      full corpus, 33 points      **49,005 CPU-h**  = 33x one production run
+        at  96 tasks x 8 threads    63.8 h wall  (2.7 days)
+        at 192 tasks x 8 threads    31.9 h wall  (1.3 days)
+
+      a SAMPLE instead
+        20 pairs                      3.5 CPU-h
+        100 pairs                    17.3 CPU-h
+        200 pairs                    34.7 CPU-h
+
+  **It is affordable in wall-clock and it is 33x a production run in CPU.** The question is
+  not cost, it is what it buys: a full sweep gives a **per-pair** optimum, a sample gives a
+  **per-regime** one. Those differ only if the optimum varies *within* a distance regime —
+  which the 20-pair sample can answer directly, since each decile holds two independent pairs.
+  **Recommendation: read that off the sample first.** If the two pairs in a decile prefer the
+  same `(n, NW, alpha)`, a full-corpus sweep buys nothing and 34.7 CPU-h at 200 pairs settles
+  it; if they disagree, the full sweep is justified and 2.7 days is a fair price.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  THE HONEST RISK
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  Three objective functions in a row were wrong, and **none of them was caught by review** —
+  they were caught by (a) comparing against an already-verified instrument, (b) a measured
+  noise null, and (c) plotting the image. The protocol's own instruments are now validated
+  against all three, which is why `selftest` grew from 17 to 23 checks. But the pattern is
+  the stage's main lesson and it belongs in `PIPELINE_PRINCIPLES.md`:
+
+  > **A summary statistic must be validated against something external before it is optimised.
+  > Internal consistency is not evidence.** Every one of these failures was a statistic that
+  > was self-consistent, monotone, and measuring the wrong thing.
+
+  Second risk, smaller and real: `band_snr` is new and has been validated on synthetics and
+  against `_snr_at` in aggregate, **not yet pair-by-pair on the running sweep**. That
+  correlation is the first thing to check when it lands, and it is the check the previous two
+  statistics would have failed.
+
+---
 
 WHAT THIS STAGE MUST NOT DO
 

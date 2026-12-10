@@ -1001,6 +1001,134 @@ PURPOSE OF THIS FILE
 
 ───────────────────────────────────────────────────────────────
 
+## STAGE 9 — THE QUALITY PROTOCOL — **IN PROGRESS** — 2026-12-10
+
+  Not a Stage 6 sub-stage; written here because §5 is the protocol every stage ends with and
+  the next session reads this file first. **Stage 6 itself did not move**: 6E unstarted, the
+  tier-2 purge still held, nothing in the atos archive or the 6B index touched.
+
+  *** THE PROTOCOL AND THE INSTRUMENTS ARE DONE AND VERIFIED. THE MEASUREMENT THEY EXIST TO
+  MAKE IS NOT. *** The `(n, NW, alpha)` sweep has been run and VOIDED twice; the third run is
+  in flight. Read `stage_9_window_bandwidth.md` RESULTS before trusting any number here.
+
+  WHAT CHANGED ON DISK
+    /scratch/tolugboj_lab/wavenet_ncf/run/stage9/     <- ALL of it, nothing in production
+        sample/      the stratified sample: 20 pairs, 40 distinct stations, no reuse
+        gdm52/       per-path GDM52 curves for those pairs + the known-good check
+        selftest/    23 checks
+        sweep/       **VOID** -- 2026-12-09, built on two broken instruments
+        winlen_d50/  the 50-day depth control
+        windiag/     the diagnostic that found R-31
+        fig/, res/   the figures that found the structural error in the objective
+        sweep2/      the live run
+    repo: src/wavenet_pipeline/00_waveform_acquisition/production/
+        stage9_reference.py   NEW -- reference layer, the phase/group coupling, admissibility
+        stage9_gdm52.py       NEW -- per-path GDM52 via Ekstrom's own FORTRAN
+        stage9_ftan.py        NEW -- the group axis: grid, admissible rows, ridge, band_snr
+        stage9_quality.py     NEW -- THE PROTOCOL, with a 23-check selftest
+        stage9_sweep.py       NEW -- sample / winlen / sweep / phase
+        stage9_table.py       NEW -- the (regime, n, NW) table, re-thresholdable offline
+        stage9_windiag.py     NEW -- new instrument vs `stage8_engine._snr_at`
+        stage9_figure.py      NEW -- the FTAN image, annotated with what each statistic means
+        stage9_resolution.py  NEW -- alpha, velocity resolution, the 20-40 s comparison
+        stage9_data/          the CPS 1-D reference table + the GDM52 program and models
+        stage9_*.slurm        NEW
+        **stage8_engine.py    FIXED -- R-31, see below**
+        ../03_machine_learning/ftan_grid.py  one line, so Python 3.8 can import it
+    docs: stage_9_window_bandwidth.md  PROTOCOL + RESULTS R1-R15 + WHERE THIS STAGE STANDS
+          CAMPAIGN_ISSUES.md           **R-31** NEW
+          PIPELINE_PRINCIPLES.md       **rule 19** NEW; PRINCIPLES.md + CLAUDE.md map it to A
+          PIPELINE_STAGES_OVERVIEW.md  Stage 9 row and section rewritten
+
+    *** NOTHING DELETED, NOTHING SHIPPED, NO PRODUCTION ROOT WRITTEN. *** preflight
+    `kind=test` on every job.
+
+  *** R-31 -- A DEFECT IN THE STAGE 8 ENGINE, FOUND BY THIS STAGE AND FIXED ***
+    `n = hours*3600 + 1`, so a 24 h window needs 86,401 samples and a day holds 86,400. The
+    overrun branch computed `b = -1` and numpy BROADCAST a one-element slice: every 24 h
+    window was a CONSTANT. Flat spectrum -> frequency-independent coherency -> a delta at lag
+    zero. Stage 9's FTAN scored that as a perfect ridge and ranked 24 h the best window;
+    `_snr_at` reads 14.0 against 220.0 at 12 h on the same stacks.
+    **No Stage 8 product is affected** (its n is 21,601; its selftest covers 3/4/6/8/12 h).
+    FIXED -- the builder refuses now. **Stage 8 selftest re-verified 18/18, job 2730356.**
+    CONSEQUENCE: **a 24 h window cannot be cut from one day. 12 h is the longest that exists
+    within a day**, which settles the cross-day question outright.
+
+  WHAT WAS MEASURED, AND HOW
+    reference        GDM52 per path, phase AND group, via Ekstrom's own `GDM52_dispersion`.
+                     Known-good is the author's distributed sample: max |dc| = max |dU| =
+                     **0.000e+00** over 100 rows, on axon-1 and BH3.
+    admissibility    the phase axis is admissible **150-20,075 km** -- the corpus. An earlier
+                     27.14% came from using the 1-D END-MEMBER contrast (3.5%) as a path
+                     uncertainty; the measured GDM52 path spread is **0.37% at 200 s**.
+    cycle skips      a skip is a **TILT** (`dc ~ cT/2r`, linear in period), and the
+                     reference's shape is better known than its level (1.06% vs 1.54%):
+                     margins **5.0x / 3.5x / 1.7x** at 6,600 / 9,509 / 19,989 km. Separately,
+                     the U-vs-U cross-check is **blind** to a uniform skip (1.4e-04).
+    accuracy         group velocity vs the continued global model: **3-6%** in 20-40 s, at
+                     every alpha. The data was never the problem.
+    resolution       `dv/v ~ k(alpha)*T*U/r` with a dispersion floor; lobe 27%->71% over
+                     alpha 5->200 while accuracy stays flat. alpha is a RESOLUTION knob.
+    SNR(EGF)=SNR(NCF) 0.94 and 1.06 on the two short pairs -- the same measurement, and the
+                     ratio is a free NCF-symmetry diagnostic.
+    selftest         **23 checks, PASS**, axon-1; identical on BH3 at 20 checks' vintage.
+
+  WHAT WAS DECIDED, AND BY WHOM
+    PI 2026-12-09/10  both phase AND group are valid products; separate the work by distance
+                      regime; freeze **12 h** for the corpus; compare FTAN with GDM52 only in
+                      **20-40 s**; widen the velocity window; reuse the pipeline's own curve
+                      extractor; sweep (n, NW, alpha).
+    forced by R-31    12 h is not merely preferred -- 24 h is unbuildable within a day.
+    this session      three objective functions retracted; replaced by DETECTION (`band_snr`),
+                      ACCURACY (`|dU|/U` in 20-40 s) and RESOLUTION (recorded, not optimised).
+    NOT decided       the `(regime, n, NW, alpha)` table. The full run -- still needs the PI.
+
+  THREE THINGS THAT WENT WRONG AND WERE CAUGHT
+    1. The ridge `prominence` bar of 2.0 was the MEDIAN OF PURE NOISE. Caught by measuring a
+       null, not by review.
+    2. Raising it to 8.0 changed NOTHING -- `assess()` shadowed the module constant with its
+       own literal default. Rule 12 again, in four characters.
+    3. The statistic was then STRUCTURALLY wrong: it measured the peak against a background
+       INSIDE the velocity window, and at 826 km that window is 248 s of lag which a 50 s
+       wavepacket fills a third of. Both versions came out ANTI-correlated with `_snr_at`.
+       Caught by plotting the image. **Rule 19 exists because of this.**
+
+  WHAT IS STILL RUNNING, AND WHERE   (live_jobs.py, both clusters AND both login nodes)
+    BlueHive3   `s9sw2` job **2730944**, array 0-19, partition `urseismo` -- the third
+                `(n, NW, alpha)` sweep. ~35 min/task, 2 rounds.
+    legacy BH   13 x `sweep_r1dec_pk` draining, unchanged by this session.
+    legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- **STILL HELD**, gate unmet, not
+                released.
+    NOWHERE     the detached login-node inspector remains stopped (`state/STOP`).
+
+  WHAT IS STILL OPEN
+    THE TABLE -- `(distance regime, n, NW, alpha)`, from `sweep2` via `stage9_table.py`.
+    THE FIRST CHECK ON IT -- `band_snr` must CORRELATE with `_snr_at` pair by pair. That is
+      the check the two previous statistics would have failed, and it has only been done in
+      aggregate so far.
+    WHETHER A FULL-CORPUS SWEEP IS WORTH IT -- costed at **49,005 CPU-h = 33x one production
+      run**, 2.7 days wall at 96 tasks. It buys a PER-PAIR optimum over a PER-REGIME one;
+      read off the 20-pair sample first whether the two pairs in a decile even disagree.
+    BAND-LIMITING for storage (the comparison band is settled at 20-40 s; storage is not).
+    THE FULL RUN -- still not started, still needs PI approval.
+
+  EXIT CONDITION -- **NOT YET MET.** Protocol: done. Instruments: done, 23/23. Measurement:
+    outstanding. See `stage_9_window_bandwidth.md` "WHERE THIS STAGE STANDS".
+
+  NEXT STAGE ENTRY
+    * Read `stage_9_window_bandwidth.md` RESULTS first. Three objective functions and two
+      sweeps in that directory are VOID and are kept only because the corrections are the
+      findings.
+    * `run/stage9/sweep/` is VOID. Use `sweep2/`.
+    * Every unit records per-row `prominence`, `band_snr`, `U` and admissibility, so a
+      threshold can be re-chosen with `stage9_table.py --bar` WITHOUT recomputing a
+      correlation. That turned a 2 h rerun into a re-read once already.
+    * `WAVENET_GDM52_DIR` must point at a built `GDM52_dispersion`; it is compiled on BH3 at
+      `.../production/stage9_data/gdm52/`.
+    * Do NOT ask the engine for n > 86,400. It refuses, and that refusal is the answer.
+
+───────────────────────────────────────────────────────────────
+
 ## STAGE 8 — THE CORRELATION ENGINE — done — 2026-12-09
 
   Not a Stage 6 sub-stage, written here because §5 is the protocol every stage ends with and

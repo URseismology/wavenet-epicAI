@@ -473,7 +473,7 @@ default would rebuild the bloat the 2026-12-05 restructure removed.
 | `docs/PRINCIPLES_ASSESSMENT.md` | why four not eighteen, which rules contradict, and whether any of it has helped | when deciding whether to add or cross a rule |
 
 **A. Judge the artifact, never a proxy for it.** Exit codes, status flags, empty results and
-checkers can all be satisfied without the work having happened. (rules 1, 2, 7, 8, 14, 17)
+checkers can all be satisfied without the work having happened. (rules 1, 2, 7, 8, 14, 17, 19)
 
 **B. A change exists only where something forces it to run** — at every call site, in the
 real environment. (rules 3, 4, 9, 10, 12)

@@ -12,6 +12,14 @@ uses for its own from-scratch FTAN recompute (`per = np.arange(1, 20, 0.25)`,
 independent recompute lands on this same grid natively, no extra regridding needed for it.
 """
 
+# Added 2026-12-10. This module annotates with PEP 585 generics (`tuple[np.ndarray, ...]`),
+# which are evaluated at import on Python < 3.9 and raise `TypeError: 'type' object is not
+# subscriptable`. The NCF pipeline's cluster environment is Python 3.8.13, and Stage 9 reuses
+# `weighted_centroid_curve` from there rather than writing a third copy of it (PI, 2026-12-10).
+# Deferring annotation evaluation makes the module importable on 3.8 and changes nothing it
+# computes -- annotations become strings and are never evaluated.
+from __future__ import annotations
+
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 

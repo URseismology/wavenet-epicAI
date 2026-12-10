@@ -396,6 +396,50 @@ selector, the selector needs a terminal state, not a third one.
 
 
 ---
+## 19. A summary statistic must be validated against something external before it is optimised.
+
+*Added 2026-12-10, after Stage 9 built three objective functions in a row that were
+self-consistent, monotone, and measuring the wrong thing.*
+
+Internal consistency is not evidence. A statistic can be scale-free, reference-free,
+reproducible and still answer a different question from the one being asked — and if it is
+then used to *rank* parameters, every conclusion drawn from it inherits the error silently.
+
+What this cost, in one stage:
+
+| the statistic | why it looked fine | what it actually did |
+|---|---|---|
+| ridge `prominence`, bar 2.0 | "the peak stands twice the typical level" | 2.0 is the **median of pure noise**; a noise input outscored a noisy signal |
+| the same, bar 8.0 | derived from a measured noise null | the fix never reached the call site — `assess()` shadowed the constant with its own literal (rule 12, again) |
+| the same, lobe found adaptively | tracked noise monotonically on synthetics | still **anti-correlated** with the verified instrument on real data: 1.2 where `_snr_at` read SNR 220 |
+
+The third is the instructive one. It passed a noise ladder, it passed a known-good and a
+known-bad, and it was still wrong — because at short distance the whole 2–5 km/s velocity
+window is `0.3 r` seconds of lag and a wavepacket fills a third of it, so there is no
+background *inside* the window and the statistic was measuring the signal against itself.
+No amount of internal testing finds that. Three things did:
+
+1. **Compare against an instrument that is already verified.** `stage8_engine._snr_at` had
+   passed Stage 8's 5/5 exit test against Stage 5's published numbers. Correlating the new
+   statistic against it is one line and it is decisive.
+2. **Measure a null.** Run the statistic on pure noise and look at the distribution, not at
+   one number. That is what exposed the bar sitting at the noise median.
+3. **Plot the thing.** The defect in R-31 and the structural error above were both visible
+   in one figure and invisible in two days of argument about the scalar derived from it.
+
+And the corollary, which is where this rule earns its place beside rule 1 ("silence is not
+success"): **a surprisingly GOOD result deserves more scrutiny than a surprisingly bad one**,
+because nobody goes looking. R-31 was found only because a 24 h window scored 850x better
+than a 12 h one and that was too good to accept.
+
+> Separate what a statistic is for. Stage 9 ended up needing three, which one number had been
+> conflating: **DETECTION** (is there an arrival — validate against SNR), **ACCURACY** (is it
+> in the right place — validate against a model, in a band where the comparison is legitimate)
+> and **RESOLUTION** (how sharply is it localised — a property of the instrument and the path,
+> to be *recorded*, never optimised).
+
+---
+
 ## Review checklist for any acquisition-stage change
 
 - [ ] If this produces nothing, can the caller tell "service said no" from "we failed to ask"?

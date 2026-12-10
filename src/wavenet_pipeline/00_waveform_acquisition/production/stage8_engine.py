@@ -242,6 +242,30 @@ def build_windows_day(x, n, spd=SPD):
     count is the inclusive range's length. Generalised to any n so the window length stays a
     parameter; `selftest` asserts it reduces EXACTLY to the reference for n = hours*3600+1.
     """
+    # *** A WINDOW LONGER THAN THE DAY IT IS CUT FROM IS REFUSED, NOT SILENTLY DEGENERATED.
+    # *** Found 2026-12-10 by Stage 9, which is the first thing to ask for n = 86,401. The
+    # reference convention is `n = hours*3600 + 1`, so a "24 h" window wants 86,401 samples
+    # and a day holds 86,400. The overrun branch below then computed `b = spd - n = -1`, and
+    # `x[-1:86400]` is ONE element, which numpy broadcast across the whole 86,401-sample slot:
+    # every 24 h window was a CONSTANT equal to the day's last sample.
+    #
+    # It is silent and it is catastrophic. A constant has a flat, real, positive spectrum, so
+    # the coherency comes out frequency-independent and its inverse transform is a delta at
+    # lag ZERO -- an EGF with no wavetrain at all. Stage 9's sweep read that as a spectacular
+    # result (a perfectly "sharp" FTAN ridge) and ranked 24 h best, while `_snr_at` on the
+    # same stack read SNR 14 against 220 at 12 h.
+    #
+    # The guard is on `n`, not on `win`: the old `win <= spd` test passes at n = 86,401
+    # because `win = n - 1 = 86,400`, which is exactly the off-by-one that let it through.
+    # Stage 8's own selftest asserts this function against `prepare_data.build_windows` at
+    # 3/4/6/8/12 h only, so nothing it tested could have caught it.
+    if n > spd:
+        raise ValueError(
+            "window length n={} exceeds the {}-sample day it is cut from. Under the "
+            "reference convention n = hours*3600 + 1, a 24 h window needs 86,401 samples "
+            "and a day has 86,400 -- so a 24 h window is ALREADY a cross-day window and "
+            "cannot be built here. Use n <= {} (12 h = 43,201), or extend the engine to "
+            "carry the previous day.".format(n, spd, spd))
     win = n - 1
     step = win // 2
     nwin = max((spd // win) * 2 - 1, 1) if win <= spd else 1
@@ -253,6 +277,9 @@ def build_windows_day(x, n, spd=SPD):
         e = b + n
         if e > spd:
             b, e = spd - n, spd
+        if b < 0 or e - b != n:
+            raise ValueError("window {} of {} would be {} samples, not {} -- refusing to "
+                             "emit a short or broadcast window".format(i, nwin, e - b, n))
         out[i] = x[b:e]
     return out
 

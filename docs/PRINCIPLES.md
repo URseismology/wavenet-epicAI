@@ -32,7 +32,10 @@ change it here and say what changed.
 Exit codes, status flags, empty results, and checkers can every one of them be satisfied
 without the work having happened. Decide from the thing itself — the bytes, the amplitude,
 the inode, the day count. Read the scheduler to *explain*, never to *decide*.
-→ rules 1, 2, 7, 8, 14, 17
+*A summary statistic is a proxy too* (rule 19, 2026-12-10): validate it against something
+external before optimising anything with it, and look at the image before arguing about the
+number derived from it.
+→ rules 1, 2, 7, 8, 14, 17, 19
 
 **B. A change exists only where something forces it to run — at every call site, in the real
 environment.**
