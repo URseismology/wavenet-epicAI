@@ -395,6 +395,57 @@ index was built the next day. Nothing now stands between the corpus and the corr
   **Still outstanding: the measured `(distance regime, n, NW, alpha)` table.** The sweep has
   been voided twice and is in flight a third time on corrected instruments.
 
+### Stages 10 and 11 — defined by the PI, 2026-12-10, before either is started
+
+- **Stage 10 — the pipeline as a package.** *"Clean up code end to end into a package that
+  can be used and documented with correct names for verified stages 1 to 9: download,
+  package, consolidate, day-major FastMSPEC for phase and group, Ekström reference curve,
+  evaluation."*
+
+  It is a stage and not a tidy-up for three reasons, all of which are hazards rather than
+  preferences. **(1) There is live state** — `master.py`/`orchestrator.py` are the running
+  campaign's code and BlueHive runs from a *pinned tree* (`tree_20261013_r20`) that is not the
+  repository; renaming modules without first reconciling the two is how R-8 happens again.
+  **(2) Numbers here are append-only** — ~106 citations to stage numbers and `R-nn` defect
+  IDs. A package may rename *modules*; it may not renumber *stages*, and every cross-reference
+  has to be migrated with the code. **(3) Two stages are still moving** — Stage 9's phase axis
+  and Stage 8's unlaunched full run — so packaging around them would bake in names that
+  change. Renames should be pure moves, so the diff is reviewable.
+
+- **Stage 11 — the full production run, AS A SWEEP.** *"Full production run for all paths and
+  as a sweep for prescribed N, a few NW values, a few alpha values, with well packaged
+  outputs: coherence, FTAN images, phase and group dispersion picks, which can be revised by
+  downstream tools out of scope of this project."*
+
+  **It is far cheaper than the full-corpus sweep costed on 2026-12-10, and the reason is
+  structural.** That estimate was 49,005 CPU-h because it swept `n` as well. With `n`
+  PRESCRIBED (12 h, forced by R-31 as the longest window a day contains) and `alpha` free —
+  it filters a finished stack, so a whole alpha ladder nests inside one correlation — the
+  compute is the NW axis alone:
+
+      | NW values | CPU-h | wall at 96x8 | wall at 192x8 |
+      |---|---|---|---|
+      | 1 | 1,485 | 1.9 h | 1.0 h |
+      | **3** | **4,455** | **5.8 h** | 2.9 h |
+      | 5 | 7,425 | 9.7 h | 4.8 h |
+
+  **And the outputs are affordable**, which is worth stating because it was initially doubted:
+
+      coherence stack, one-sided complex64, full band       24.4 GB per NW
+      FTAN images, all 282,481 pairs, 48 x 700 float32      38 GB per (NW, alpha)
+                                                            **0.46 TB for 3 NW x 4 alpha**
+      per-period arrays (U, band_snr, prominence, admissible)  0.18 GB per (NW, alpha)
+      phase + group dispersion picks                        0.11 GB per (NW, alpha)
+
+  Against ~42 TB free on atos, **the whole product is about 0.5 TB.** Full FTAN images for
+  every pair are storable, so nothing has to be thrown away or subsampled.
+
+  The design intent to preserve: outputs are **revisable by downstream tools that are out of
+  scope here**. So the picks are an artifact, not a verdict — which means the per-period
+  arrays the picks were derived from (`U`, `band_snr`, `prominence`, admissibility) must ship
+  beside them. Stage 9 learned that the hard way: recording them is what let a broken
+  objective be re-thresholded from the artifact instead of recomputing 2,260 correlations.
+
 The convention for a new stage: one `stage_N_<topic>.md` with HYPOTHESIS / SETUP / WHAT WAS
 TRIED / RESULTS / DECISION / OPEN QUESTIONS FOR PI, a row in `PROGRESS.md`, and an exit
 condition that is **verifiable**, not a feeling of doneness.

@@ -109,22 +109,18 @@ def log(m):
     print("[s9] {}".format(m), flush=True)
 
 
-def nw_high(n, dist_km, ref, t_lo=S9R.ANALYSIS_T_LO_S, t_hi=S9R.PASSBAND_LONG_S):
-    """`NW_high(r) = N * c_min / (4 r)`, with `c_min` the MINIMUM phase velocity over the
-    ANALYSIS BAND -- not a mean, and not one global 3.5 km/s.
+def nw_high(n, dist_km, ref, band=S9R.BAND_MEASURE):
+    """Thin wrapper on `stage9_reference.nw_high` -- the BAND is now explicit and required.
 
-    Stage 8 used `W_high = c/(4r)` with a single c = 3.5: the right relation with the wrong
-    constant, and it hides that `c_min` is set by the band choice. Over 20-200 s the
-    continental reference runs 3.58 -> 4.69 km/s, so `c_min` sits at the SHORT-period end and
-    moves ~10% on where that end is put.
+    Both ceilings live in `stage9_reference` so they sit beside each other: the resolution
+    ceiling this computes, and `nw_lag_reach_max`, which is the one the GROUP axis actually
+    obeys (R19). Keeping them in two modules is how they got conflated in the first place.
     """
-    T = np.geomspace(t_lo, t_hi, 200)
-    c = ref.c_of_T(T)
-    c_min = float(np.nanmin(c))
-    return float(n) * c_min / (4.0 * float(dist_km)), c_min
+    return S9R.nw_high(n, dist_km, ref, band=band)
 
 
-def nw_grid(n, dist_km, ref, fractions=NW_FRACTIONS, floor=NW_FLOOR, cap=NW_MAX):
+def nw_grid(n, dist_km, ref, fractions=NW_FRACTIONS, floor=NW_FLOOR, cap=NW_MAX,
+            band=S9R.BAND_MEASURE):
     """The NW points for this (n, r), floored AND capped.
 
     Returns (list of (nw, fraction, bound), n_lifted, n_capped) where `bound` is
@@ -133,7 +129,7 @@ def nw_grid(n, dist_km, ref, fractions=NW_FRACTIONS, floor=NW_FLOOR, cap=NW_MAX)
     always appended, because the table this feeds has to be able to say what the setting
     already in the code would have given.
     """
-    nwh, _ = nw_high(n, dist_km, ref)
+    nwh, _ = nw_high(n, dist_km, ref, band=band)
     out, lifted, capped = [], 0, 0
     for fr in fractions:
         nw, bound = nwh * fr, ""
@@ -286,13 +282,22 @@ def stack(pd_, n, nw, pad="composite-linear"):
         return None, m, 0, 0.0, None, None, 0.0, "{}: {}".format(type(e).__name__, e)
     one = np.zeros(m // 2 + 1, dtype=np.complex128)
     cn, ce = 0, 0.0
-    for u, v, fl in zip(pd_.xa, pd_.xb, pd_.fill):
-        ta = E.StationTransform(fm, E.build_windows_day(u, n).T.copy(), m)
-        tb = E.StationTransform(fm, E.build_windows_day(v, n).T.copy(), m)
-        o, c = E.coherency_onesided(ta, tb)
-        one += o
-        cn += c
-        ce += fl * c
+    # `build_windows_day` RAISES for n > 86,400 since R-31 -- a window longer than the day it
+    # is cut from is refused rather than silently returned as a constant. That refusal is the
+    # right answer, but it must arrive as a REASON on the row, not as a crash that loses the
+    # whole task's output just before it writes. A sweep that dies on an impossible parameter
+    # reports nothing about the possible ones.
+    try:
+        for u, v, fl in zip(pd_.xa, pd_.xb, pd_.fill):
+            ta = E.StationTransform(fm, E.build_windows_day(u, n).T.copy(), m)
+            tb = E.StationTransform(fm, E.build_windows_day(v, n).T.copy(), m)
+            o, c = E.coherency_onesided(ta, tb)
+            one += o
+            cn += c
+            ce += fl * c
+    except ValueError as e:
+        return (None, m, 0, 0.0, int(fm.K), int(fm.r), round(time.time() - t0, 1),
+                "{}: {}".format(type(e).__name__, e))
     gamma = one / max(cn, 1)
     return (gamma, m, cn, ce, int(fm.K), int(fm.r), round(time.time() - t0, 1), None)
 
@@ -504,14 +509,31 @@ def cmd_phase(a):
             continue
         for h in a.hours:
             n = h * 3600 + 1
-            for nw, frac, bound in nw_grid(n, c["dist_km"], refs["continental"])[0]:
+            # The picker WALKS across frequency, so its ceiling is taken over the walked
+            # band (20-200 s) and against THIS PATH's own curve -- not over the measurement
+            # band and not against a 1-D model (PI, 2026-12-10).
+            for nw, frac, bound in nw_grid(n, c["dist_km"], pref,
+                                           band=S9R.BAND_WALK)[0]:
                 gamma, m, cn, ce, K, r, secs, err = stack(pd_, n, nw)
                 if err:
                     continue
+                nwh_walk, cmin_walk = S9R.nw_high(n, c["dist_km"], pref,
+                                                  band=S9R.BAND_WALK)
+                nwh_meas, cmin_meas = S9R.nw_high(n, c["dist_km"], pref,
+                                                  band=S9R.BAND_MEASURE)
                 base = {"pair_id": c["pair_id"], "sta_a": c["sta_a"], "sta_b": c["sta_b"],
                         "decile": c["decile"], "dist_km": c["dist_km"], "n": n, "hours": h,
                         "nw": round(float(nw), 4), "nw_bound": bound, "m": m,
-                        "coh_num": cn, "K": K, "days_stacked": pd_.n_days}
+                        "coh_num": cn, "K": K, "days_stacked": pd_.n_days,
+                        # BOTH ceilings, per path, so the two-ceiling question (R19) can be
+                        # answered on the phase axis with the same rigour as the group axis.
+                        "nw_high_walk": round(nwh_walk, 4), "c_min_walk": round(cmin_walk, 4),
+                        "nw_high_measure": round(nwh_meas, 4),
+                        "c_min_measure": round(cmin_meas, 4),
+                        "nw_lag": round(S9R.nw_lag_reach_max(
+                            n, c["dist_km"], float(pref.U_of_T(60.0))), 4),
+                        "short_period_violation_20s": round(float(
+                            S9R.short_period_violation(pref, cmin_meas, 20.0)), 4)}
                 for tag, kw in (("gdm52", {"path_ref": pref}),
                                 ("1d_continental", {"ref_model": "continental"})):
                     q = S9Q.assess(gamma, m, c["dist_km"], refs=refs, grid=grid,

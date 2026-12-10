@@ -337,6 +337,68 @@ def max_seed_distance_km(T_s, c_kms, ref_err=None):
     return float(c_kms) * float(T_s) / (4.0 * float(ref_err))
 
 
+# The two bands an axis can mean, kept apart because `c_min` is taken over whichever one is
+# meant and the answer differs (PI, 2026-12-10).
+BAND_MEASURE = (40.0, 80.0)     # where the FTAN/group measurement is scored
+BAND_WALK = (20.0, 200.0)       # the full range the phase picker walks across
+
+
+def nw_high(n, r_km, ref, band=BAND_MEASURE, n_samples=200):
+    """The RESOLUTION ceiling, `NW_high = n * c_min / (4 r)`, with the band made EXPLICIT.
+
+    *** `c_min` IS A PROPERTY OF THE BAND, AND AN EARLIER VERSION TOOK IT OVER THE WRONG ONE.
+    *** (PI, 2026-12-10: *"nwhigh assumes we have cmin and are using it at short period, but
+    then we are estimating quality at earthquake bands?"*) It was computed over 20-200 s --
+    giving `c_min = c(20 s) = 3.574` -- while quality was scored at 40-80 s, where the correct
+    `c_min = c(40 s) = 3.942`. The ceiling enforced was therefore **10.3% tighter** than the
+    evaluation band required.
+
+    Measured, so the size of the correction is on the record rather than implied:
+
+        band        20-200 s   20-40 s   40-80 s   80-150 s
+        c_min          3.574     3.574     3.942      4.108
+        NW_high x      1.000     1.000     1.103      1.149
+
+    It is a real inconsistency and a SMALL one: 10% against the 73% by which the group axis
+    exceeds this ceiling anyway (R19). It does not explain that overshoot, and was never going
+    to -- the two axes obey different ceilings, which is a separate fact.
+
+    `ref` should be the PER-PATH curve where one exists. Measured over the 20 sample paths,
+    `c_min(40-80 s)` from GDM52 per path against the 1-D model: median ratio **1.003**, range
+    0.982-1.024, spread 4.2%. Per-path is more correct and moves the ceiling by ~2% -- for the
+    same reason R1 found: at 40-80 s a long global path averages over enough structure that
+    paths converge.
+
+    Returns (NW_high, c_min).
+    """
+    T = np.geomspace(float(band[0]), float(band[1]), int(n_samples))
+    c = ref.c_of_T(T)
+    c_min = float(np.nanmin(c))
+    return float(n) * c_min / (4.0 * float(r_km)), c_min
+
+
+def short_period_violation(ref, c_min_band, T_s):
+    """How far `2W` overruns `Delta_f_zero` at period `T`, when NW was set from another band.
+
+    *** THE COST OF TUNING FOR THE EARTHQUAKE BAND, MADE VISIBLE. *** `Delta_f_zero = c(f)/(2r)`
+    and `c(f)` RISES with period, so the crossings are packed tightest at SHORT period and the
+    resolution criterion binds hardest there. Setting NW from 40-80 s therefore over-smooths
+    below 40 s by exactly `c_min(40-80) / c(T)`:
+
+        T            20 s   25 s   30 s   40 s   80 s
+        violation   x1.10  x1.06  x1.03  x1.00  x0.96
+
+    **This matters far more to the PHASE axis than to the group axis.** The FTAN at 60 s uses
+    only frequencies near 1/60 and never sees the short-period blurring. The picker WALKS
+    across frequency -- it seeds long and tracks short -- so a 10% over-smoothing at 20 s
+    degrades the very crossings the walk has to follow. That is a second, independent reason
+    the two axes want different NW, on top of their two different ceilings.
+    """
+    cT = ref.c_of_T(np.asarray(T_s, float))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return float(c_min_band) / cT
+
+
 def nw_lag_reach_max(n, r_km, U_kms):
     """The LARGEST NW whose spectral smoothing still reaches this path's group arrival.
 

@@ -799,7 +799,7 @@ RESULTS
   > **TWO PAIRS PER DECILE IS THIN, AND THE TABLE SHOWS IT.** Decile 4 fails the accuracy
   > constraint outright (47.8%), and deciles 0/8/9 pick `NW` values that neighbouring deciles
   > do not. Within a decile, forcing both pairs onto one shared setting costs up to **52.6%**
-  > of the objective. These are per-regime recommendations from n = 2, not settled constants.
+  > of the objective. These are per-regime recommendations from TWO PAIRS EACH, not settled constants.
 
   **R18. *** THE POOR LONG-RANGE ACCURACY IS A BAND PROBLEM, NOT A DISTANCE LIMIT. *** ** The
   20-40 s restriction is right about *excitation overlap* — it is where the ambient field and
@@ -837,13 +837,26 @@ RESULTS
       |---|---|---|
       | GROUP axis, median | **1.73** | **0.81** |
       | | exceeds the ceiling at **19 of 20** | respects it at **18 of 20** |
-      | PHASE axis, median (n = 4) | 1.10 | 0.51 |
+      | PHASE axis, median (**4 pairs only**) | 1.10 | 0.51 |
 
   **A ceiling that is exceeded at 19 of 20 pairs is not the ceiling for that measurement.**
   The group optimum violates the resolution criterion by 1.5-4.8x and respects the lag-reach
   criterion almost everywhere — and the median overshoot against `NW_high`, 1.73, sits
   between 1 and the 2.14 that separates the two bounds. That is the signature of a quantity
   limited by the *second* bound and not the first.
+
+  **CARRYING THE BAND CORRECTION THROUGH, so the conclusion is not left resting on the
+  superseded `c_min`.** The sweep computed `NW_high` with `c_min` over 20-200 s, which R20/R21
+  show is 10.3% too tight for a measurement scored at 40-80 s. Correcting it:
+
+      group overshoot vs NW_high(20-200 s)   1.73      <- as measured
+      group overshoot vs NW_high(40-80 s)    1.57      <- band-corrected
+      NW_lag / NW_high(40-80 s)              1.94      (2U/c_min with c_min = 3.942)
+
+  **The conclusion is unchanged**: the group optimum still exceeds the resolution ceiling by
+  ~57% and still sits below the lag-reach ceiling. A 10% correction does not reach a 73%
+  overshoot, which is the point — the two axes obey different ceilings, and that is not an
+  artefact of how `c_min` was taken.
 
   **WHY THE THEORY "FAILS" — it does not; it was applied to the wrong axis.** `NW_high` was
   derived to keep two Bessel **zero crossings** resolvable in the frequency domain. That is
@@ -870,13 +883,119 @@ RESULTS
   FastMSPEC's structural claim, holding here unconditionally rather than because NW happened
   to land somewhere convenient.
 
-  **CAVEAT, STATED.** The phase row is **n = 4 pairs** and carries one outlier (2,502 km at
+  **CAVEAT, STATED.** The phase row rests on **4 pairs** and carries one outlier (2,502 km at
   5.19x `NW_high`). "Phase respects its ceiling, group respects the other one" is consistent
   with the data and is not established by it; the phase pass needs the full sample.
+
+  > **NOTATION, because it collided once.** `n` in this document is always the WINDOW LENGTH
+  > IN SAMPLES (`n = 43,201` is 12 h). Sample sizes are written out as "4 pairs", "20 pairs",
+  > "2,260 units" and never as `n = 4`.
+
+  **R21. `c_min` IS A PROPERTY OF A BAND, AND TUNING FOR ONE BAND COSTS RESOLVABILITY IN
+  ANOTHER.** (PI, 2026-12-10.) Two distinct errors, both now explicit and both measured:
+
+      the band it was taken over       20-200 s   20-40 s   40-80 s   80-150 s
+      c_min (km/s)                        3.574     3.574     3.942      4.108
+      NW_high relative                    1.000     1.000     1.103      1.149
+
+      the reference it was taken from   1-D continental c_min(40-80 s) = 3.942
+                                        GDM52 per path: median 3.955, range 3.871-4.038
+                                        per-path / 1-D: median **1.003**, spread 4.2%
+
+  The band error is **10.3%**; the per-path correction is **~2%** (small for the same reason
+  R1 found — at 40-80 s a long global path averages over enough structure that paths
+  converge). Both are now explicit arguments: `stage9_reference.nw_high(n, r, ref, band)`.
+
+  **AND THE COST OF TUNING FOR THE EARTHQUAKE BAND IS REAL.** `Delta_f_zero = c(f)/(2r)` and
+  `c(f)` RISES with period, so crossings are packed tightest at SHORT period and the criterion
+  binds hardest there. Setting NW from 40-80 s over-smooths below it by `c_min(40-80)/c(T)`:
+
+      T            20 s   25 s   30 s   40 s   80 s
+      2W exceeds  x1.10  x1.06  x1.03  x1.00  x0.96
+
+  **This is a phase-axis cost, not a group-axis one.** The FTAN at 60 s uses only frequencies
+  near 1/60 and never sees it. The picker WALKS across frequency — seeds long, tracks short —
+  so a 10% over-smoothing at 20 s degrades the very crossings the walk must follow. A second,
+  independent reason the two axes want different NW, on top of their two different ceilings.
+  The phase pass therefore takes its ceiling over the WALKED band and the group axis over the
+  MEASUREMENT band (`S9R.BAND_WALK` / `S9R.BAND_MEASURE`).
+
+  > [!IMPORTANT]
+  > **HOW THESE CEILINGS ARE TO BE USED** (PI, 2026-12-10): *"this is just a theory, and
+  > empirical results may violate theory, but for now it helps us anticipate outcomes of the
+  > experiments. When we finally close n and NW we should have a reasoning grounded in data
+  > and theory."*
+  >
+  > So the ceilings are **predictions to be tested, not constraints to be enforced**. R19 is
+  > exactly a case of the data violating a theory — the group optimum exceeds `NW_high` at 19
+  > of 20 pairs — and the right response was to find the theory that *does* govern that axis,
+  > not to clip the data to the one that did not. Neither number closes `(n, NW)` on its own:
+  > the sweep without the ceilings is a search with no expectation to falsify, and the
+  > ceilings without the sweep are an assertion. **The closing argument must cite both, and
+  > must say where they disagree.**
 
   **R20. DECISION: THE MEASUREMENT BAND IS 40-80 s** (PI, 2026-12-10). R18's table measured
   it; this records it as the setting. 20-40 s remains the right statement about *excitation
   overlap*, and is retained as a secondary diagnostic for short paths.
+
+  **R22. *** THE PHASE PICKER CONVERGES ON 4.3% OF THE CORPUS, AND THE REFERENCE IS NOT WHAT
+  IS STOPPING IT. *** ** The full phase pass, 20 pairs, 1,144 units, 150 days, GDM52 per-path
+  reference and the walked-band ceiling.
+
+      distance            units   converged
+      0 - 3,000 km           70      38.6%
+      3,000 - 6,600 km      100       4.0%
+      6,600 - 10,000 km     198       **0.0%**
+      10,000 - 25,000 km    204       **0.0%**
+
+  Translated to the real distance distribution, the phase axis yields a pick for **~12,170 of
+  282,481 pairs = 4.3%** of the corpus. The group axis measures on essentially all of them.
+
+  > [!WARNING]
+  > **"ADMISSIBLE" IS NOT "CONVERGES", AND R1's OPTIMISM DID NOT TRANSFER.** R1 established
+  > that the *cycle count is decidable* across the corpus once `eps` is the measured path
+  > spread — and that stands. It is a statement about whether the branch CAN be chosen. It is
+  > not a statement about whether seislib's WALK succeeds, and the walk is what produces a
+  > curve. Those were conflated, here by the same document.
+
+  **AND THE BETTER REFERENCE BUYS ESSENTIALLY NOTHING FOR CONVERGENCE**, which is the result
+  that locates the problem:
+
+      GDM52 per path    572 units,  31 converged   **5.4%**
+      1-D continental   572 units,  32 converged   **5.6%**
+
+  The whole reference programme — R1 through R3, the GDM52 integration, the per-path curves —
+  moves convergence by **0.2 percentage points, in the wrong direction**. So the limiting
+  factor is not reference accuracy. It matters for the ceiling arithmetic and for separating
+  the `bad_quality` contamination, and it does not make the walk succeed.
+
+  **WHAT IS ACTUALLY DEGRADING IS CROSSING QUALITY, measured reference-free (C1):**
+
+      distance            median C1   median crossings
+      0 - 3,000 km             0.27          26
+      3,000 - 6,600 km         0.52          79
+      6,600 - 10,000 km        0.54         105
+      10,000 - 25,000 km       0.55          98
+
+  The crossings are *plentiful* at distance — 98-105 of them — and **more than half are poor
+  by the one criterion that consults no prior**. Window length barely moves it (6.2 / 6.3 /
+  4.1% convergence at 3 / 6 / 12 h). So this is not a bandwidth or a window problem and it
+  will not be fixed by tuning `(n, NW)`.
+
+  **THE ROUTE THE PI ALREADY NAMED.** *"There are ways to still use phase when cycle skips,
+  i.e. AkiEstimate code... not used here for finding w, but useful regardless for good
+  coherence measurements"* (2026-12-09). AkiEstimate fits the Bessel function **continuously**
+  rather than picking and tracking discrete zero crossings, so it has no walk to fail. On this
+  evidence that is not an alternative worth noting — it is the only identified route to a
+  phase product beyond ~3,000 km, and it belongs in the scope of whatever stage owns the phase
+  deliverable.
+
+  **CEILINGS, for completeness.** On the 3 pairs that converged, NW_best sits at median
+  **0.87x** the resolution ceiling (taken over the WALKED band, per path) and 0.43x the
+  lag-reach ceiling — consistent with the phase axis respecting the resolution criterion while
+  the group axis respects the other one (R19). **Three pairs. It remains suggestive and is not
+  established**, and this time the obstacle is not sample size but that the picker does not
+  converge often enough to build a sample from.
 
 ---
 
@@ -894,7 +1013,8 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
   | the window-length experiment | **DONE, AND IT FOUND A DEFECT INSTEAD OF AN ANSWER** (R6). 24 h is unbuildable from one day; the question collapsed rather than resolved |
   | a measured `(distance regime, n, NW)` table | **DONE** — R17, 2,260 units, on an objective validated at Spearman **+0.859** against the verified instrument (R16) |
   | a position on cross-day windows | **DONE, and it is now a fact rather than a preference** — see below |
-  | a position on band-limiting | **PARTIAL** — the *measurement* band is settled per distance at **40–80 s** (R18), superseding a flat 20–40 s; the *storage* band is untouched |
+  | a position on band-limiting | **PARTIAL** — the *measurement* band is settled at **40–80 s** (R18/R20); the *storage* band is untouched |
+  | *(not asked for, but found)* | **the phase axis yields a pick for 4.3% of the corpus** (R22), and the reference is not what limits it |
 
   **So: everything the exit condition names is now done except a position on the storage
   band.** The measurement was restarted three times — twice because an instrument was
@@ -903,7 +1023,7 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
 
   **What the table is NOT: settled constants.** Two pairs per decile, one decile failing the
   accuracy constraint, and up to 52.6% of the objective lost when a decile's two pairs are
-  forced onto one shared setting. These are per-regime recommendations from n = 2.
+  forced onto one shared setting. These are per-regime recommendations from **two pairs each**.
 
   ─────────────────────────────────────────────────────────────────────────────────
   WHAT IS SAFE TO CARRY FORWARD
@@ -961,6 +1081,21 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
   **Recommendation: read that off the sample first.** If the two pairs in a decile prefer the
   same `(n, NW, alpha)`, a full-corpus sweep buys nothing and 34.7 CPU-h at 200 pairs settles
   it; if they disagree, the full sweep is justified and 2.7 days is a fair price.
+
+  ─────────────────────────────────────────────────────────────────────────────────
+  THE ONE THING THAT SHOULD CHANGE A DOWNSTREAM PLAN
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  **The group axis is a corpus-wide product. The phase axis, as implemented, is not.**
+
+      group   measures on essentially every pair; accuracy 1.3-2.4% to 6,600 km, ~13% beyond
+      phase   yields a pick on ~4.3% of pairs; 0% beyond 6,600 km
+
+  Nothing in `(n, NW, alpha)` fixes that — window length moves convergence by 2 percentage
+  points and a per-path reference by 0.2 (R22). Any plan that treats "phase and group
+  dispersion picks" as two comparable deliverables should be costed with this in front of it,
+  and the identified route to a phase product at distance is a continuous Bessel fit
+  (AkiEstimate) rather than a crossing walk.
 
   ─────────────────────────────────────────────────────────────────────────────────
   THE HONEST RISK
