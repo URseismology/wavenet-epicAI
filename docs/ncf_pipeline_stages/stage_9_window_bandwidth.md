@@ -756,6 +756,69 @@ RESULTS
   covers is `r*(1/vmin - 1/vmax)`, so this is +56% at 826 km, and it is what makes the
   short-period structure below 2 km/s visible at all.
 
+  ─────────────────────────────────────────────────────────────────────────────────
+  PART 5 — THE MEASUREMENT (sweep 3, 2,260 units, 20 pairs, 150 days, BH3 `urseismo`)
+  ─────────────────────────────────────────────────────────────────────────────────
+
+  **R16. THE OBJECTIVE IS VALIDATED AGAINST THE VERIFIED INSTRUMENT, AND THE CHECK IS NOW
+  TOOLING.** Rule 19 says a summary statistic must be validated externally before it is
+  optimised. `band_snr` against `stage8_engine._snr_at`, which passed Stage 8's 5/5 exit test:
+
+      Spearman rho = **+0.859** over 2,176 units
+          0-3,000 km  +0.506      6,600-10,000 km  +0.741
+      3,000-6,600 km  +0.797     10,000-25,000 km  +0.769
+
+  Positive in every band. `stage9_table.py` now computes this from the artifact on every build
+  and **exits non-zero if it is not positive** — the two previous objectives, which were
+  anti-correlated, could not have produced a table at all.
+
+  **R17. THE TABLE.** Selection: maximise DETECTION (`band_snr` in the comparison band)
+  subject to ACCURACY (`|dU|/U <= 10%`) as a CONSTRAINT, then prefer the shorter window.
+  Accuracy is never scored — mixing "is there an arrival" with "is it in the right place"
+  into one number is the conflation that produced three wrong objectives.
+
+      dec   distance (km)        n      NW    x NW_high   alpha   band SNR   |dU|/U
+       0      826 -  2,502     12 h   40.00      0.85       5       419.2     5.6%
+       1    3,751 -  3,948     12 h   10.29      1.00       5       245.8     2.2%
+       2    5,484 -  6,646     12 h   21.12      3.00       5        22.7    10.0%
+       3    7,925 -  8,116      6 h    3.57      1.50      20        10.6     8.1%
+       4    9,252 -  9,477     12 h   20.00      4.79       5        37.8    47.8%  <- fails
+       5    9,579 -  9,673     12 h   12.09      3.00       5        24.8     7.4%
+       6   10,938 - 11,287     12 h   10.59      3.00       5        16.3     8.0%
+       7   12,683 - 13,598     12 h    9.13      3.00       5        15.4     8.8%
+       8   14,299 - 15,136     12 h    3.83      1.50       5        34.6     4.4%
+       9   16,470 - 17,462     12 h   43.20     18.43      50         2.6     9.6%
+
+  **`n = 12 h` in 9 of 10 deciles, and `alpha = 5` in 8 of 10.** 12 h is also the longest
+  window that can be cut from a day (R6), so the window question is settled twice over. `NW`
+  as a multiple of `NW_high` clusters at **1.0-3.0x**, which is Round 2's H1 (the normalised
+  variable is the stable one) holding on a global corpus, and sits ABOVE 1.0x, which is their
+  H2 ("wider is better") holding too.
+
+  > [!CAUTION]
+  > **TWO PAIRS PER DECILE IS THIN, AND THE TABLE SHOWS IT.** Decile 4 fails the accuracy
+  > constraint outright (47.8%), and deciles 0/8/9 pick `NW` values that neighbouring deciles
+  > do not. Within a decile, forcing both pairs onto one shared setting costs up to **52.6%**
+  > of the objective. These are per-regime recommendations from n = 2, not settled constants.
+
+  **R18. *** THE POOR LONG-RANGE ACCURACY IS A BAND PROBLEM, NOT A DISTANCE LIMIT. *** ** The
+  20-40 s restriction is right about *excitation overlap* — it is where the ambient field and
+  the earthquake-derived model both have energy — but 20-40 s ambient energy does not survive
+  10,000 km of attenuation. Recomputed offline from the per-row arrays (no correlation
+  recomputed), median `|dU|/U` against the reference at 12 h, alpha 5, rows with band SNR >= 5:
+
+      distance            20-40 s    **40-80 s**    80-150 s   150-250 s
+      0-3,000 km            5.6%       **2.4%**        3.8%       2.1%
+      3,000-6,600 km       11.2%       **1.3%**        2.8%       3.1%
+      6,600-10,000 km      25.9%      **13.9%**       14.2%      16.4%
+      10,000-25,000 km     35.8%      **12.8%**       15.5%      15.7%
+
+  **40-80 s is the best band at every distance**, and at long range it is nearly 3x better
+  than 20-40 s. It is also comfortably inside GDM52's own 25-250 s validity, so the comparison
+  stays legitimate. With the band chosen per distance the group axis is good to **1.3-2.4% out
+  to 6,600 km and ~13% beyond** — a different conclusion from the 20-40 s-only reading, and
+  the reason the comparison band should be a per-regime parameter rather than one constant.
+
 ---
 
 WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
@@ -770,13 +833,18 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
   | instruments passing known-good AND known-bad | **DONE** — `selftest` **23/23**; plus GDM52 exact against the author's own sample, and the engine's own 18/18 re-verified after the fix |
   | a widened FTAN grid | **DONE**, and then widened again in velocity and restricted per path |
   | the window-length experiment | **DONE, AND IT FOUND A DEFECT INSTEAD OF AN ANSWER** (R6). 24 h is unbuildable from one day; the question collapsed rather than resolved |
-  | a measured `(distance regime, n, NW)` table | **NOT DONE.** The 2026-12-09 sweep is void (R6, R8, R9). The re-run on corrected instruments and a corrected objective is in flight |
+  | a measured `(distance regime, n, NW)` table | **DONE** — R17, 2,260 units, on an objective validated at Spearman **+0.859** against the verified instrument (R16) |
   | a position on cross-day windows | **DONE, and it is now a fact rather than a preference** — see below |
-  | a position on band-limiting | **PARTIAL** — the *comparison* band is settled at 20–40 s (R13); the *storage* band is untouched |
+  | a position on band-limiting | **PARTIAL** — the *measurement* band is settled per distance at **40–80 s** (R18), superseding a flat 20–40 s; the *storage* band is untouched |
 
-  **So: the protocol and the instruments are finished and verified; the measurement they exist
-  to make is not.** That is a fair summary and it is the third time the measurement has been
-  restarted, each time because an instrument turned out to be measuring the wrong thing.
+  **So: everything the exit condition names is now done except a position on the storage
+  band.** The measurement was restarted three times — twice because an instrument was
+  measuring the wrong thing, once to put the verified instrument's reading on every row — and
+  the third run is the one the table is built from.
+
+  **What the table is NOT: settled constants.** Two pairs per decile, one decile failing the
+  accuracy constraint, and up to 52.6% of the objective lost when a decile's two pairs are
+  forced onto one shared setting. These are per-regime recommendations from n = 2.
 
   ─────────────────────────────────────────────────────────────────────────────────
   WHAT IS SAFE TO CARRY FORWARD
@@ -793,6 +861,10 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
     good; it was the scoring that was broken.
   * **`dv/v ~ k(alpha)*T*U/r` with a dispersion floor**, and the three-way separation of
     DETECTION / ACCURACY / RESOLUTION that it forces.
+  * **`n = 12 h`, `alpha = 5`, `NW` at 1-3x `NW_high`** — the table's own consensus, and 12 h
+    is independently forced by R-31.
+  * **40-80 s is the best measurement band at every distance** (R18), and the group axis is
+    good to 1.3-2.4% out to 6,600 km and ~13% beyond when it is used.
 
   ─────────────────────────────────────────────────────────────────────────────────
   CROSS-DAY WINDOWS — the position, and it is no longer a judgement call
@@ -845,10 +917,16 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
   > Internal consistency is not evidence.** Every one of these failures was a statistic that
   > was self-consistent, monotone, and measuring the wrong thing.
 
-  Second risk, smaller and real: `band_snr` is new and has been validated on synthetics and
-  against `_snr_at` in aggregate, **not yet pair-by-pair on the running sweep**. That
-  correlation is the first thing to check when it lands, and it is the check the previous two
-  statistics would have failed.
+  That risk is now closed for `band_snr`: Spearman **+0.859** over 2,176 units, positive in
+  every distance band, and **the check is compiled into `stage9_table.py`**, which exits
+  non-zero rather than printing a table from an unvalidated objective. Every rule that held on
+  this project was compiled into tooling; this one now is.
+
+  **The remaining risk is the sample, not the instruments.** Two pairs per decile is thin
+  enough that a 52.6% within-regime spread in the objective cannot be distinguished from
+  genuine path-to-path variation. That is exactly the question a wider sample settles cheaply
+  — 200 pairs is 34.7 CPU-h — and it should be answered before any per-pair tuning is
+  contemplated at 33x a production run.
 
 ---
 

@@ -338,6 +338,18 @@ def _unit(pd_, c, n, nw, frac, refs, grid, days_requested, bound="", alpha=None,
         rec["taper_error"] = err
         rec["verdict"] = "taper_floor"
         return rec
+    # *** THE VERIFIED INSTRUMENT'S READING, ON EVERY ROW. *** `stage8_engine._snr_at` passed
+    # Stage 8's 5/5 exit test against Stage 5's published SNR, lag and velocity, so it is the
+    # external standard rule 19 demands. Recording it beside `band_snr` makes the correlation
+    # between the new statistic and the trusted one a property OF THE ARTIFACT rather than a
+    # separate study -- which is exactly what was missing when two previous objective
+    # functions were optimised while anti-correlated with it. One extra inverse transform.
+    ncf_u = S9Q.ncf_from_coherency(gamma, m)
+    U_ref = float(refs["continental"].U_of_T(50.0))
+    eng = E._snr_at(ncf_u, c["dist_km"], c["dist_km"] / U_ref)
+    rec["engine_snr"] = eng["snr"]
+    rec["engine_peak_lag_s"] = eng["peak_lag_s"]
+    rec["engine_velocity_km_s"] = eng["velocity_km_s"]
     q = S9Q.assess(gamma, m, c["dist_km"], refs=refs, grid=grid, coh_num=cn,
                    coh_num_effective=ce,
                    alpha=float(alpha) if alpha is not None else S9F.ALPHA_DEFAULT)

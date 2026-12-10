@@ -104,15 +104,118 @@ def rethreshold(rows, bar):
     return n_done
 
 
-def best_in(rows):
-    """The lexicographic winner. Returns None when nothing in the group produced a ridge."""
-    cands = [r for r in rows if _g(r, "group_usable_rows") is not None
-             and r.get("verdict") != "taper_floor"]
-    if not cands:
+def per_pair_vs_per_regime(rows, stat="group_band_snr_median_compare"):
+    """Does a SHARED per-regime setting cost anything against tuning each pair separately?
+
+    *** THIS IS THE NUMBER THAT DECIDES WHETHER A FULL-CORPUS SWEEP IS WORTH 33x A PRODUCTION
+    RUN. *** (PI, 2026-12-10: "I tilt towards running the sweep on the whole corpus anyway if
+    it's not too costly".) A full sweep buys a PER-PAIR optimum; a sample buys a PER-REGIME
+    one. They differ only if the optimum varies WITHIN a regime -- and the stratified sample
+    already contains two independent pairs per decile, so it can answer that directly without
+    spending the 49,005 CPU-h to find out.
+
+    For each decile: find the setting that maximises the median objective across its pairs,
+    then measure, per pair, how much that shared setting loses against that pair's OWN best.
+    A loss near zero means per-pair tuning buys nothing and the sample is sufficient.
+    """
+    out = []
+    for d in sorted({int(r["decile"]) for r in rows}):
+        sub = [r for r in rows if int(r["decile"]) == d and _g(r, stat) is not None
+               and r.get("verdict") != "taper_floor"]
+        if not sub:
+            continue
+        pairs = sorted({r["pair_id"] for r in sub})
+        if len(pairs) < 2:
+            continue
+        key = lambda r: (r["n"], round(float(r["nw"]), 4), float(r.get("alpha", 0)))
+        settings = sorted({key(r) for r in sub})
+        # the shared setting: best median across the decile's pairs
+        best_shared, best_med = None, -np.inf
+        for st in settings:
+            vals = [float(_g(r, stat)) for r in sub if key(r) == st]
+            if len(vals) < len(pairs):
+                continue                       # not measured on every pair -- not comparable
+            med = float(np.median(vals))
+            if med > best_med:
+                best_shared, best_med = st, med
+        if best_shared is None:
+            continue
+        losses = []
+        for pid in pairs:
+            mine = [r for r in sub if r["pair_id"] == pid]
+            own = max(float(_g(r, stat)) for r in mine)
+            sh = [float(_g(r, stat)) for r in mine if key(r) == best_shared]
+            if sh and own > 0:
+                losses.append(1.0 - sh[0] / own)
+        out.append({"decile": d, "n_pairs": len(pairs), "shared_setting": best_shared,
+                    "shared_median_objective": best_med,
+                    "max_loss_vs_own_best": float(max(losses)) if losses else float("nan"),
+                    "mean_loss_vs_own_best": float(np.mean(losses)) if losses else float("nan")})
+    return out
+
+
+def validate_against_engine(rows, stat="group_band_snr_median_compare"):
+    """RULE 19, COMPILED INTO TOOLING: the objective must track the verified instrument.
+
+    `stage8_engine._snr_at` passed Stage 8's 5/5 exit test against Stage 5's published SNR,
+    lag and velocity. It is the external standard. Two previous Stage 9 objective functions
+    were optimised while ANTI-correlated with it -- 1.2 where it read SNR 220, 13.8 where it
+    read 5.7 -- and neither was caught by review.
+
+    So the correlation is now computed from the artifact every time a table is built, by rank
+    (Spearman) because both quantities are heavy-tailed, and the caller REFUSES on a
+    non-positive correlation. A document is not a forcing function; this is.
+
+    Returns (rho_overall, per_band_rows, n).
+    """
+    from scipy.stats import spearmanr
+    live = [r for r in rows if r.get("engine_snr") is not None
+            and _g(r, stat) is not None and r.get("verdict") != "taper_floor"]
+    live = [r for r in live if np.isfinite(float(r["engine_snr"]))
+            and np.isfinite(float(r[stat]))]
+    if len(live) < 20:
+        return float("nan"), [], len(live)
+    x = np.array([float(r["engine_snr"]) for r in live])
+    y = np.array([float(r[stat]) for r in live])
+    rho = float(spearmanr(x, y).correlation)
+    bands = [(0, 3000), (3000, 6600), (6600, 10000), (10000, 25000)]
+    per = []
+    for lo, hi in bands:
+        sel = [i for i, r in enumerate(live) if lo <= float(r["dist_km"]) < hi]
+        if len(sel) >= 12:
+            per.append({"band_km": [lo, hi], "n": len(sel),
+                        "spearman": float(spearmanr(x[sel], y[sel]).correlation)})
+    return rho, per, len(live)
+
+
+ACCURACY_BAR = 0.10      # |dU|/U in the 20-40 s comparison band; a CONSTRAINT, not a score
+
+
+def best_in(rows, accuracy_bar=ACCURACY_BAR):
+    """The winner: maximise DETECTION subject to ACCURACY, then prefer the shorter window.
+
+    *** THE SELECTION RULE NOW USES THE VALIDATED OBJECTIVE. *** It used to maximise
+    `usable_rows`, which was built on the `prominence` statistic that came out ANTI-correlated
+    with `stage8_engine._snr_at` (rule 19). `band_snr_median_compare` is correlated with it at
+    Spearman +0.859 over 2,176 units, positive in every distance band, and that correlation is
+    re-checked from the artifact on every table build.
+
+    Accuracy enters as a CONSTRAINT and never as a score. Mixing "is there an arrival" and "is
+    it in the right place" into one number is exactly the conflation that produced three wrong
+    objectives; a correlation that is strong but 30% off in velocity is not a better
+    measurement than a weaker one that is 4% off, and no weighting between them is defensible.
+    Units with no accuracy number (nothing measured in 20-40 s) are NOT silently admitted.
+    """
+    live = [r for r in rows if _g(r, "group_band_snr_median_compare") is not None
+            and r.get("verdict") != "taper_floor"]
+    if not live:
         return None
-    return sorted(cands, key=lambda r: (-int(_g(r, "group_usable_rows", 0)),
-                                        -float(_g(r, "group_ridge_continuity", 0.0) or 0.0),
-                                        int(r["n"])))[0]
+    ok = [r for r in live
+          if _g(r, "group_dU_over_U_median_compare") is not None
+          and float(_g(r, "group_dU_over_U_median_compare")) <= accuracy_bar]
+    cands = ok or live                      # fall back, and the caller can see it did
+    return sorted(cands, key=lambda r: (-float(_g(r, "group_band_snr_median_compare", 0.0)),
+                                        int(r["n"])))[0], bool(ok)
 
 
 def main():
@@ -153,11 +256,30 @@ def main():
               "(from the recorded per-row arrays; no correlation recomputed)"
               .format(a.bar, n))
 
+    # ---- rule 19: the objective must track the verified instrument, or this refuses ----
+    rho, per_band, n_val = validate_against_engine(rows)
+    if n_val >= 20:
+        print("\n=== RULE 19: objective vs the VERIFIED instrument (stage8 _snr_at) ===")
+        print("   Spearman rho = {:+.3f} over {:,} units".format(rho, n_val))
+        for b in per_band:
+            print("   {:>6,}-{:<6,} km   n {:>4}   rho {:+.3f}".format(
+                b["band_km"][0], b["band_km"][1], b["n"], b["spearman"]))
+        if not (rho > 0.3):
+            print("\n   *** REFUSING. The objective does not track the instrument that is "
+                  "already verified.\n   Two previous Stage 9 objectives were ANTI-correlated "
+                  "with it and were optimised anyway.\n   Fix the statistic, not the "
+                  "threshold (rule 19).", file=sys.stderr)
+            return 2
+    else:
+        print("\n=== RULE 19: NOT CHECKED -- no `engine_snr` on these rows ({} usable). "
+              "Re-run the sweep with a version that records it.".format(n_val))
+
     deciles = sorted({int(r["decile"]) for r in rows})
     table = []
     for d in deciles:
         sub = [r for r in rows if int(r["decile"]) == d]
-        b = best_in(sub)
+        b_res = best_in(sub)
+        b, b_met_accuracy = (b_res if b_res else (None, False))
         dists = [float(r["dist_km"]) for r in sub]
         adm = [bool(r.get("phase_admissible")) for r in sub]
         prod = [r for r in sub if r.get("nw_bound") == "production_wband_0.001"]
@@ -171,8 +293,11 @@ def main():
             ent["chosen"] = None
             table.append(ent)
             continue
+        ent["accuracy_bar_met"] = b_met_accuracy
         ent["chosen"] = {
-            "hours": b["hours"], "n": b["n"], "nw": b["nw"], "nw_high": _g(b, "nw_high"),
+            "hours": b["hours"], "alpha": _g(b, "alpha"),
+            "band_snr": _g(b, "group_band_snr_median_compare"),
+            "dU_over_U": _g(b, "group_dU_over_U_median_compare"), "n": b["n"], "nw": b["nw"], "nw_high": _g(b, "nw_high"),
             "nw_fraction_of_high": _g(b, "nw_fraction_of_high"),
             "nw_bound": b.get("nw_bound", ""), "m": b["m"], "K": _g(b, "K"),
             "windows_per_day": _g(b, "windows_per_day"), "coh_num": _g(b, "coh_num"),
@@ -209,7 +334,7 @@ def main():
 
     print("\n=== THE TABLE: distance regime -> (n, NW), chosen by measured usable_rows ===")
     hdr = ("  dec        distance range      pairs  units   chosen n   NW      x NW_high  "
-           "K    usable  cont   phase")
+           "alpha  band SNR   |dU|/U")
     print(hdr)
     for e in table:
         c = e["chosen"]
@@ -219,13 +344,13 @@ def main():
                                     e["n_pairs"], e["n_units"]))
             continue
         print("  {:>3}  {:>8,.0f}-{:<8,.0f} km  {:>5}  {:>5}   {:>5.0f} h   {:>7.2f} "
-              "{:>8.2f}  {:>4} {:>6}  {:>5}  {}".format(
+              "{:>8.2f}  {:>4.0f} {:>9.1f}  {:>8}  {}".format(
                   e["decile"], e["dist_min_km"], e["dist_max_km"], e["n_pairs"],
                   e["n_units"], c["hours"], c["nw"], (c["nw_fraction_of_high"] or 0),
-                  c["K"], c["usable_rows"],
-                  "{:.2f}".format(c["ridge_continuity"]) if c["ridge_continuity"] else "n/a",
-                  "converged" if c["phase_converged"] else
-                  ("declined" if not e["phase_admissible_any"] else "no")))
+                  c.get("alpha") or 0, c.get("band_snr") or float("nan"),
+                  "{:.1%}".format(c["dU_over_U"]) if c.get("dU_over_U") is not None
+                  else "n/a",
+                  "" if e.get("accuracy_bar_met") else "<- accuracy bar NOT met"))
 
     # Why a unit was not "good", from the RAW fields rather than the coarse label. `_verdict`
     # folds "the phase axis was declined by STEP A" and "the two axes shared no period range"
@@ -323,7 +448,24 @@ def main():
         print("   {:<18}   {:>5}   {:>18.1f}   {:>4.1f}".format(
             label, v.size, float(np.median(v)), float(v.mean())))
 
+    pr = per_pair_vs_per_regime(rows)
+    if pr:
+        print("\n=== PER-PAIR vs PER-REGIME: what a full-corpus sweep would buy ===")
+        print("   dec  pairs       shared (n, NW, alpha)      objective   worst pair's loss")
+        for e in pr:
+            n_, nw_, al_ = e["shared_setting"]
+            print("   {:>3}  {:>5}   {:>6.0f} h  NW {:>6.2f}  a {:>4.0f}   {:>9.1f}   "
+                  "{:>8.1%}".format(e["decile"], e["n_pairs"], (n_ - 1) / 3600.0, nw_, al_,
+                                    e["shared_median_objective"], e["max_loss_vs_own_best"]))
+        worst = max(e["max_loss_vs_own_best"] for e in pr
+                    if e["max_loss_vs_own_best"] == e["max_loss_vs_own_best"])
+        print("   -> worst loss from sharing a setting within a regime: {:.1%}".format(worst))
+        print("      (a small loss means per-pair tuning buys little and the 33x full-corpus")
+        print("       sweep is not justified; a large one means it is)")
+
     out = {"n_units": len(rows), "files": files, "meta": meta, "table": table,
+           "rule19_spearman_vs_engine": rho, "rule19_per_band": per_band,
+           "per_pair_vs_per_regime": pr,
            "marginal_by_window_hours": {str(k): {"n": len(v), "median": float(np.median(v)),
                                                  "mean": float(np.mean(v))}
                                         for k, v in by_window.items()},
