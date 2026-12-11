@@ -997,6 +997,189 @@ RESULTS
   established**, and this time the obstacle is not sample size but that the picker does not
   converge often enough to build a sample from.
 
+  **R23. *** THE ANCHOR+DRIFT CRITERION ACCEPTS NOISE AT THE SAME RATE AS DATA. THE "85%" IS
+  WITHDRAWN. *** ** The replacement for seislib's walk — anchor at the lowest frequency nearest
+  the reference, then track by continuity under a 3%-per-step gate on `c/c_ref` — scored
+  **17/20 = 85%** against seislib's 4.3%, including a 17,462 km path. Before reporting that as
+  corpus coverage it was run against a null: the same pairs, the same criterion, with the
+  coherency **phase-scrambled** (`|gamma(f)|` kept, the arrival destroyed). Job 2738282 vs
+  2738358, 12 h, NW 20, 150 days, 10–200 s.
+
+      ACCEPT    REAL 17/20 = 85%        NULL 17/20 = 85%
+
+  **Identical.** The criterion is not measuring the data. Two independent defects produce this,
+  and the second is the worse one:
+
+  1. **The gate cannot see a skip smaller than its own tolerance.** A wrong branch is displaced
+     by `|dc|/c = cT/(2r)`, which at 50 s falls below the 3% step tolerance beyond ~3,300 km.
+     Measured branch spacing against the discrimination margin (null minus real `match_long`):
+
+         dist_km   spacing  /gate    margin        REAL / NULL
+             826    11.90%   3.97    + 2.2 pp    ACCEPT / ACCEPT
+           2,502     3.91%   1.30    **+18.2 pp**  ACCEPT / REJECT
+           3,751     2.70%   0.90    **+13.5 pp**  ACCEPT / REJECT
+           3,948     2.52%   0.84    - 2.2 pp    ACCEPT / ACCEPT
+          ...18 pairs below the gate, median margin **+0.1 pp**...
+          17,462     0.57%   0.19    + 0.9 pp    ACCEPT / ACCEPT
+
+     The only two pairs that discriminate are the two whose spacing is nearest the gate.
+     Spearman(spacing, margin) = **+0.272, p = 0.25** — suggestive at n = 20, **not
+     established**, and recorded as such.
+
+  2. **`match_long` IS CIRCULAR.** The anchor is *defined* as the crossing nearest `c_ref` at
+     the lowest frequency; `match_long` then scores agreement with `c_ref` at long period. It
+     measures how well the track stayed where it was pinned. Any input with crossings satisfies
+     it — which is why even 826 km, with 11.9% spacing where a skip should be unmissable,
+     accepted the null. This defect is architectural, not statistical, and no sample size fixes
+     it.
+
+  > [!WARNING]
+  > **A criterion built from the reference cannot be validated against the reference.** The
+  > drift gate was designed, tuned and read entirely against `c_ref`. It passed every check it
+  > was shown and was wrong from the first line. The null cost one array job and inverted the
+  > headline result. Rule 19 says validate the statistic; R16 did it for `band_snr` on the
+  > group axis and the phase axis skipped it, and the skip is the whole of this entry.
+
+  **WHAT SURVIVES, AND IT IS A REAL RESULT.** Seeding and tracking fail at opposite ends of the
+  band and for different reasons, and separating them turns a failure into a resolution limit:
+
+      SEED, long period     decidable iff branch_spacing > 2*eps(T). Holds across the corpus --
+                            3.5x margin even at 17,462 km. **R1 stands, unchanged.**
+      TRACK, short period   branch spacing SHRINKS with period. Below the step-to-step scatter
+                            of a correct track, no step-based criterion can separate a skip
+                            from scatter -- *which is the result above*.
+
+  Setting `cT/(2r) = scatter` gives the shortest trackable period, **`T_min = 2*r*scatter/c`**,
+  now `S9R.trackable_period_min` and compiled as selftest check 24 (**24/24**), which asserts it
+  inverts `branch_spacing` exactly at every distance so the two cannot drift apart. This is the
+  short-period bound `usable_period_window` never had: it bounded the seed and then set
+  `T_lo = t_lo` unconditionally.
+
+  > [!CAUTION]
+  > **`scatter` CANNOT BE MEASURED FROM A TRACKED CURVE, AND THE FIRST ATTEMPT TO DO SO WAS
+  > CENSORED BY THE TRACKER ITSELF.** `stats` was extended to record `median_excess` per track
+  > to put a measured number into `T_min`. It returns 0.13–1.17% — which would give `T_min` of
+  > 16 s rather than 175 s at 17,462 km and erase the whole effect. **It is not a scatter
+  > measurement.** A nearest-neighbour tracker *selects* the closest rung, so its step size is
+  > bounded by half a branch spacing by construction. Measured against that ceiling:
+  >
+  >     dist_km        826     3,751     9,252    13,598    17,462
+  >     excess/half-gap  **0.19**      0.25      0.34      0.38      **0.49**
+  >
+  > A fixed fraction of the gap at every distance — the selector's own bound rescaled, not a
+  > property of the data. **So `T_min` is bracketed, not pinned**: at 0.2% scatter it is ~17 s
+  > at 17,462 km, at 2% it is ~175 s, and nothing here decides between them. The formula and
+  > its compiled invariant stand; the number does not, and is not quoted as one.
+
+  **AN ATTEMPT TO RESCUE THE CENSORED QUANTITY, AND ITS WITHDRAWAL — THE SECOND STATISTIC THE
+  SAME NULL KILLED IN ONE SITTING.** A tracker choosing uniformly within ±half a gap has median
+  displacement exactly 0.5 of the half-gap, so the ratio above looked like a *decidability
+  margin* with a chance value fixed by construction rather than assumed:
+  `D = median_excess_free / half_branch_gap`. On real data it rises monotonically 0.19 -> 0.49
+  over 826 -> 17,462 km, which reads beautifully as "saturating at chance on the longest path".
+  **It does not survive its null** (job 2738605):
+
+      dist_km        826     6,646     9,477    13,598    17,462    median
+      D real       0.194     0.299     0.395     0.379     0.492     0.354
+      D null       0.227     0.197     0.176     0.154     0.139     **0.179**
+
+  **The noise scores BETTER than the data on 19 of 20 pairs** (Wilcoxon p = 1e-5), and
+  `Spearman(distance, D_null) = -0.988` — a near-deterministic function of distance, which is
+  the signature of an analytic quantity rather than a measurement. The cause is R24's own
+  result read backwards: the scramble delivers ~4,094 crossings at every distance, so
+  consecutive crossings are packed in frequency, the ladder barely shifts between them, and the
+  nearest rung is always close. **`D` measures crossing density, not decidability.** Withdrawn.
+
+  > [!CAUTION]
+  > **Two statistics, both built to judge the phase axis, both withdrawn by the same one-line
+  > null in the same session.** The drift gate and `D` were each constructed from a quantity
+  > the tracker itself controls, and each looked monotone, physical and well-behaved on real
+  > data alone. Neither was wrong in a subtle way — the scramble separated them from the data
+  > by *less than zero*. The cost of the test was one array job each. **No phase-axis statistic
+  > from this stage may be reported without its null**, which is rule 19 applied to the axis
+  > that skipped it.
+
+  So decidability at range remains **open**: the drift gate cannot measure it, `D` cannot
+  measure it, and `T_min`'s scatter cannot be read off a tracked curve. What `T_min` gives is
+  the *form* of the bound and a compiled invariant tying it to `branch_spacing`; pinning it
+  needs a scatter estimated without a tracker in the loop — for instance from the residual of
+  observed crossing frequencies against the reference's predicted Bessel zeros, which selects
+  nothing. That is a Stage 10 item, not a Stage 9 gap left unnamed.
+
+  **So the phase axis is not failing at long range — it is being asked for periods it cannot
+  resolve there.** That is a different claim from R22's, it is quantitative, and it points at
+  the same remedy by a second independent route: a method with no discrete walk. AkiEstimate
+  fits the Bessel continuously and has no branch to step, so `T_min` does not bind it.
+
+  **R24. *** CROSSING DENSITY SEPARATES DATA FROM NOISE COMPLETELY — 20/20 AND 20/20, NO
+  OVERLAP — AND IT IS THE FIRST PHASE STATISTIC HERE THAT IS NOT CIRCULAR. *** ** R23 left the
+  phase axis with no working quality statistic. The replacement consults no picked branch and
+  no reference velocity, only a count. Zeros of `J_0` are asymptotically `pi`-spaced in their
+  argument `x(f) = 2*pi*f*r/c(f)`, so the number of crossings between `f_lo` and `f_hi` is
+  fixed by the GEOMETRY:
+
+      N_pred = [x(f_hi) - x(f_lo)] / pi = 2r * ( f_hi/c(f_hi) - f_lo/c(f_lo) )
+
+  A phase scramble keeps `|gamma(f)|` and therefore the bandwidth, but its crossing rate is
+  Rice's — set by the spectrum's second moment and **carrying no `r` at all**. Same 20 pairs,
+  10–200 s, jobs 2738455 / 2738456:
+
+      dist_km    N_pred    N_obs REAL    N_obs NULL    ratio REAL    ratio NULL
+          826        49           101          4,080         2.073        83.736
+        3,751       229           262          4,068         1.146        17.788
+        9,252       482           306          4,132         0.634         8.565
+       17,462       910           342          4,101         0.376         4.507
+
+      REAL  ratio range 0.354 - 2.073        NULL  ratio range 4.51 - 83.74
+      OVERLAP: NONE.   threshold `N_obs/N_pred < 3.29` -> **20/20 kept, 20/20 rejected,
+      100% balanced accuracy.**   Wilcoxon p = 1e-5.
+
+  **The null's own behaviour is the proof that the statistic is reading geometry.** Its count
+  is **4,094 ± 49 across a 21x distance range** — flat, Spearman(distance, N_null) = +0.114,
+  **p = 0.63**. The real count tracks the prediction instead: Spearman(distance, N_real) =
+  **+0.601, p = 0.005**. Noise cannot know `r`; the data does.
+
+  **AND THE SHORTFALL IS ITSELF A MEASUREMENT.** The real ratio falls from 2.07 at 826 km to
+  0.38 at 17,462 km — long paths deliver *fewer* crossings than the geometry predicts over
+  10–200 s, because the short-period end of the band has stopped being coherent. Inverting
+  `N(f) = N_obs` for `f*` gives a reference-free DETECTION period:
+
+      826 - 6,646 km    T_detect = **10 s**  (the band edge: nothing is missing)
+      7,925 - 11,287 km T_detect = 12 - 16 s
+      15,136 - 17,462 km T_detect = **20 - 23 s**
+      Spearman(distance, T_detect) = **+0.897, p < 1e-4**
+
+  > [!IMPORTANT]
+  > **DETECTION AND TRACKABILITY ARE DIFFERENT THRESHOLDS.** At 17,462 km the Bessel pattern is
+  > *present* down to ~23 s — that is measured, reference-free, and null-tested. Whether the
+  > branch is *decidable* that far down is a separate question, and R23's caution is that
+  > `T_min` there is bracketed between ~17 s and ~175 s because the scatter feeding it cannot
+  > be measured from a tracked curve, and the one attempt to measure it another way was
+  > withdrawn by its own null. **So the size of the gap is open**, and the case for a
+  > continuous Bessel fit rests for now on R22's 4.3% and R23's demonstration that step-based
+  > criteria are unmeasurable at range — not on an octave count, which is not yet earned.
+
+  **COMPILED, both ways, on a synthetic with a known answer** — selftest check 25, **25/25**.
+  At 4,000 km over 20–200 s the geometry predicts 103 crossings, the synthetic delivers **104
+  (ratio 1.01)**, and its phase scramble delivers 2,904 (ratio 28.11, **27.9x higher**). The
+  statistic cannot now be read again without its null having been run.
+
+  > [!NOTE]
+  > **The first version of that check FAILED, and the reason is worth keeping.** It built the
+  > known-good with `noise=0.05` per frequency bin and scored **18.55** — indistinguishable
+  > from a scramble. `J_0(x) ~ sqrt(2/(pi x))` has amplitude 0.042 at 4,000 km and 20 s, so the
+  > noise exceeded the signal and manufactured a crossing every few bins. A stacked
+  > `coh_sum/coh_num` is smooth in frequency and does nothing of the kind — which is precisely
+  > why real pairs score 0.35–2.07. The synthetic's noise model was wrong for this corpus, not
+  > the statistic.
+
+  **Status: a detection test, not an accuracy test.** It establishes that an arrival with this
+  path's geometry is present. It says nothing about whether a picked branch is the right one —
+  that is what R23 shows no step-based criterion can do at range. Both belong in the Stage 10
+  package: `crossing_density` as the phase-axis gate, `trackable_period_min` as the bound on
+  what the gate's output may then be used for. **n = 20 pairs**; the separation is wide enough
+  that it is unlikely to be a sampling accident, but it has not been run on the corpus.
+
 ---
 
 WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
@@ -1008,13 +1191,15 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
   | the exit condition asks for | status |
   |---|---|
   | a written protocol | **DONE** — PART "THE PROTOCOL", implemented in `stage9_quality.py` |
-  | instruments passing known-good AND known-bad | **DONE** — `selftest` **23/23**; plus GDM52 exact against the author's own sample, and the engine's own 18/18 re-verified after the fix |
+  | instruments passing known-good AND known-bad | **DONE** — `selftest` **25/25**; plus GDM52 exact against the author's own sample, and the engine's own 18/18 re-verified after the fix |
   | a widened FTAN grid | **DONE**, and then widened again in velocity and restricted per path |
   | the window-length experiment | **DONE, AND IT FOUND A DEFECT INSTEAD OF AN ANSWER** (R6). 24 h is unbuildable from one day; the question collapsed rather than resolved |
   | a measured `(distance regime, n, NW)` table | **DONE** — R17, 2,260 units, on an objective validated at Spearman **+0.859** against the verified instrument (R16) |
   | a position on cross-day windows | **DONE, and it is now a fact rather than a preference** — see below |
   | a position on band-limiting | **PARTIAL** — the *measurement* band is settled at **40–80 s** (R18/R20); the *storage* band is untouched |
   | *(not asked for, but found)* | **the phase axis yields a pick for 4.3% of the corpus** (R22), and the reference is not what limits it |
+  | *(not asked for, but found)* | **the phase axis has a computable short-period limit**, `T_min = 2r·scatter/c` (R23) — and the criterion built to beat seislib's 4.3% accepted a phase-scrambled null at the same rate as the data, so it was withdrawn rather than reported |
+  | *(not asked for, but found)* | **a phase statistic that is not circular** — crossing density against the Bessel count, **20/20 vs 20/20 with no overlap** (R24), and it measures detection, never branch correctness |
 
   **So: everything the exit condition names is now done except a position on the storage
   band.** The measurement was restarted three times — twice because an instrument was
@@ -1044,6 +1229,21 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
     is independently forced by R-31.
   * **40-80 s is the best measurement band at every distance** (R18), and the group axis is
     good to 1.3-2.4% out to 6,600 km and ~13% beyond when it is used.
+  * **`T_min = 2*r*scatter/c`, the short-period end of the phase band** (R23), compiled as
+    selftest check 24 against `branch_spacing` so the two cannot diverge. It explains the
+    long-range phase failure as a resolution limit rather than a data-quality one.
+  * **`crossing_density` as the phase-axis detection gate** (R24) — validated against a
+    phase-scrambled null with **no overlap at all**, the only phase statistic here that
+    survived that test, and the one to carry into Stage 10.
+  * ~~**the decidability margin `D`**~~ — **WITHDRAWN in the same session it was proposed**
+    (R23). The null scored *better* than the data on 19/20 pairs; `D` reads crossing density,
+    not decidability.
+
+  And one that does NOT survive, recorded here because it was nearly reported as a headline:
+
+  * ~~**the anchor+drift criterion recovers 85% of the corpus**~~ — **WITHDRAWN** (R23). The
+    same 17/20 on phase-scrambled noise. A criterion assembled from the reference and then
+    scored against the reference, which is why it passed everything it was shown.
 
   ─────────────────────────────────────────────────────────────────────────────────
   CROSS-DAY WINDOWS — the position, and it is no longer a judgement call

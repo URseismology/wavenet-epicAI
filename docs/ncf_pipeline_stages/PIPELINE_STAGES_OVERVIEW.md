@@ -345,7 +345,7 @@ index was built the next day. Nothing now stands between the corpus and the corr
   against ~3 at 127 km. **The two axes do not peak at the same place.**
 
   **WHAT THE PROTOCOL FOUND, 2026-12-09 → 10.** `production/stage9_quality.py`, on
-  `stage9_reference.py`, `stage9_gdm52.py` and `stage9_ftan.py`. `selftest`: **PASS, 23
+  `stage9_reference.py`, `stage9_gdm52.py` and `stage9_ftan.py`. `selftest`: **PASS, 25
   checks**. Three findings survived every revision, and the stage corrected itself three times
   getting to them.
 
@@ -392,8 +392,28 @@ index was built the next day. Nothing now stands between the corpus and the corr
   in 20–40 s) and **RESOLUTION** (`dv/v ~ k(alpha)·T·U/r`, a property of the instrument and
   the path — recorded, never optimised).
 
-  **Still outstanding: the measured `(distance regime, n, NW, alpha)` table.** The sweep has
-  been voided twice and is in flight a third time on corrected instruments.
+  **The table is FILLED** (R17, 2,260 units, on an objective validated at Spearman **+0.859**
+  against the already-verified instrument): **`n` = 12 h in 9/10 deciles, `alpha` = 5 in 8/10,
+  `NW` at 1–3× `NW_high`**, measurement band **40–80 s** (R18/R20). Two pairs per decile, so
+  these are per-regime recommendations and not settled constants.
+
+  > [!WARNING]
+  > **THE PHASE AXIS IS THE PART THAT DID NOT CLOSE, AND IT FAILED ITS NULL TWICE.** seislib's
+  > picker converges on **4.3%** of the corpus (R22), and the better reference buys 0.2 pp *in
+  > the wrong direction* — so reference accuracy is not the limit. A replacement criterion
+  > (anchor at the reference, track under a drift gate) scored **17/20 = 85%** and was
+  > **withdrawn**: a phase-scrambled coherency scored **17/20 too** (R23). A second statistic
+  > built to repair it, `D = excess/half-gap`, was withdrawn the same day when the null scored
+  > *better* than the data on 19/20 pairs. Both were built from quantities the tracker itself
+  > controls.
+  >
+  > **What replaced them does survive its null, with no overlap at all**: crossing **density**
+  > against the geometric Bessel count `N_pred = 2r(f_hi/c_hi − f_lo/c_lo)` (R24). Real pairs
+  > score 0.35–2.07, phase scrambles 4.51–83.7 — **20/20 kept, 20/20 rejected**, and the
+  > scramble's count is flat at 4,094 ± 49 across a 21× distance range because noise carries no
+  > `r`. Compiled as selftest check 25 (**25/25**), known-good *and* known-bad on a synthetic.
+  > It is a **detection** test only; whether a picked branch is correct at range remains open,
+  > and `trackable_period_min` gives the form of that bound but not its constant.
 
 ### Stages 10 and 11 — defined by the PI, 2026-12-10, before either is started
 

@@ -466,6 +466,52 @@ def far_field_min_distance_km(T_s, c_kms, n_wavelengths=2.0):
 ANALYSIS_T_LO_S = 20.0            # short end of the analysis band -- see `usable_period_window`
 
 
+def trackable_period_min(r_km, c_kms, scatter_rel):
+    """The SHORT-period end of the phase band: where branches stop being distinguishable.
+
+    *** `usable_period_window` BOUNDS THE SEED AND THEN SETS `T_lo = t_lo` UNCONDITIONALLY.
+    R23 is what fills that hole. *** Seeding and tracking fail for different reasons and at
+    opposite ends of the band:
+
+        SEED, at long period      decidable iff `branch_spacing > 2*eps(T)`, `eps` the
+                                  reference's own path spread. Holds across the corpus --
+                                  3.5x margin even at 17,462 km, which is R1 and it stands.
+        TRACK, toward short period  a step onto the WRONG branch displaces the curve by
+                                  `branch_spacing = c*T/(2r)`, which SHRINKS with period. Once
+                                  it falls under the step-to-step scatter of a correct track,
+                                  no criterion built on steps can separate the two -- which is
+                                  R23, and is why the drift gate accepted a phase-scrambled
+                                  null at the same 17/20 rate as the data.
+
+    Setting `c*T/(2r) = scatter` gives the shortest trackable period
+
+        T_min = 2 * r * scatter / c
+
+    *** `scatter_rel` IS NOT PINNED, AND DO NOT TAKE IT FROM A TRACKED CURVE. ***
+    `stage9_anchortrack.stats` records `median_excess` per track, and the obvious move is to
+    feed it here. It is wrong: a nearest-neighbour tracker SELECTS the closest rung, so its
+    step size is bounded by half a branch spacing by construction and comes out at a near
+    constant fraction of the gap (0.19-0.49) at every distance -- the selector's own bound
+    rescaled, not a property of the data. Normalising it by the gap (`D = excess/half-gap`,
+    chance value 0.5) looked like the fix and was withdrawn the same day: the phase-scrambled
+    null scored BETTER than the data on 19 of 20 pairs, because a scramble delivers ~4,094
+    crossings at any distance and densely-packed crossings make every nearest rung close.
+
+    So pass a scatter estimated WITHOUT a tracker in the loop -- e.g. the residual of observed
+    crossing frequencies against the reference's predicted Bessel zeros, which selects nothing
+    -- or treat the result as a bracket. 0.2% and 2% bracket what has been seen here.
+
+    This is a resolution statement, not a data-quality one: a path can have an excellent
+    correlation and still be untrackable below `T_min`, and the remedy is a method with no
+    discrete walk (AkiEstimate's continuous Bessel fit, see R22), not a longer window.
+    """
+    r = np.asarray(r_km, dtype=float)
+    c = np.asarray(c_kms, dtype=float)
+    s = np.asarray(scatter_rel, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return 2.0 * r * s / c
+
+
 def usable_period_window(r_km, ref, ref_err=None, refs=None,
                          t_lo=ANALYSIS_T_LO_S, t_hi=PASSBAND_LONG_S, n=400):
     """The analysis band for the phase axis, and whether it can be SEEDED at all.

@@ -884,6 +884,84 @@ def cmd_selftest(a):
           "not 'how uncertain is this path'".format(
               endm200, path200, endm200 / path200, endm50, path50))
 
+    # -- 12. the trackable short-period bound is the inverse of branch spacing ----------
+    # R23: the drift gate accepted a phase-scrambled null at the SAME rate as the data because
+    # a wrong branch is displaced by less than the criterion's own tolerance once the path is
+    # long. The bound that follows is `T_min = 2*r*scatter/c`, and the thing that makes it a
+    # bound rather than a slogan is that it must invert `branch_spacing` exactly. Compiled so
+    # the two cannot drift apart -- the one habit that distinguishes a rule that held from a
+    # rule that was merely written down.
+    scat = 0.02
+    for r_ in (826.0, 3751.0, 17462.0):
+        c_ = 4.0
+        tmin = float(S9R.trackable_period_min(r_, c_, scat))
+        back = float(S9R.branch_spacing(r_, tmin, c_))
+        if abs(back - scat) > 1e-9:
+            break
+    else:
+        back = scat
+    t826 = float(S9R.trackable_period_min(826.0, 4.0, scat))
+    t17k = float(S9R.trackable_period_min(17462.0, 4.0, scat))
+    check("trackable_T_min_inverts_branch_spacing_and_grows_with_distance",
+          abs(back - scat) <= 1e-9 and t17k > 20.0 * t826,
+          "branch_spacing(r, T_min) returns the scatter {:.4f} it was built from at every "
+          "distance. AT AN ASSUMED 2% scatter that puts the trackable end at {:.0f} s for "
+          "826 km and {:.0f} s for 17,462 km ({:.0f}x) -- the FORM of the R23 bound, which is "
+          "what is asserted here. The scatter itself is NOT pinned: it cannot be read off a "
+          "tracked curve (every tracker selects the nearest rung) and the one alternative "
+          "tried, D = excess/half-gap, was withdrawn when its null scored better than the "
+          "data".format(back, t826, t17k, t17k / t826))
+
+    # -- 13. crossing DENSITY: known-good AND known-bad, on a synthetic with a known answer --
+    # R24. The statistic that replaced the withdrawn drift gate, exercised both ways here so it
+    # can never be read again without its null having been run. The known-bad is a PHASE
+    # SCRAMBLE: it preserves |gamma(f)| exactly and destroys the arrival, so a statistic that
+    # passes it is reading bandwidth, not geometry. On real data the two populations do not
+    # overlap (ratio 0.35-2.07 vs 4.51-83.7); the bars below are loose enough to be an
+    # instrument test rather than a re-assertion of that measurement.
+    try:
+        import stage9_anchortrack as S9A
+        from dispcurve_pick._vendored_seislib_an_processing import get_zero_crossings
+        m_d, dist_d = 1 << 17, 4000.0
+        f_lo_d, f_hi_d = 1.0 / 200.0, 1.0 / 20.0
+
+        def _ratio(gam):
+            ncf_ = ncf_from_coherency(gam, m_d)
+            fr = np.fft.fftshift(np.fft.fftfreq(ncf_.size, 1.0))
+            sp = np.fft.fftshift(np.fft.fft(np.fft.ifftshift(ncf_)))
+            pz = fr > 0
+            fr, sp = fr[pz], sp[pz]
+            zc_ = get_zero_crossings(fr, sp, dist_d, freqmin=f_lo_d, freqmax=f_hi_d,
+                                     cmin=1.2, cmax=4.8, return_indexes=True)
+            return S9A.crossing_density(zc_, dist_d, lambda x: cont.c_of_T(1.0 / x),
+                                        f_lo_d, f_hi_d)
+
+        # *** NOISE=0 IS NOT LAZINESS HERE, IT IS THE ONLY CORRECT KNOWN-GOOD. *** The first
+        # version used noise=0.05 and the synthetic scored 18.55 -- indistinguishable from a
+        # scramble. `J_0(x) ~ sqrt(2/(pi x))` has amplitude 0.042 at 4,000 km and 20 s, so
+        # per-bin white noise at 0.05 EXCEEDS the signal and manufactures a crossing every few
+        # frequency bins. A stacked `coh_sum/coh_num` is smooth in frequency and does nothing
+        # of the kind, which is exactly why real pairs score 0.35-2.07. Adding white noise per
+        # frequency bin models an artefact this corpus does not have.
+        g_good = synth_coherency(dist_d, m_d, cont, t_lo=15.0, t_hi=250.0, noise=0.0, seed=3)
+        rng_d = np.random.default_rng(7)
+        g_bad = (np.abs(g_good)
+                 * np.exp(1j * rng_d.uniform(0, 2 * np.pi, g_good.size)))
+        n_g, p_g, r_g = _ratio(g_good)
+        n_b, p_b, r_b = _ratio(g_bad)
+        dens_ok = (0.5 <= r_g <= 2.0) and r_b >= 3.0 * r_g
+    except Exception as e:                                                 # noqa: BLE001
+        n_g = p_g = r_g = n_b = r_b = float("nan")
+        dens_ok = False
+        print("  [density check unavailable] {}".format(e), flush=True)
+    check("crossing_density_separates_a_synthetic_from_its_phase_scramble",
+          dens_ok,
+          "4,000 km, 20-200 s: geometry predicts {:.0f} crossings; the synthetic delivers {} "
+          "(ratio {:.2f}) and its PHASE SCRAMBLE -- same |gamma(f)|, no arrival -- delivers {} "
+          "(ratio {:.2f}, {:.1f}x higher). A scramble carries no r, so its count is set by "
+          "bandwidth alone".format(p_g, n_g, r_g, n_b, r_b,
+                                   r_b / r_g if r_g else float("nan")))
+
     npass = sum(1 for c in checks if c["ok"])
     verdict = "PASS" if npass == len(checks) else "FAIL"
     print("VERDICT: {} ({}/{} checks)".format(verdict, npass, len(checks)), flush=True)

@@ -1001,26 +1001,32 @@ PURPOSE OF THIS FILE
 
 ───────────────────────────────────────────────────────────────
 
-## STAGE 9 — THE QUALITY PROTOCOL — **IN PROGRESS** — 2026-12-10
+## STAGE 9 — THE QUALITY PROTOCOL — **done on the group axis, OPEN on the phase axis** — 2026-12-10
 
   Not a Stage 6 sub-stage; written here because §5 is the protocol every stage ends with and
   the next session reads this file first. **Stage 6 itself did not move**: 6E unstarted, the
   tier-2 purge still held, nothing in the atos archive or the 6B index touched.
 
-  *** THE PROTOCOL AND THE INSTRUMENTS ARE DONE AND VERIFIED. THE MEASUREMENT THEY EXIST TO
-  MAKE IS NOT. *** The `(n, NW, alpha)` sweep has been run and VOIDED twice; the third run is
-  in flight. Read `stage_9_window_bandwidth.md` RESULTS before trusting any number here.
+  *** PROTOCOL, INSTRUMENTS AND THE `(n, NW, alpha)` TABLE ARE DONE. THE PHASE AXIS IS NOT,
+  AND IT FAILED ITS NULL TWICE BEFORE A STATISTIC SURVIVED. *** Read
+  `stage_9_window_bandwidth.md` RESULTS before trusting any number here. **The table: `n` =
+  12 h in 9/10 deciles, `alpha` = 5 in 8/10, `NW` at 1-3x `NW_high`, band 40-80 s.**
 
   WHAT CHANGED ON DISK
     /scratch/tolugboj_lab/wavenet_ncf/run/stage9/     <- ALL of it, nothing in production
         sample/      the stratified sample: 20 pairs, 40 distinct stations, no reuse
         gdm52/       per-path GDM52 curves for those pairs + the known-good check
-        selftest/    23 checks
+        selftest/    **25 checks**
         sweep/       **VOID** -- 2026-12-09, built on two broken instruments
         winlen_d50/  the 50-day depth control
         windiag/     the diagnostic that found R-31
         fig/, res/   the figures that found the structural error in the objective
-        sweep2/      the live run
+        sweep2/      the sweep the table is built from
+        bandscan/    4-250 s per regime -- why 40-80 s survives a band it did not pick
+        anchor_all/  the phase-axis coverage run AND ITS NULL: `score_N.json` (real,
+                     jobs 2738282 / 2738455 / 2738561) and `score_N_null.json`
+                     (phase-scrambled, jobs 2738358 / 2738456 / 2738605). **The null is
+                     the point of this directory -- see R23/R24.**
     repo: src/wavenet_pipeline/00_waveform_acquisition/production/
         stage9_reference.py   NEW -- reference layer, the phase/group coupling, admissibility
         stage9_gdm52.py       NEW -- per-path GDM52 via Ekstrom's own FORTRAN
@@ -1031,11 +1037,14 @@ PURPOSE OF THIS FILE
         stage9_windiag.py     NEW -- new instrument vs `stage8_engine._snr_at`
         stage9_figure.py      NEW -- the FTAN image, annotated with what each statistic means
         stage9_resolution.py  NEW -- alpha, velocity resolution, the 20-40 s comparison
+        stage9_bandscan.py    NEW -- where in PERIOD the coherence is usable, 4-250 s
+        stage9_phasefigure.py NEW -- coherence, the cycle ladder, what convergence means
+        stage9_anchortrack.py NEW -- the phase tracker, its `--null`, and `crossing_density`
         stage9_data/          the CPS 1-D reference table + the GDM52 program and models
         stage9_*.slurm        NEW
         **stage8_engine.py    FIXED -- R-31, see below**
         ../03_machine_learning/ftan_grid.py  one line, so Python 3.8 can import it
-    docs: stage_9_window_bandwidth.md  PROTOCOL + RESULTS R1-R15 + WHERE THIS STAGE STANDS
+    docs: stage_9_window_bandwidth.md  PROTOCOL + RESULTS R1-R24 + WHERE THIS STAGE STANDS
           CAMPAIGN_ISSUES.md           **R-31** NEW
           PIPELINE_PRINCIPLES.md       **rule 19** NEW; PRINCIPLES.md + CLAUDE.md map it to A
           PIPELINE_STAGES_OVERVIEW.md  Stage 9 row and section rewritten
@@ -1071,7 +1080,26 @@ PURPOSE OF THIS FILE
                      alpha 5->200 while accuracy stays flat. alpha is a RESOLUTION knob.
     SNR(EGF)=SNR(NCF) 0.94 and 1.06 on the two short pairs -- the same measurement, and the
                      ratio is a free NCF-symmetry diagnostic.
-    selftest         **23 checks, PASS**, axon-1; identical on BH3 at 20 checks' vintage.
+    the table        R17, 2,260 units: **n = 12 h (9/10 deciles), alpha = 5 (8/10), NW at
+                     1-3x NW_high**, on an objective validated at **Spearman +0.859** against
+                     `stage8_engine._snr_at` -- the check the two retracted statistics failed.
+    band             **40-80 s**, and it survives a scan it did not pick: 4-250 s on one grid
+                     gives 1.7% |dU|/U at 0-3,000 km and 8.9% at 10,000-25,000 km, while 5-20 s
+                     has high SNR and 23-49% error.
+    PHASE, null-tested  seislib converges on **4.3%** of the corpus (R22) and a better
+                     reference moves it 0.2 pp the WRONG way. A drift-gate replacement scored
+                     17/20 = 85% and its phase-scrambled null scored **17/20 too** -- WITHDRAWN
+                     (R23). `D = excess/half-gap`, built to repair it, had the null score
+                     BETTER than the data on 19/20 -- WITHDRAWN the same day.
+                     **Crossing DENSITY survives**: real 0.35-2.07 vs null 4.51-83.7, **20/20
+                     and 20/20, no overlap**, Wilcoxon p = 1e-5; the null's count is flat at
+                     **4,094 +/- 49** across a 21x distance range (Spearman +0.114, p = 0.63)
+                     because noise carries no `r`, while the real count tracks the prediction
+                     (+0.601, p = 0.005). **Detection only -- it does not judge a branch.**
+    selftest         **25 checks, PASS** on BH3 (job 2738673). Check 24 compiles
+                     `trackable_period_min` against `branch_spacing`; check 25 runs
+                     `crossing_density` known-good AND known-bad -- 104 crossings against 103
+                     predicted (ratio 1.01) and its phase scramble 27.9x higher.
 
   WHAT WAS DECIDED, AND BY WHOM
     PI 2026-12-09/10  both phase AND group are valid products; separate the work by distance
@@ -1079,9 +1107,15 @@ PURPOSE OF THIS FILE
                       **20-40 s**; widen the velocity window; reuse the pipeline's own curve
                       extractor; sweep (n, NW, alpha).
     forced by R-31    12 h is not merely preferred -- 24 h is unbuildable within a day.
+    PI 2026-12-10     band = **40-80 s**; Stage 10 packages stages 1-9; Stage 11 is the full
+                      run AS A SWEEP; replace seislib's "convergence" with *matches the
+                      reference at long period and stays continuous at high frequency*; plot
+                      linear in frequency with period on top; extend seislib with what is found.
     this session      three objective functions retracted; replaced by DETECTION (`band_snr`),
                       ACCURACY (`|dU|/U` in 20-40 s) and RESOLUTION (recorded, not optimised).
-    NOT decided       the `(regime, n, NW, alpha)` table. The full run -- still needs the PI.
+                      **Two further PHASE statistics retracted on their nulls** (R23).
+    NOT decided       the full run -- still needs the PI. Whether a per-pair sweep is worth
+                      49,005 CPU-h. The storage band.
 
   THREE THINGS THAT WENT WRONG AND WERE CAUGHT
     1. The ridge `prominence` bar of 2.0 was the MEDIAN OF PURE NOISE. Caught by measuring a
@@ -1094,31 +1128,46 @@ PURPOSE OF THIS FILE
        Caught by plotting the image. **Rule 19 exists because of this.**
 
   WHAT IS STILL RUNNING, AND WHERE   (live_jobs.py, both clusters AND both login nodes)
-    BlueHive3   `s9sw2` job **2730944**, array 0-19, partition `urseismo` -- the third
-                `(n, NW, alpha)` sweep. ~35 min/task, 2 rounds.
+    NOTHING of Stage 9's. `squeue -u tolugboj` was empty at the close; the last jobs were
+                2738605 (null rescore) and 2738673 (selftest, PASS 25/25), both COMPLETED.
     legacy BH   13 x `sweep_r1dec_pk` draining, unchanged by this session.
     legacy BH   `sweep_cron` 31675207 PD/JobHeldUser -- **STILL HELD**, gate unmet, not
                 released.
     NOWHERE     the detached login-node inspector remains stopped (`state/STOP`).
 
   WHAT IS STILL OPEN
-    THE TABLE -- `(distance regime, n, NW, alpha)`, from `sweep2` via `stage9_table.py`.
-    THE FIRST CHECK ON IT -- `band_snr` must CORRELATE with `_snr_at` pair by pair. That is
-      the check the two previous statistics would have failed, and it has only been done in
-      aggregate so far.
+    THE PHASE AXIS BEYOND DETECTION. `crossing_density` says an arrival with the path's
+      geometry is PRESENT. Nothing here decides whether a picked branch is the right one at
+      range, and R23 shows why no step-based criterion can: a wrong branch is displaced by
+      less than such a criterion's own tolerance. `trackable_period_min` gives the FORM of
+      the bound; its `scatter` is **not pinned** (0.2%-2% brackets what has been seen) and
+      must come from an estimator with **no tracker in the loop** -- e.g. the residual of
+      observed crossing frequencies against the reference's predicted Bessel zeros.
+    AKIESTIMATE, now reached by two independent routes (R22's 4.3%, R23's unmeasurability).
+      A continuous Bessel fit never chooses a branch. This is the identified phase route.
     WHETHER A FULL-CORPUS SWEEP IS WORTH IT -- costed at **49,005 CPU-h = 33x one production
       run**, 2.7 days wall at 96 tasks. It buys a PER-PAIR optimum over a PER-REGIME one;
-      read off the 20-pair sample first whether the two pairs in a decile even disagree.
-    BAND-LIMITING for storage (the comparison band is settled at 20-40 s; storage is not).
+      the 20-pair sample shows up to **52.6%** of the objective lost when a decile's two
+      pairs are forced onto one shared setting, so they DO disagree. A 200-pair sample costs
+      34.7 CPU-h and would settle it before anything larger is launched.
+    BAND-LIMITING for storage (the measurement band is settled at 40-80 s; storage is not).
     THE FULL RUN -- still not started, still needs PI approval.
 
-  EXIT CONDITION -- **NOT YET MET.** Protocol: done. Instruments: done, 23/23. Measurement:
-    outstanding. See `stage_9_window_bandwidth.md` "WHERE THIS STAGE STANDS".
+  EXIT CONDITION -- **MET on everything it named, with the phase axis reported as open rather
+    than closed.** Protocol: written and implemented. Instruments: **25/25, known-good and
+    known-bad**. Window-length experiment: run, and it returned a defect (R-31) rather than an
+    answer. Stratified sample: swept. Table: filled. Positions stated on cross-day windows
+    (12 h is forced, not preferred) and on band-limiting (measurement 40-80 s; storage open).
+    See `stage_9_window_bandwidth.md` "WHERE THIS STAGE STANDS".
 
   NEXT STAGE ENTRY
-    * Read `stage_9_window_bandwidth.md` RESULTS first. Three objective functions and two
-      sweeps in that directory are VOID and are kept only because the corrections are the
-      findings.
+    * Read `stage_9_window_bandwidth.md` RESULTS first. Three objective functions, two phase
+      statistics and two sweeps in that directory are VOID/WITHDRAWN and are kept only
+      because the corrections are the findings.
+    * **NO PHASE-AXIS STATISTIC MAY BE REPORTED WITHOUT ITS NULL.** `stage9_anchortrack.py
+      --null` phase-scrambles the coherency in four lines and cost one array job each time;
+      it inverted the headline result twice in one session. This is rule 19 applied to the
+      axis that skipped it.
     * `run/stage9/sweep/` is VOID. Use `sweep2/`.
     * Every unit records per-row `prominence`, `band_snr`, `U` and admissibility, so a
       threshold can be re-chosen with `stage9_table.py --bar` WITHOUT recomputing a
