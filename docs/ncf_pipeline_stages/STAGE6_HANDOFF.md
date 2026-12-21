@@ -1130,6 +1130,13 @@ PURPOSE OF THIS FILE
   Watch 2899608/9/10 to completion (~56 h wall), then merge → verify → pack, arm by arm.
   Do not start 6E. Do not release `sweep_cron`.
 
+  Then, and not before: recompute `T_detect(r)` from real per-pair detection and run
+  **Stage 13** (`stage_13_network_augmentation.md`, scoped 2026-12-21) against it. Its
+  candidate screen — EarthScope inventory metadata and concurrent-day counts — can be built
+  in parallel now; the ranking must wait for the real `T_detect`, because the present one
+  rests on 20 pairs and every band boundary in the objective moves with it. **Stage 13
+  revisits the locked station selection and does not proceed without explicit PI approval.**
+
 ───────────────────────────────────────────────────────────────
 
 ## STAGE 11 — ENTRY BLOCK — **not started, approved to start** — 2026-12-21
