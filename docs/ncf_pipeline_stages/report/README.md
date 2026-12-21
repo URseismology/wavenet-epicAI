@@ -1,6 +1,6 @@
 # WaveNet-EpicAI — NCF acquisition pipeline, stage-by-stage progress report
 
-**`WaveNet_NCF_Progress_Report.pdf` is the deliverable.** 19 pages, Stages 0–12.
+**`WaveNet_NCF_Progress_Report.pdf` is the deliverable.** Stages 0–13.
 Built 2026-12-21.
 
 ## What this is, and what it is NOT
@@ -26,7 +26,7 @@ or writes to `global-tomography/`.
 |---|---|
 | `WaveNet_NCF_Progress_Report.pdf` | the report |
 | `tex/` | full LaTeX source, eight fragments plus a preamble |
-| `tex/figures/` | the six figures, as produced |
+| `tex/figures/` | the seven figures, as produced |
 | `tex/build_pdf.sh` | rebuilds the PDF on BlueHive3 |
 | `tex/split_pages.sh` | renders one PDF per page, for proof-reading |
 

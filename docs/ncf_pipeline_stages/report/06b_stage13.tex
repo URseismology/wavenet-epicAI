@@ -1,0 +1,187 @@
+\section{Stage 13 --- network augmentation \hfill \open\ scoped 2026-12-21, not started}
+
+\textbf{Had to establish:} whether adding stations can convert dark cells to
+resolved, which stations, and at what cost --- \emph{before} anything is
+downloaded.
+
+PI, 2026-12-21: \textit{``a metadata analysis for which new stations to identify
+for download such that we improve the left-portion of 6B (pair great-circle
+distance) and pushes as many cells in Figure 4 to green.''}
+
+\subsection*{Two measurements made before scoping it, and both reframe the target}
+
+\begin{finding}[The thin left tail of Figure 5B is THE SPHERE, not a defect]
+For points spread evenly on a sphere the pairwise distance density is
+$p(\Delta) \propto \sin\Delta$, so the median is a quarter circumference ---
+\textbf{\num{10,008} km}. Ours is \textbf{\num{9,509} km}. Measured against that
+baseline we are not short-pair-poor; we are \emph{richer}, because real networks
+clump and farthest-point sampling can only suppress that so far:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+$r$ & observed & uniform sphere & ratio \\
+\midrule
+\num{1,000} km & 2.45\% & 0.61\% & \textbf{3.99$\times$} \\
+\num{2,000} km & 5.76\% & 2.44\% & 2.36$\times$ \\
+\num{3,000} km & 9.29\% & 5.44\% & 1.71$\times$ \\
+\num{4,000} km & 13.52\% & 9.54\% & 1.42$\times$ \\
+\num{6,000} km & 23.86\% & 20.58\% & 1.16$\times$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{The histogram's shape therefore cannot be ``improved'' and is the wrong
+target.} Adding stations spread \emph{globally} pushes it \emph{toward} the sine
+law and makes the left tail relatively worse. What can be raised is the absolute
+count of short pairs, and that count is \textbf{quadratic in local density, not
+in global $N$}. Figure 5B is the symptom; Figure 4 is the target.
+\end{finding}
+
+\begin{finding}[The dark cells are PAIR-starved, not STATION-starved]
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+dark cells & $n$ & median to nearest station & nothing within \num{1,000} km & nothing within \num{2,000} km \\
+\midrule
+10--20 s & 2,425 & \textbf{636 km} & 605 & \textbf{25} \\
+20--40 s & 792   & 547 km & 157 & 5 \\
+40--80 s & 684   & 526 km & 115 & 4 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Only 25 of the 2,425 dark cells at 10--20 s have no station within
+\num{2,000} km.} The stations are already there. The \emph{pairs} are not,
+because farthest-point sampling gave each station $\sim$584 km nominal spacing
+and then connected it mostly to other continents --- and the band gate
+$T_{\mathrm{detect}}(r) \le 10$ s admits only paths with $r \lesssim
+\num{3,177}$ km, which is \textbf{9.3\% of the corpus}. That thin slice is the
+entire budget lighting \num{3,000} cells.
+
+\smallskip
+So the lever is \textbf{densification near existing stations} --- which is
+precisely the opposite of farthest-point sampling, and that is the decision
+rather than a detail.
+\end{finding}
+
+\subsection*{Scope, fixed by the PI the same day}
+
+\textit{``new stations to improve green on continent (so new stations
+concurrently operating with existing stations to improve coverage --- don't
+retrieve data that doesn't improve coverage).. oceans are not improvable by
+design because very little stations are placed in oceans''}
+
+\begin{center}\small
+\begin{tabular}{@{}lp{12.3cm}@{}}
+\toprule
+\textbf{C1} & \textbf{continental only.} The candidate pool is stations on land. No OBS, no island-chain hunting as an objective. \\
+\textbf{C2} & \textbf{concurrency is a PRE-FILTER, not a tiebreak.} A candidate must have operating epochs overlapping the corpus's days; with no concurrent days it yields no pairs whatever its position, so it is screened out before any geometry is computed. \\
+\textbf{C3} & \textbf{fetch nothing that does not improve coverage.} Bound the download by epoch as well as by station. \\
+\textbf{Q4} & ocean interior is \textbf{out of scope by design}, not a deferred sub-project. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[tbp]\centering
+\includegraphics[width=\textwidth]{figures/stage13_targets.png}
+\caption{Where the continental dark cells are. Red is the Stage 13 target set.
+Note the pale blue: those are cells already resolved \emph{offshore}, lit by
+pairs of continental stations whose paths cross shelf and marginal sea --- which
+is why C1 constrains the stations without constraining the gain. Dark grey is
+ocean interior, out of scope by design.}
+\end{figure}
+
+\begin{finding}[C1 constrains the STATIONS, not the cells that improve --- and this is measured]
+\begin{center}\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+cells on land & \textbf{858} of \num{3,000} \\
+land cells DARK at 10--20 s --- \textbf{the primary target} & \textbf{503} (58.6\% of land cells) \\
+land cells already robust & 355 \\
+robust cells \textbf{not} on land, lit by continental pairs & \textbf{220 of 575 --- 38.3\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Better than a third of the currently-robust cells at 10--20 s are already
+offshore. So the optimiser constrains candidates to land and scores
+\emph{every} cell that improves, reporting continental and offshore gain
+separately. Masking offshore cells out of the objective would undercount real
+coverage the same stations deliver, and would bias the ranking toward
+continental interiors over coastal networks that light both.
+
+\smallskip
+\textbf{The honest headline for ``improve green on continent'' is therefore 503
+continental dark cells at 10--20 s} --- not \num{2,425}, which includes
+$\sim$600 ocean-interior cells C1 puts out of reach.
+\end{finding}
+
+\subsection*{The objective, and the four ways it goes wrong}
+
+Maximise the number of \emph{currently unresolved} cells that become resolved,
+per period band, under the real test ($n \ge 10$ AND $A \ge 0.6$ AND gap $\le
+60^\circ$), every candidate path gated by the measured $T_{\mathrm{detect}}(r)$.
+
+\begin{center}\small
+\begin{tabular}{@{}p{4.3cm}p{10.4cm}@{}}
+\toprule
+\textbf{trap} & \textbf{guard} \\
+\midrule
+scoring on cells, not cells that need it & a station dropped into a dense network adds many short pairs, nearly all crossing already-robust cells --- score \textbf{marginal} gain on the unresolved set only \\
+scoring on path \emph{count} & a cell with 50 paths from one azimuth is still unresolved; score with the azimuth test, never a count \\
+scoring on station \emph{existence} & the key is \textbf{concurrent station-days} read from channel epochs, not coordinates (C2) \\
+greedy without a null & \textbf{a greedy set must beat a RANDOM candidate set of the same size.} Two phase statistics died to their nulls in one day (\S\ref{sec:r25}); this one gets a null before anyone acts on it \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{defect}[C3 has an implementation gap --- the mechanism exists at the wrong granularity]
+\file{orchestrator.py} already honours \file{WAVENET\_DAY\_START} /
+\file{WAVENET\_DAY\_END}. But they are \textbf{process-global environment
+variables, not a per-station window}, and every candidate's useful overlap is
+different. C3 needs a per-station epoch window in the manifest, or one array per
+epoch group. Cheap either way --- but it must not be assumed to work as-is.
+
+\smallskip
+C3 is also reversible in a way this project's retention clause usually is not:
+EarthScope data is \emph{re-downloadable}, so declining a day now does not
+destroy it. The binding reason to obey C3 is \file{/scratch}, at \textbf{90.8\%
+of the group's hard quota} with Stage 11 about to write $\sim$2.5 TB of
+partials.
+\end{defect}
+
+\subsection*{Cost, and the sequencing that matters}
+
+For $\sim$100 new stations at the corpus mean of $\sim$\num{1,150} days each:
+download $\sim$\num{115,000} station-days $\approx$ \textbf{6.4 h wall} at the
+5-connection provider cap; $\sim$\num{154,000} new pairs $\approx$
+\textbf{\num{2,300} task-h} of correlation across three arms, about 64\% of one
+full Stage 11.
+
+\begin{defect}[Do not choose stations on a 20-pair $T_{\mathrm{detect}}$]
+The gate deciding which band every candidate path carries is fitted on
+\textbf{20 pairs}. Every band boundary in Figures 3, 4, 6 and in this objective
+moves with it. Stage 11 returns real per-pair detection across \num{282,481}
+pairs in $\sim$56 h. Build the candidate screen now --- it is metadata, no
+waveform bytes --- and rank against the real $T_{\mathrm{detect}}$ when the arms
+merge. Two days removes the largest single source of error in the answer.
+\end{defect}
+
+\begin{decision}[This revisits the one locked decision in the project]
+\file{CLAUDE.md}: \textit{``a farthest-point-sampled global network is locked ---
+later stages may relax pair distance/duration parameters, never the station
+selection itself.''}
+
+The proposal does not \emph{relax} FPS; it adds a second tier with the opposite
+objective (FPS maximises global spread, this maximises local short-pair
+density). \textbf{Recommended form:} keep the \num{1,994}-station backbone
+exactly as it is and append augmentation stations as their own ranked tier,
+through the same amendment machinery the two off-world deletions used ---
+superseded copy kept, every change in a changes CSV, \textbf{ranks never
+renumbered}. The backbone stays auditable and a paper can state the two
+selections separately.
+
+\smallskip
+\textbf{Nothing in Stage 13 proceeds without explicit PI approval of this.}
+\end{decision}
