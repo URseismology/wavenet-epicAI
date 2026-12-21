@@ -299,8 +299,11 @@ index was built the next day. Nothing now stands between the corpus and the corr
   noise floor; and the off-rate day offset is `d*86400` for every station after all, so
   `needs_resample` is about the slot's content, not its position.
 
-- **Stage 9 — a quality protocol, then (n, NW). OPEN, and it GATES Stage 8's full run**
-  (PI, 2026-12-09: the full run is the tail of Stage 9 or a Stage 10, not before).
+- **Stage 9 — a quality protocol, then (n, NW). CLOSED 2026-12-21. It no longer gates the
+  full run** — the PI approved commencing Stage 11 directly (2026-12-21), and the phase axis
+  is handed to **Stage 12's method** rather than left open here. Two amendments made on close:
+  R20's band (a benchmark band, not a protocol limit) and R25 (long distance is an
+  interpretation scope, not a measurement filter).
 
   **One stack, two readings.** The engine produces one coherency `gamma(f)` per pair, and the
   two quality axes are two different physical quantities pulled out of the same array:
@@ -432,6 +435,25 @@ index was built the next day. Nothing now stands between the corpus and the corr
   and Stage 8's unlaunched full run — so packaging around them would bake in names that
   change. Renames should be pure moves, so the diff is reviewable.
 
+  **Two additions, 2026-12-21.** (a) Fix the **AkiEstimate input contract** here, so Stage 12
+  consumes a named format rather than a moving one. (b) Put a **component axis in the API**
+  even while only Z-Z is implemented, so T-T slots in without a re-package. Stage 11 does not
+  wait on either.
+
+  > [!CAUTION]
+  > **LOVE IS NOT RAYLEIGH PLUS A ROTATION, AND IT MUST NOT BE PUT ON THE SAME TIMELINE.**
+  > The engine work — N,E → R,T before correlating T-T — is real but small. The prerequisite
+  > is not: T-T needs trustworthy sensor azimuths across 1,994 stations from many operators,
+  > and **misorientation leaks Rayleigh into the transverse component and manufactures a Love
+  > wave that is not there.** ADAMA treated this as a first-class problem with its own
+  > manuscript figure (`fig4_orientationTest.m`, plus `orientation.csv` and
+  > `runOrientOfflinepp.py`) on a REGIONAL network. On a global one assembled from this many
+  > operators it is a sub-project, not a step.
+  >
+  > Scope accordingly: component axis in the API from Stage 10, rotation landed when
+  > convenient, and **the orientation audit as the actual gate** — with Rayleigh delivered
+  > without waiting on it.
+
 - **Stage 11 — the full production run, AS A SWEEP.** *"Full production run for all paths and
   as a sweep for prescribed N, a few NW values, a few alpha values, with well packaged
   outputs: coherence, FTAN images, phase and group dispersion picks, which can be revised by
@@ -465,6 +487,79 @@ index was built the next day. Nothing now stands between the corpus and the corr
   arrays the picks were derived from (`U`, `band_snr`, `prominence`, admissibility) must ship
   beside them. Stage 9 learned that the hard way: recording them is what let a broken
   objective be re-thresholded from the artifact instead of recomputing 2,260 correlations.
+
+  > [!IMPORTANT]
+  > **REVISED 2026-12-21 (PI). STAGE 11 IS THE ONLY STEP THAT IS EXPENSIVE TO REDO, AND IT IS
+  > CHEAP TO RUN. START IT FIRST.** The PI's instruction is explicit: *"prioritize commencing
+  > Stage 11 since we don't need it for Stage 10 and 12."* That is right, and it supersedes
+  > the earlier sequencing in which the full run waited on packaging. This also **records the
+  > PI approval** that the standing constraint required before any full run.
+  >
+  > Four changes to the definition above, all forced by the 2026-12-20/21 corrections:
+  >
+  > | | |
+  > |---|---|
+  > | **the band is NOT 40–80 s** | Store the FULL passband, 2.5–200 s, which is already what "one-sided complex64, full band, 24.4 GB per NW" above means. 40–80 s was a band for benchmarking ambient-noise quality against an earthquake-band reference, never a protocol limit (PI, 2026-12-20) — see the R20 amendment in `stage_9_window_bandwidth.md`. Band-limiting storage would foreclose every short-period product, including the 5–40 s one ADAMA is the comparator for. |
+  > | **a SINGLE-TAPER arm is added** | Phase only. Full corpus, evaluated after (PI). Its half-width is set EQUAL to that arm's multitaper `W = NW/n` — unmatched, the comparison measures resolution and reports it as estimator quality. One arm ≈ one NW value ≈ 1,485 CPU-h, because single taper has no NW axis. |
+  > | **a COMPONENT axis** | Z-Z (Rayleigh) now; T-T (Love) when the engine and the orientation audit land. Stage 7 already carries `shared_days_3C` — **259,068 pairs at ≥7 d against 273,516 for Z, only −5.3%** — so the Love population needs no index rebuild. |
+  > | **it does NOT wait on Stage 10 or 12** | Correlation depends on neither. And the AkiEstimate input contract being unfixed is not a risk, because coherence is STORED at full fidelity: converting stored coherence to AkiEstimate's text format is a cheap post-process, never a re-correlation. |
+  >
+  > **Launch order within Stage 11:** the 3 FastMSPEC NW arms can go now on the verified
+  > engine; the single-taper arm joins when built, since it is a separate arm by construction.
+
+### Stage 12 — the dispersion products, computed FROM the stored coherence
+
+  **The architectural point that reorganises everything downstream: coherence is the product,
+  and every dispersion method is a post-process on it.** AkiEstimate, FTAN and seislib all
+  re-read the same stored `gamma(f)`. None is in the expensive path, so methods can be added
+  or revised later without recorrelating anything.
+
+      coherence  gamma(f)   FastMSPEC, full band      + single-taper arm for the method claim
+      phase      c(T)       AkiEstimate  PRIMARY      + seislib, REFERENCE ONLY
+      group      U(T)       FTAN         PRIMARY      + AkiEstimate, a second independent one
+      flags                 illumination class per period band (R25) -- a COLUMN, never a filter
+
+  **AkiEstimate** is Hawkins & Sambridge (2019), the adjoint method that fits the Bessel
+  function *continuously* instead of picking and tracking discrete zero crossings — so it has
+  no walk to fail and `trackable_period_min` does not bind it. R22 and R23 reach it by two
+  independent routes. **seislib is demoted to a reference arm**: R22's 4.3% convergence stops
+  being a blocker and becomes the baseline AkiEstimate must beat.
+
+  **This also replaces the quality statistics R23 withdrew.** AkiEstimate returns phase AND
+  group; FTAN returns group independently. `U(T) = c(T)/[1 + (T/c)dc/dT]` then becomes a
+  consistency check BETWEEN METHODS, requiring no reference curve — which is what the drift
+  gate and `D` were failing to be.
+
+  **THE PRECEDENT IS STRONG AND IT IS OUR OWN GROUP'S.** `URseismology/ADAMA` (SRL 2022,
+  Zenodo DOI, an IRIS EMC product) ran this at **150,000 connected pairs** — within 2x of our
+  282,481. Siyu Xue's parallelised workflow is live on BH3 at
+  `/scratch/tolugboj_lab/Prj5_HarnomicRFTraces/AkiEstimate/tutorial/`: reference → initial
+  phase → fit initial → fit Bessel → uncertainty → plots, driven by `stapair_list.txt`, with
+  `runCode0{1,2,3}_Ray/` already wired for **Rayleigh**. Input is two header lines
+  (`lat1 lon1 lat2 lon2 dist_km`, then `dt n … nfreq`) and `f, Re, Im, Re, Im` to 0.5 Hz —
+  which is what our engine already produces, so the adapter is tens of lines.
+
+  **AND IT IS THE ENTIRE BUDGET.** At ADAMA's measured 20 min per pair per stage, 3 stages
+  over 282,481 pairs is **~282,000 CPU-h per component — about 24x the whole correlation
+  programme.** Correlation is nearly free; this is not.
+
+      correlation, 1 NW arm                      1,485 CPU-h
+      3 NW + 1 single-taper, Z-Z                 5,940 CPU-h
+      AkiEstimate, one component, ungated     ~282,000 CPU-h
+
+  So **illumination-gating AkiEstimate is the single largest cost lever in the project**, and
+  it is what R25 buys. Four deltas from ADAMA to measure in the pilot rather than assume:
+  **band** (ADAMA ran 5–40 s at `fmax=0.2`), **distance** (Africa-regional against our
+  9,463 km median — ADAMA proves 150K pairs, not 150K *long* pairs, and long is exactly where
+  R22/R23 say phase is hard), **reference model** (per-pair Litho1.0; path-averaging a 1-D
+  model over 9,500 km is open, since GDM52 gives integrated dispersion and not the model
+  AkiEstimate inverts), and **per-pair cost and job granularity** (282k individual `sbatch`
+  calls would not survive the scheduler — this needs arrays).
+
+  **Pilot on RAYLEIGH, on our own long pairs, before Stage 11 freezes its emit format.** A
+  Rayleigh pilot runs on our Z-Z corpus, so it exercises the adapter and the per-pair
+  reference model at the same time as the method; a Love pilot would have tested AkiEstimate
+  in isolation and left our integration unexercised.
 
 The convention for a new stage: one `stage_N_<topic>.md` with HYPOTHESIS / SETUP / WHAT WAS
 TRIED / RESULTS / DECISION / OPEN QUESTIONS FOR PI, a row in `PROGRESS.md`, and an exit

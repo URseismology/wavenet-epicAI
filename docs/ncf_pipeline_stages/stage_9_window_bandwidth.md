@@ -934,6 +934,20 @@ RESULTS
   > ceilings without the sweep are an assertion. **The closing argument must cite both, and
   > must say where they disagree.**
 
+  > [!WARNING]
+  > **R20 IS AMENDED, 2026-12-20 (PI): 40–80 s IS A BENCHMARK BAND, NOT A PROTOCOL LIMIT.**
+  > *"We didn't settle on 40–80 seconds. We used that as a bandwidth to benchmark quality on
+  > noise-vs-earthquakes."* This entry overstated it as a settled measurement band and the
+  > overview repeated the overstatement. **The delivered product carries the full passband,
+  > 2.5–200 s**, and nothing about ADAMA's 5–40 s range is a limit on a global dataset.
+  >
+  > **And the R18 band scan's verdict on the short end does not stand either.** It reported
+  > 23–49% `|dU|/U` at 5–20 s — but **GDM52 stops at 25 s**, so every row below that was
+  > scored against a CPS-*continued* curve. A large part of that "error" is reference error,
+  > not measurement error, and it was allowed to read as a verdict on 5–20 s when it was
+  > mostly a verdict on the reference. ADAMA is a real 5–40 s comparator over Africa; that is
+  > how to actually test the short band, and it is a second reason to front-load Stage 12.
+
   **R20. DECISION: THE MEASUREMENT BAND IS 40-80 s** (PI, 2026-12-10). R18's table measured
   it; this records it as the setting. 20-40 s remains the right statement about *excitation
   overlap*, and is retained as a secondary diagnostic for short paths.
@@ -1180,6 +1194,58 @@ RESULTS
   what the gate's output may then be used for. **n = 20 pairs**; the separation is wide enough
   that it is unlikely to be a sampling accident, but it has not been run on the corpus.
 
+  **R25. THE ILLUMINATION TABLE — which cells DEPEND on long paths, per period band.**
+  *(scoped 2026-12-21, to be filled from the run.)*
+
+  *** THIS EXISTS BECAUSE THIS DOCUMENT CONFLATED LONG PERIOD WITH LONG DISTANCE. *** (PI,
+  2026-12-20: *"don't conflate long period with long-distance. Long-distance is hard to
+  interpret for obvious reasons, and so should only be interpreted when it adds value to
+  global illumination."*) They are separate axes. Distance is an **interpretability** problem
+  — multipathing, off-great-circle propagation, 3-D effects, stationary-phase violation — not
+  a measurement-feasibility one. A 17,462 km path measures fine; whether to believe what it
+  says about a particular piece of Earth is a different question.
+
+  **So the criterion for interpreting a long path is MARGINAL ILLUMINATION, not whether the
+  measurement succeeded.** Stage 5 already answered "is every cell lit" — yes, 3,000 of 3,000,
+  minimum 710 paths. That is the wrong question. The right one is:
+
+  > Which cells go dark, or lose azimuthal coverage, if every path beyond `X` km is dropped —
+  > **evaluated per period band**?
+
+  A cell that still resolves without long paths never needs a long-distance interpretation. A
+  cell that only lights up when long paths are included is exactly where the interpretive
+  difficulty is worth accepting, and that set is the honest scope for long-distance
+  measurement.
+
+  > [!CAUTION]
+  > **AND STAGE 5's "EVERY CELL IS LIT" IS A LONG-PERIOD STATEMENT. PERIOD WAS NEVER A
+  > VARIABLE IN IT.** It was computed at one reference wavelength — 100 km, T ~ 25 s — and the
+  > lighting is done by paths of 9,463 km median length. R24 measured directly that such paths
+  > carry nothing short: `T_detect` rises **10 s at 826 km -> 23 s at 17,462 km** (Spearman
+  > +0.897), because attenuation removes the short periods before arrival. So at 5–20 s the
+  > cells that `axon-2:~/global-tomography/docs/GAP_ANALYSIS.md` lists as absent — oceans,
+  > Antarctica, South Asia, South America outside Brazil, Africa outside ADAMA — **are absent
+  > for us too, and Stage 5 cannot see it.** An earlier version of this section generalised
+  > Stage 5's single-wavelength result across period and used it to contradict the PI. The
+  > contradiction was wrong; the two results are about different bands.
+  >
+  > Note the sibling project's question 4 — *"what network design closes the remaining gap,
+  > and at what expected resolution"* — names THIS project's ~2,000-station programme as its
+  > answer. R25 is that answer computed from our own corpus rather than from a literature
+  > survey.
+
+  **Output:** a `(period band) x (max-separation cut)` table on Stage 5's 412 km / 3,000-cell
+  equal-area grid, with per-cell maps, each path gated by the MEASURED `T_detect(r)` rather
+  than by a flat far-field criterion. **It is never a build filter** — it produces per-pair,
+  per-band illumination flags carried as COLUMNS, per the settled rule that every floor is a
+  query filter and `dist_km` is a parameter selector, not a scheduling key.
+
+  **Why it is worth running before Stage 12 and not after:** AkiEstimate costs ~282,000 CPU-h
+  per component ungated, about 24x the entire correlation programme. Gating it to the pairs
+  whose measurements will actually be interpreted is the single largest cost lever in the
+  project. R25 does not gate Stage 11 — we correlate everything regardless, because
+  correlation is cheap and is the only step expensive to redo.
+
 ---
 
 WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
@@ -1196,7 +1262,7 @@ WHERE THIS STAGE STANDS — assessment, 2026-12-10 (PI asked for it explicitly)
   | the window-length experiment | **DONE, AND IT FOUND A DEFECT INSTEAD OF AN ANSWER** (R6). 24 h is unbuildable from one day; the question collapsed rather than resolved |
   | a measured `(distance regime, n, NW)` table | **DONE** — R17, 2,260 units, on an objective validated at Spearman **+0.859** against the verified instrument (R16) |
   | a position on cross-day windows | **DONE, and it is now a fact rather than a preference** — see below |
-  | a position on band-limiting | **PARTIAL** — the *measurement* band is settled at **40–80 s** (R18/R20); the *storage* band is untouched |
+  | a position on band-limiting | **DONE, 2026-12-20** — the *storage* band is the **FULL PASSBAND, 2.5–200 s**, and 40–80 s is a benchmark band rather than a protocol limit (PI; see the R20 amendment). Band-limiting storage would foreclose every short-period product |
   | *(not asked for, but found)* | **the phase axis yields a pick for 4.3% of the corpus** (R22), and the reference is not what limits it |
   | *(not asked for, but found)* | **the phase axis has a computable short-period limit**, `T_min = 2r·scatter/c` (R23) — and the criterion built to beat seislib's 4.3% accepted a phase-scrambled null at the same rate as the data, so it was withdrawn rather than reported |
   | *(not asked for, but found)* | **a phase statistic that is not circular** — crossing density against the Bessel count, **20/20 vs 20/20 with no overlap** (R24), and it measures detection, never branch correctness |
