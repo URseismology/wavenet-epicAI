@@ -1137,6 +1137,13 @@ PURPOSE OF THIS FILE
   rests on 20 pairs and every band boundary in the objective moves with it. **Stage 13
   revisits the locked station selection and does not proceed without explicit PI approval.**
 
+  Its scope was fixed by the PI the same day and is NARROWER than the first draft:
+  **continental candidates only; concurrency with the existing corpus is a pre-filter, not a
+  tiebreak; fetch nothing that does not improve coverage; oceans are out by design.** The
+  target is the **503 continental dark cells at 10–20 s**, not 2,425. Note one implementation
+  gap: `orchestrator.py`'s `WAVENET_DAY_START/_DAY_END` is process-global, and bounding the
+  fetch by epoch needs it **per station**.
+
 ───────────────────────────────────────────────────────────────
 
 ## STAGE 11 — ENTRY BLOCK — **not started, approved to start** — 2026-12-21

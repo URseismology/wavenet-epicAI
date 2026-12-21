@@ -6,6 +6,60 @@ PI, 2026-12-21: *"a metadata analysis for which new stations to identify for dow
 that we improve the left-portion of 6B (pair great-circle distance) and pushes as many cells
 in Figure 4 to green."*
 
+## SCOPE — fixed by the PI, same day, and it narrows the stage considerably
+
+> *"new stations to improve green on continent (so new stations concurrently operating with
+> existing stations to improve coverage — don't retrieve data that doesn't improve
+> coverage).. oceans are not improvable by design because very little stations are placed in
+> oceans"*
+
+Three hard constraints and one closed question:
+
+| | |
+|---|---|
+| **C1 — continental only** | The candidate pool is **stations on land**. No OBS, no island-chain hunting as an objective. |
+| **C2 — concurrency is a PRE-FILTER, not a tiebreak** | A candidate must have operating epochs that **overlap the existing corpus's days**. A station with no concurrent days yields no pairs whatever its position, so it is screened out before any geometry is computed. |
+| **C3 — fetch nothing that does not improve coverage** | The download is gated by marginal gain, and **bounded by epoch as well as by station**: pull only the days on which the candidate actually overlaps enough neighbours inside the short-pair radius. |
+| **Q4 CLOSED** | Ocean interior is **out of scope by design**, not a deferred sub-project. The earlier "scope OBS separately?" question is withdrawn. |
+
+### What C1 does NOT mean, and this is measured, not argued
+
+Constraining the *stations* to land does not constrain the *cells* that improve. A path
+between two continental stations crosses whatever lies between them, including shelf and
+marginal-sea cells. In the current corpus at 10–20 s:
+
+| | |
+|---|---|
+| cells on land | **858** of 3,000 |
+| land cells that are DARK at 10–20 s — **the primary target set** | **503** (58.6% of land cells) |
+| land cells already robust | 355 |
+| robust cells **not** on land, lit by continental pairs | **220 of 575 — 38.3%** |
+
+**Better than a third of the currently-robust cells at 10–20 s are already offshore**, lit by
+pairs of continental stations. So the optimiser should **constrain candidates to land and
+score every cell that improves**, reporting continental and offshore gain separately — not
+mask offshore cells out of the objective, which would undercount real coverage the same
+stations deliver and bias the ranking toward continental interiors.
+
+> The honest headline number for "improve green on continent" is therefore
+> **503 continental dark cells at 10–20 s**, with offshore gain as a measured by-product —
+> not the 2,425 figure, which includes ~600 ocean-interior cells that C1 puts out of reach
+> and ~1,300 more that only partly are.
+
+### C3 has an implementation gap — the mechanism exists at the wrong granularity
+
+`orchestrator.py` already honours `WAVENET_DAY_START` / `WAVENET_DAY_END` (PATCH 6,
+"parallel date-range chunks") — but they are **process-global environment variables, not a
+per-station window**, and every candidate's useful overlap is different. C3 needs either a
+per-station epoch window carried in the manifest, or one array per epoch group. Cheap
+either way; it must not be assumed to work as-is.
+
+> C3 costs nothing in principle and is reversible, which is worth saying because this
+> project's retention clause normally pushes the other way: EarthScope data is
+> **re-downloadable**, so declining to fetch a day now is not destroying it. The binding
+> reason to obey C3 is `/scratch`, which is at **90.8% of the group's hard quota** with
+> Stage 11 about to write ~2.5 TB of partials.
+
 ---
 
 ## HYPOTHESIS
@@ -65,10 +119,13 @@ land, so the grid is unbiased).
 
 ### 3. The addressable ceiling
 
-~1,830 of the 2,425 dark cells at 10–20 s are on land or within 1,000 km of it. The
-remaining ~600 are ocean interior and are **not reachable by any land station** — they are
-an OBS question, not a download question. Say so up front rather than discovering it in the
-optimiser's output.
+~1,830 of the 2,425 dark cells at 10–20 s are on land or within 1,000 km of it; the
+remaining ~600 are ocean interior and are not reachable by any land station.
+
+**Under C1 the primary target is the 503 that are ON land**, with the 1,329 land-adjacent
+cells reachable in part — a continental pair's path crosses the shelf, which is exactly how
+220 offshore cells are already robust today. The ~600 interior cells are permanently dark
+for this programme and are not counted in any gain figure.
 
 ---
 
@@ -157,9 +214,10 @@ separates from the null curve, or when it does not and that is recorded.
 1. **Is the locked selection open to a second tier?** Nothing proceeds without this.
 2. **What is the augmentation budget** — stations, or download wall-clock, or neither
    (take whatever the curve says is worth it)?
-3. **Target band.** 10–20 s is where the gain is largest (2,425 dark, no long-dependent
-   cells at all, so long paths provably cannot help) and is also the band ADAMA is the
-   comparator for. 20–40 s has fewer dark cells but 1,532 long-dependent ones, which is the
-   set Figure 4 is about. These give different station lists.
-4. **Ocean interior.** ~600 cells at 10–20 s are unreachable by land stations at any budget.
-   Record as permanently dark for this programme, or scope OBS separately?
+3. **Target band.** 10–20 s is where the gain is largest (503 continental dark cells, and
+   **zero** long-dependent cells anywhere in the band, so long paths provably cannot help)
+   and it is the band ADAMA is the comparator for. 20–40 s has 208 continental dark cells
+   but 1,532 long-dependent ones, which is the set Figure 4 is about. These give different
+   station lists, and the ranking should be produced for both so the choice is made on the
+   curves rather than in advance.
+4. ~~Ocean interior~~ — **CLOSED 2026-12-21 by C1.** Out of scope by design.
