@@ -1001,7 +1001,46 @@ PURPOSE OF THIS FILE
 
 ───────────────────────────────────────────────────────────────
 
-## STAGE 9 — THE QUALITY PROTOCOL — **done on the group axis, OPEN on the phase axis** — 2026-12-10
+## STAGE 11 — ENTRY BLOCK — **not started, approved to start** — 2026-12-21
+
+  Nothing is running. `squeue -u tolugboj` empty on BH3; legacy BH has only `sweep_cron`
+  31675207 `PD/JobHeldUser`, still held. Repo at `80afe10`, clean, pushed.
+
+  **PI APPROVED COMMENCING STAGE 11** (2026-12-21) — this is the explicit approval the
+  standing constraint required before any full run. *"Prioritize commencing Stage 11 since we
+  don't need it for Stage 10 and 12."* Correlation depends on neither.
+
+  THE THREE NW ARMS, and the rule that chose them (not a guess)
+    Take the LARGEST arm within `min(3*NW_high, NW_lag)`. R17 puts the optimum at 1-3x
+    `NW_high`; R19 says the group axis respects `NW_lag = 2.14 x NW_high` and not `NW_high`;
+    Round 2 found no interior optimum, wider monotonically better to the ceiling.
+
+      n = 43,201 (12 h, forced by R-31)      c_min = 3.20 km/s over the FULL passband
+      NW = 3.5    r >  9,000 km     K ~ 7     0.96-2.03x NW_high
+      NW = 11.0   r 2,500-9,000     K ~ 22    0.95-2.23x
+      NW = 40.0   r <  2,500        K ~ 80    0.96-2.31x
+
+    No gaps, nothing over `NW_lag` at its own band. All three sit on Stage 9's measured
+    `NW_ABSOLUTE` grid, so the arms compare to the R17 table with NO interpolation.
+    **`NW_FLOOR = 3.5` binds before the resolution ceiling beyond ~9,000 km** -- at 20,075 km
+    we are at 2.03x because we cannot go lower. Same starvation R23 found; say it, don't hide
+    it.
+
+    COST 3 x 1,485 = **4,455 CPU-h, 5.8 h wall at 96x8**.
+
+  WHAT ELSE STAGE 11 CARRIES (see PIPELINE_STAGES_OVERVIEW.md, revised 2026-12-21)
+    * FULL PASSBAND storage, 2.5-200 s. NOT 40-80 s -- that was a benchmark band (R20 amended).
+    * A SINGLE-TAPER arm, phase only, half-width set EQUAL to that arm's `W = NW/n`. Joins
+      later; it is a separate arm by construction and must not hold up the other three.
+    * Z-Z (Rayleigh) now. T-T (Love) gated on the ORIENTATION AUDIT, not on engine work.
+    * `alpha` nests inside a finished stack -- a whole ladder per correlation, free.
+
+  VERIFY BEFORE SCALING. A small chunk at each NW to confirm emit format and per-task timing
+  BEFORE committing the full arms.
+
+───────────────────────────────────────────────────────────────
+
+## STAGE 9 — THE QUALITY PROTOCOL — **CLOSED 2026-12-21** — 2026-12-10/21
 
   Not a Stage 6 sub-stage; written here because §5 is the protocol every stage ends with and
   the next session reads this file first. **Stage 6 itself did not move**: 6E unstarted, the
@@ -1152,6 +1191,22 @@ PURPOSE OF THIS FILE
       34.7 CPU-h and would settle it before anything larger is launched.
     BAND-LIMITING for storage (the measurement band is settled at 40-80 s; storage is not).
     THE FULL RUN -- still not started, still needs PI approval.
+
+  *** CLOSED 2026-12-21. *** Three PI corrections (2026-12-20/21) retired the one thing that
+  was still open here, by moving it rather than solving it:
+    1. **40-80 s was a BENCHMARK band, not a protocol limit.** R20 amended; storage is the
+       FULL passband 2.5-200 s. R18's 23-49% error at 5-20 s also does not stand -- GDM52
+       stops at 25 s, so those rows were scored against a CPS-continued curve and the error is
+       largely REFERENCE error read as a verdict on the band.
+    2. **Long distance is not long period.** Distance is an INTERPRETABILITY problem, so a
+       long path earns interpretation by marginal illumination and nothing else -> R25.
+       This also corrected a conflation of mine: Stage 5's "3,000 of 3,000 lit" is a
+       LONG-period statement at one wavelength, and R24 shows 9,463 km paths carry nothing
+       below ~23 s.
+    3. **Rayleigh AND Love.** `shared_days_3C` already carried: 259,068 pairs at >=7 d vs
+       273,516 for Z, only -5.3%, no index rebuild. Love gated on the orientation audit.
+  **The phase axis is HANDED TO STAGE 12's method, not left open.** seislib is demoted to a
+  reference arm; R22's 4.3% becomes the baseline AkiEstimate must beat.
 
   EXIT CONDITION -- **MET on everything it named, with the phase axis reported as open rather
     than closed.** Protocol: written and implemented. Instruments: **25/25, known-good and
