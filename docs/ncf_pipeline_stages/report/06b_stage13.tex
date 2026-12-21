@@ -1,4 +1,4 @@
-\section{Stage 13 --- network augmentation \hfill \open\ scoped 2026-12-21, not started}
+\section{Stage 13 --- network augmentation \hfill \partialst\ scan RUN 2026-12-21}
 
 \textbf{Had to establish:} whether adding stations can convert dark cells to
 resolved, which stations, and at what cost --- \emph{before} anything is
@@ -184,4 +184,109 @@ selections separately.
 
 \smallskip
 \textbf{Nothing in Stage 13 proceeds without explicit PI approval of this.}
+\end{decision}
+
+\subsection*{The scan ran --- and the answer is about the method, not the list}
+
+Job 2901088 on BH3 \texttt{urseismo}, from the pinned tree, preflight 4 passed /
+0 crossed, output under \file{run/stage13/}. \num{24,825} inventory stations
+$\rightarrow$ \num{20,476} past C1+C2 $\rightarrow$ \num{19,543} touching a target
+cell $\rightarrow$ a ranked 25. \textbf{One} FDSN metadata query in the whole
+stage; no waveform bytes.
+
+\begin{defect}[R-32 --- ``resolved'' is NOT monotone in path count, and R25 publishes two counts for it]
+Measuring a \emph{marginal} gain needs a baseline, and R25 has two for 10--20 s:
+\textbf{415} in \file{illumination\_table.csv} (resolved using every path that
+carries the band) and \textbf{575} \texttt{robust} in
+\file{cell\_class\_summary.csv} (finite $X_{\min}$ --- resolved at \emph{some}
+cut). Figure~4 paints the second. The scan reproduces \textbf{415 exactly} from
+R25's own crossings and now asserts it against R25's table at run time.
+
+The 160 cells between them resolve at a short cut and \textbf{lose it when the
+long paths return}. Measured on R25's own per-cell table, the failing gate is
+$A < 0.6$ for \textbf{160 of 160} --- never $n$ (median \textbf{148} paths
+against a threshold of 10), never the gap. At their own $X_{\min}$ cut they had
+$n=37$, $A=0.706$; the long paths took $A$ to \textbf{0.497}.
+
+Adding paths can only raise $n$ and only shrink the gap, so \textbf{$A$ is the
+one gate that moves both ways}: long paths arrive bunched in one azimuth
+family. \textbf{A new station can therefore UN-resolve a cell}, and every one
+of the 25 picks does (RU.KLMR wins 14, breaks 5). The greedy scores
+won~$-$~broken. The 160 stay in the target: azimuth-starved, not path-starved,
+which is exactly the lever Stage 13 pulls.
+
+\smallskip
+\textbf{Caveat on Figure~4, already delivered:} its green means ``resolvable at
+the right distance cut'', not ``resolved''. 160 of its 575 green cells at
+10--20 s are not resolved by the corpus as it stands.
+\end{defect}
+
+\begin{finding}[The method is proven --- 8 to 46$\times$ over its own null]
+\begin{center}\small
+\begin{tabular}{@{}crrrrr@{}}
+\toprule
+$\sigma$ & usable radius & baseline & greedy @25 & null @25 & separation \\
+\midrule
+$-1$ & \num{4,806} km & 540 & \textbf{+219} & +28 & 7.8$\times$ \\
+$0$  & \num{3,174} km & 415 & \textbf{+183} & +4  & \textbf{46$\times$} \\
+$+1$ & \num{2,096} km & 346 & \textbf{+149} & +11 & 13.5$\times$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+At $\sigma=0$, 25 stations take 10--20 s from \textbf{415 to 598} resolved
+cells --- past Figure~4's 575 --- for \num{222,559} station-days, \textbf{12.5\%}
+on top of the corpus, $\sim$\num{1,216} station-days per cell. The gain is
+\textbf{118 continental and 65 offshore}: continental stations light ocean cells
+for free, which is why the objective scores the whole target and reports the
+split.
+\end{finding}
+
+\begin{defect}[R-33 --- the station list does not survive its own gate]
+$\sigma$ shifts the 20-pair $T_{\mathrm{detect}}$ fit by its own 1$\sigma$
+residual, turning the standing caveat into a measurement. It moves the usable
+path radius from \num{2,096} to \num{4,806} km --- 2.3$\times$ in radius,
+5.3$\times$ in area --- and \emph{which} station is worth buying depends almost
+entirely on how far a path reaches.
+
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+overlap of the ranked 25 & top-5 & top-10 & top-25 \\
+\midrule
+$\sigma\,{-}1$ vs $0$   & 1/5 & 2/10 & 6/25 \\
+$\sigma\,{-}1$ vs ${+}1$ & 1/5 & 2/10 & 3/25 \\
+$\sigma\,0$ vs ${+}1$   & 1/5 & 1/10 & 7/25 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Only 2 stations of 25 appear in all three lists} --- \texttt{AF.SOE} and
+\texttt{CN.FCC}. The three runs name \textbf{61 distinct stations for 25 slots}.
+
+\smallskip
+\textbf{DO NOT BUY STATIONS FROM THIS LIST.} At 1$\sigma$ on a 20-pair fit, 23
+of 25 picks change. Re-run against Stage 11's real per-pair $T_{\mathrm{detect}}$
+and the list is worth acting on; before it, it is worth the method it
+demonstrates --- which is a great deal, and is not the same thing.
+\end{defect}
+
+\begin{finding}[20--40 s is not computable this way, and that answers open question 3]
+The 20--40 s arm was launched and \textbf{cancelled after six minutes} rather
+than left to hit its wall-clock. At that band $T_{\mathrm{detect}}$ admits paths
+to \textbf{\num{16,177} km}, so every corpus station partners every candidate:
+30.6\,M great-circle walks against 0.1\,M at 10--20 s.
+
+That is not a tuning problem. At 20--40 s the corpus already resolves
+\textbf{\num{1,689} of \num{3,000}} cells and only \textbf{208} dark cells are on
+land --- long paths carry that band and long paths need no new stations.
+\textbf{10--20 s is the only band where new stations buy anything.}
+\end{finding}
+
+\begin{decision}[Open --- rank by cost, or by cells?]
+The greedy maximises cells per \emph{station}. Cells per \emph{station-day}
+spans 40$\times$ across the same list: 2A.BBS05 (240-day epoch) returns 12.5 per
+\num{1,000} station-days, CN.FCC at rank 1 returns 2.0, II.MSVF at rank 21
+returns 0.3. If the budget is download wall-clock rather than station count the
+order changes --- the same question SPT packaging settled by cost rather than
+count. Needs the PI's answer on what the budget is.
 \end{decision}

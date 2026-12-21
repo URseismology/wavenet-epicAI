@@ -163,15 +163,29 @@ def _reconcile(a, res_b, n_cell):
         log("  this {} R25's illumination_table.csv at the widest cut ({})"
             .format(ok, r25))
     cp = os.path.join(R25, "cell_class_summary.csv")
-    if os.path.exists(cp):
-        cs = pd.read_csv(cp)
-        r = cs[cs.band_lo_s == a.band_lo]
-        if len(r):
-            rob = int(r.robust.iloc[0])
-            log("  Figure 4's 'robust' class for this band is {} -- {} MORE, the cells "
-                "that resolve at a short cut and lose it when long paths return. They "
-                "stay in the target: a filled azimuth wins them back."
-                .format(rob, rob - int(res_b.sum())))
+    if not os.path.exists(cp):
+        return
+    cs = pd.read_csv(cp)
+    r = cs[cs.band_lo_s == a.band_lo]
+    if not len(r):
+        return
+    rob, lng = int(r.robust.iloc[0]), int(r.long_dependent.iloc[0])
+    here = int(res_b.sum())
+    log("  Figure 4 for this band: robust {}, long-dependent {}".format(rob, lng))
+    # The difference runs BOTH ways and the direction is the whole meaning, so it is
+    # computed, not assumed.  At 10-20 s the band gate caps path length below the cut
+    # ladder, so robust > here: cells resolve short and LOSE it long.  At 20-40 s long
+    # paths are admitted and here > robust by roughly the long-dependent class.
+    if rob > here:
+        log("    robust is {} MORE than this baseline: cells that resolve at a short "
+            "cut and lose it when the long paths return (R-32). They stay in the "
+            "target -- azimuth-starved, not path-starved.".format(rob - here))
+    elif here > rob:
+        log("    this baseline is {} MORE than robust: long paths are admitted in this "
+            "band, so it also holds cells robust excludes -- the long-dependent class "
+            "({}).".format(here - rob, lng))
+    else:
+        log("    the two agree for this band.")
 
 
 # ------------------------------------------------------------------- scan

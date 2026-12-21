@@ -360,3 +360,72 @@ A 40× spread. If the budget is download wall-clock rather than station count,
 the order should be by **cells per station-day**, and the list changes. This is
 the same ordering question SPT packaging settled by cost rather than count. It
 needs the PI's answer to open question 2 before it can be chosen.
+
+---
+
+# R-33 — THE MACHINERY WORKS; THE STATION LIST DOES NOT SURVIVE ITS OWN GATE
+
+The `T_detect(r)` gate is fitted on **20 pairs** (R24). `--sigma` shifts that fit
+by its own 1σ residual factor, which turns the standing caveat into a
+measurement. Three runs, same band, same candidates, same code:
+
+| σ | usable path radius | baseline resolved | greedy @25 | null @25 | separation |
+|---|---|---|---|---|---|
+| **−1** | 4,806 km | 540 | **+219** | +28 | 7.8× |
+| **0** | 3,174 km | 415 | **+183** | +4 | **46×** |
+| **+1** | 2,096 km | 346 | **+149** | +11 | 13.5× |
+
+**The method is sound at every σ.** The greedy beats a same-size random set by
+8–46×, and the exit condition for the stage is met three times over.
+
+**The station list is not.** Pairwise overlap of the ranked 25:
+
+| | top-5 | top-10 | top-25 |
+|---|---|---|---|
+| σ −1 vs 0 | 1/5 | 2/10 | 6/25 |
+| σ −1 vs +1 | 1/5 | 2/10 | 3/25 |
+| σ 0 vs +1 | 1/5 | 1/10 | 7/25 |
+
+**Only 2 stations of 25 appear in all three lists — `AF.SOE` and `CN.FCC`.** The
+three runs name **61 distinct stations for 25 slots.**
+
+The reason is not instability in the optimiser; it is that σ moves the usable
+path radius from 2,096 km to 4,806 km — a factor of **2.3 in radius, 5.3 in
+area**. Which station is worth buying depends almost entirely on how far a path
+can reach, and that is the one number the 20-pair fit is least sure of.
+
+> [!CAUTION]
+> **DO NOT BUY STATIONS FROM THIS LIST.** The CAUTION written into this
+> document when the stage was scoped is now measured rather than asserted: at
+> 1σ on a 20-pair fit, 23 of 25 picks change. Stage 11 returns real per-pair
+> detection over 282,481 pairs. Re-run `stage13_scan.py` against that
+> `T_detect` and the list is worth acting on; before it, it is worth exactly
+> the method it demonstrates.
+
+What **is** safe to act on now, because it holds at every σ:
+
+1. The method separates from its null by 8–46×, so densification near existing
+   stations genuinely converts dark cells. The premise of the stage is proven.
+2. `AF.SOE` and `CN.FCC` are robust picks under every gate tested.
+3. The cost scale is stable: ~1,200 station-days per cell, ~12% corpus growth
+   for the first 25 stations.
+4. The target is continental but the *gain* is not — 118 land and 65 offshore
+   cells at σ = 0. Scoring land only would bias against coastal networks.
+
+## 20–40 s is not computable this way, and that is a result
+
+Job 2901291 was launched for 20–40 s and **cancelled after 6 minutes** rather
+than left to time out. At that band `T_detect` admits paths out to
+**16,177 km**, so every one of the 1,494 corpus stations is a partner for every
+one of the 20,476 candidates: 30.6 M great-circle walks against 0.1 M at
+10–20 s, and a greedy whose per-candidate cell set covers most of the grid,
+which destroys the slice optimisation the fast path depends on.
+
+This is not a tuning problem. At 20–40 s the corpus already resolves **1,689 of
+3,000** cells and only **208** dark cells are on land. Long paths carry that
+band, and long paths need no new stations. **10–20 s is where new stations buy
+anything**, which is what open question 3 asked and this answers.
+
+A 20–40 s ranking, if wanted, needs an explicit partner-radius cap — and that
+cap would be a second definition of "usable path", so it has to be declared,
+not chosen quietly.
