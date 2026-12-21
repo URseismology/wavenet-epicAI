@@ -221,3 +221,142 @@ separates from the null curve, or when it does not and that is recorded.
    station lists, and the ranking should be produced for both so the choice is made on the
    curves rather than in advance.
 4. ~~Ocean interior~~ — **CLOSED 2026-12-21 by C1.** Out of scope by design.
+
+---
+
+# RESULTS — the metadata scan, 2026-12-21
+
+Run on BlueHive3 `urseismo`, job 2901088, from the pinned tree
+`tree_20261013_r20`. Preflight 4 passed / 0 crossed. Output under
+`run/stage13/band_10_20/`, never a production root. No waveform bytes were
+fetched: the only network call in the whole stage is one FDSN `station` query,
+94,160 channel rows in 3.2 s on one connection (job 2900558).
+
+## R-32 — "resolved" is NOT monotone in path count, and R25 reports two numbers for it
+
+Measuring marginal gain needs a baseline. R25 publishes two, for the same band,
+and they differ by 160 cells:
+
+| | 10–20 s | where |
+|---|---|---|
+| resolved using **every** path that carries the band | **415** | `illumination_table.csv`, every cut ≥ 4,000 km |
+| `robust` class — resolved at **some** cut, i.e. finite `X_min` | **575** | `cell_class_summary.csv`, and this is what **Figure 4** paints green |
+
+Neither is wrong; they answer different questions. The scan's baseline
+reproduces **415 exactly** from R25's own `crossings.parquet` — the
+reconciliation is printed at run time and asserted against
+`illumination_table.csv`, so the two can never drift apart silently again.
+
+**Why the 160 differ, measured on R25's own per-cell table:**
+
+```
+cut   1000 km -> 226      1000 -> 2000 : lost 67, gained 179
+cut   2000 km -> 338      2000 -> 3000 : lost 90, gained 155
+cut   3000 km -> 403      3000 -> 4000 : lost 23, gained  35
+cut  >=4000 km -> 415     (the band gate caps path length at ~3,174 km,
+                           so wider cuts add nothing)
+resolved at ANY cut: 575   lost by the widest cut: 160
+```
+
+For all **160 of 160** the failing gate at the full-path state is **`A < 0.6`**
+— azimuthal isotropy. Not `n` (median 148 paths, threshold 10) and not the gap
+(zero violations). At their own `X_min` cut those cells had `n = 37` and
+`A = 0.706`; adding the longer paths took `A` to **0.497**.
+
+Adding paths can only raise `n` and can only shrink the largest gap. `A` is the
+one gate that moves both ways, because the long paths arrive bunched in one
+azimuth family and drag the weighted resultant up.
+
+**Two consequences, both now compiled into the scan rather than written down:**
+
+1. **A candidate is scored on its NET effect — cells won *minus* cells broken.**
+   A new station adds paths, and paths can un-resolve a cell. Scoring wins
+   alone would have ranked stations that quietly cost coverage. `ranking.csv`
+   carries `cells_won` and `cells_broken` as separate columns.
+2. **The 160 stay in the target set.** They are not path-starved, they are
+   azimuth-starved, which is exactly the lever a new station pulls. Excluding
+   them as "already green on Figure 4" would have discarded the 160 cells most
+   cheaply fixed.
+
+> [!WARNING]
+> **Figure 4's green means "resolvable at the right distance cut", not
+> "resolved".** 160 of its 575 green cells at 10–20 s are not resolved by the
+> corpus as it stands. The figure is correct and its caption says `X_min`; this
+> note is here because the two readings sit one column apart in the same file
+> and the first use of them got it wrong.
+
+## Defects found and fixed in the scan itself
+
+| | |
+|---|---|
+| **`_walk` passed a chord where a bearing was wanted** | `S9.local_azimuth(p, b)` takes two arrays of unit vectors *on the sphere* and returns the initial bearing from each `p` to each `b`. The scan handed it `pb - pa`, a chord. It raised `ValueError` on a broadcast shape — the crash was the symptom, the wrong quantity was the defect. Now mirrors R25's `cmd_crossings` exactly: the reference is the endpoint `pb`. |
+| **cell dedup by consecutive change** | counted a cell twice when a path re-entered it. Now first-occurrence over the whole path, as R25 does. |
+| **`--land-only-score` was a flag that did nothing** | it guarded on `"on_land" in cells.columns`, and `cells.parquet` carries only `cell/lat/lon`. The mask is now computed in the scan from the same cartopy `LAND` union `stage13_map.py` paints with, so the candidate filter, the cell split and the map agree by construction. |
+| **`station_days` column names** | the day grid column is `day_index`, not `day`, and a row counts only when `admitted` and `day_index_known`. Corpus bitmap now reproduces the overview's **1,782,660** station-days exactly. |
+| **greedy cost** | the original copied the full `(3000, 36)` board per candidate per step — 20k × 25 × 2 copies. A candidate only touches the cells its own paths cross, so the scatter addresses are precomputed once and each trial works on a `(len(cu), 36)` slice. |
+
+## THE RANKING — 10–20 s, σ = 0, budget 25
+
+**Exit condition met.** The greedy curve separates from the null by a factor of
+**46**:
+
+```
+greedy  [24, 40, 52, 64, 73, 87, 93, 99, 107, 113, 118, 123, 129, 137,
+         143, 146, 150, 153, 157, 161, 165, 168, 171, 177, 183]
+null    [ 0,  0,  0,  0,  0,  0,  1,   1,   1,   2,   2,   2,   2,   2,
+           2,   2,   3,   3,   3,   3,   3,   3,   4,   4,   4]
+```
+
+25 stations take the band from **415 resolved cells to 598** — past Figure 4's
+575 `robust` count, so they close the 160-cell azimuth gap *and* add new
+coverage. Scored over 19,543 candidates drawn from 20,476 that survive C1+C2,
+out of 24,825 distinct stations in the EarthScope inventory.
+
+| | 10–20 s |
+|---|---|
+| cells in the target (unresolved with every band-carrying path) | 2,585 — **600 land, 1,985 offshore** |
+| cells on land, of 3,000 | 858 |
+| net gain, 25 stations | **+183** (greedy) vs **+4** (random, same size) |
+| station-days to fetch | **222,559** — 12.5% on top of the corpus's 1,782,660 |
+| cost per cell | ~1,216 station-days |
+
+Top of the list, with its own cost:
+
+| # | station | partners | concurrent pair-days | won | **broken** | station-days | cells / 1,000 sta-days |
+|---|---|---|---|---|---|---|---|
+| 1 | CN.FCC (Fort Churchill) | 252 | 334,057 | 24 | 4 | 12,112 | 2.0 |
+| 2 | G.NOUC (Nouméa) | 84 | 87,030 | 16 | 1 | 13,719 | 1.2 |
+| 3 | CN.ULM (Lac du Bonnet) | 246 | 316,296 | 14 | 3 | 11,680 | 1.2 |
+| 4 | AF.SOE (South Africa) | 77 | 47,547 | 12 | 1 | 6,636 | 1.8 |
+| 5 | OV.HATI (Costa Rica) | 152 | 159,939 | 9 | 0 | 9,829 | 0.9 |
+| 6 | RU.KLMR (NW Russia) | 125 | 195,617 | 14 | **5** | 8,405 | 1.7 |
+
+Full list with `cells_won`, `cells_won_land`, `cells_broken` and the epoch
+window for each: `run/stage13/band_10_20/ranking.csv`.
+
+**Every pick breaks cells as well as winning them** — RU.KLMR wins 14 and
+breaks 5 — which is R-32 showing up in the ranking, not an artefact. The
+ordering is on the net.
+
+**The gain is not land-only, and that is a result, not a leak.** The 25
+stations win **118 land cells and 65 offshore**. Offshore cells sit under
+continental paths; a continental station lights them for free. Scoring land
+only (`--land-only-score`) would discard that, so the default scores the whole
+target and reports the split per pick.
+
+## OPEN QUESTION ADDED — rank by cost, not by cells
+
+The greedy maximises cells per *station*, and the cheapest stations are not the
+highest-ranked ones:
+
+| | cells / 1,000 station-days |
+|---|---|
+| 2A.BBS05 (Antarctica, 240-day epoch) | **12.5** |
+| 5A.BUKA (Bougainville, 642 days) | **7.8** |
+| CN.FCC (rank 1) | 2.0 |
+| II.MSVF (rank 21) | 0.3 |
+
+A 40× spread. If the budget is download wall-clock rather than station count,
+the order should be by **cells per station-day**, and the list changes. This is
+the same ordering question SPT packaging settled by cost rather than count. It
+needs the PI's answer to open question 2 before it can be chosen.

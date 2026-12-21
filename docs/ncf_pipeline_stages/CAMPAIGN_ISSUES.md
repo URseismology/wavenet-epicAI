@@ -1550,6 +1550,53 @@ bad — more, because nobody goes looking.
 
 ---
 
+## R-32 · "Resolved" is not monotone in path count, so R25 publishes two different cell counts for the same band
+
+**Found** 2026-12-21, by Stage 13 — the first thing to need an R25 baseline to measure a
+*marginal* gain against.
+**Severity** no corrupt data; a wrong baseline would have mis-ranked every candidate station,
+and the gap is 160 cells on 415 — 39%.
+**Status** EXPLAINED and COMPILED. `stage13_scan._reconcile` reproduces R25's number from
+R25's own `crossings.parquet` and asserts it against `illumination_table.csv` at run time
+(job 2901088: "this MATCHES R25's illumination_table.csv at the widest cut (415)"). The two
+can no longer drift apart silently.
+
+At 10–20 s, R25 reports **415** resolved cells in `illumination_table.csv` and **575**
+`robust` in `cell_class_summary.csv`. Both are correct and they answer different questions:
+415 is "resolved using every path that carries the band"; 575 is "has a finite `X_min`" —
+resolved at *some* distance cut. Figure 4 paints the second.
+
+The 160 cells in between resolve at a short cut and **lose it when the long paths return**:
+
+```
+cut 1000 km -> 226    1000->2000: lost 67, gained 179
+cut 2000 km -> 338    2000->3000: lost 90, gained 155
+cut 3000 km -> 403    3000->4000: lost 23, gained  35
+cut>=4000 km -> 415   resolved at ANY cut: 575
+```
+
+Measured on R25's own per-cell table, the failing gate at the full-path state is
+**`A < 0.6` for 160 of 160** — never `n` (median **148** paths against a threshold of 10),
+never the gap (zero violations). At their own `X_min` cut those cells had `n = 37` and
+`A = 0.706`; the long paths took `A` to **0.497**.
+
+The mechanism is structural, not a bug: adding paths can only raise `n` and can only shrink
+the largest gap, so **`A` is the only gate that moves both ways**. Long paths arrive bunched
+in one azimuth family and raise the weighted resultant.
+
+**What it changes.** A new station adds paths, and paths can *un-resolve* a cell, so a
+candidate must be scored on cells won **minus** cells broken. It is not hypothetical: in the
+first 25 picks every one breaks cells (RU.KLMR wins 14 and breaks 5). `ranking.csv` carries
+`cells_won` and `cells_broken` as separate columns and the greedy orders on the net.
+
+**And a caveat on a figure already delivered.** Figure 4's green means "resolvable at the
+right distance cut", not "resolved". 160 of its 575 green cells at 10–20 s are not resolved
+by the corpus as it stands. The figure is right and its caption says `X_min`; this is logged
+because the two readings sit one column apart in the same directory and the first use of
+them took the wrong one.
+
+---
+
 ## Closed
 
 
