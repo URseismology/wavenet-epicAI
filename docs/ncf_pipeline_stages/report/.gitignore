@@ -1,0 +1,6 @@
+# build products -- rebuild with build_pdf.sh on BlueHive3
+*.aux
+*.log
+*.toc
+*.out
+pages/

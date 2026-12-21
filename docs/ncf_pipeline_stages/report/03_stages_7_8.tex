@@ -1,0 +1,93 @@
+\section{Stage 7 --- pair job index and correlation scheduling \hfill \ok\ built 2026-12-08}
+
+\textbf{Had to establish:} a work list for the correlation run that would not
+need rebuilding when a threshold or an algorithm changed.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\file{pairs.parquet}    & \num{282,481} rows, 40 columns --- one per pair with $\ge$1 shared vertical day \\
+\file{day\_jobs.parquet} & \num{1,782,295} rows, 11 columns --- one per (day, station), naming the
+                           \textbf{channel} to open; this is the scheduler's work list \\
+cost to build            & \textbf{20.1 s}, 4 cores / 64 GB, no HDF5 file opened \\
+determinism              & two independent builds produce identical \emph{file} sha256, not merely
+                           identical content digests \\
+the real check           & pair-days counted day-major (a grid walk) and pair-major (a matrix
+                           product) both give \textbf{\num{151,456,025}} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{defect}[ROUND 9 --- the index was keyed on the wrong field, and the error was invisible from inside]
+Round 8 keyed the index per pair on the vertical \emph{channel}, measured
+precisely, asserted its invariants correctly, verified its determinism --- and
+was wrong. LHZ and BHZ are not alternatives: Stage 3 brings every channel to
+1 Hz, so a station's vertical channels are interchangeable sources for one
+stream that partly \emph{partition} its days.
+
+Measured after the correction: 52.8\% of a multi-channel station's days are held
+by exactly one channel, and \textbf{\num{51,102} station-days are held only by a
+non-dominant channel} --- every one of which the keying discarded. Where both
+channels hold a day they agree: median correlation \textbf{0.98} in 20--100 s,
+lag exactly zero on \textbf{91\%} of day-pairs.
+
+Reverted exactly --- \file{pairs.parquet} hashes back to its pre-keying bytes.
+The channel moved to \file{day\_jobs.channel}, per (day, station), where 26.1\%
+of job rows have a genuine choice.
+
+\smallskip
+\textbf{The lesson is not ``read more carefully''.} A derived table cannot be
+validated against itself. Before keying an index on a field, read the code that
+wrote the field.
+\end{defect}
+
+A second defect worth recording: the first channel-keyed build \emph{failed its
+own determinism check} because a float32 $F_c F_c^{\!\top}$ over non-integer
+fills is not reproducible across BLAS thread counts. Replaced by an explicit
+float64 reduction. The check worked --- which is the point of having it.
+
+\section{Stage 8 --- the correlation engine \hfill \ok\ verified 2026-12-09}
+
+\textbf{Had to establish:} that this pipeline can compute a cross-correlation at
+all. Until 2026-12-09 it could not: a grep for correlation code across the whole
+acquisition tree returned nothing. Everything built to that point produced
+\emph{preprocessed single-station waveforms on a shared day grid} --- the input
+to an NCF, not an NCF. The pipeline was named for a product it did not make.
+
+\file{production/stage8\_engine.py} implements FastMSPEC multitaper
+cross-spectral correlation with day-major iteration and hoisted per-station
+Slepian transforms.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+selftest        & \textbf{PASS, 18 checks} --- the hoisted, grid-parameterised transform is
+                  \textbf{bitwise identical} to the shipped reference implementation, and a
+                  $10^{-9}$ shape perturbation is rejected \\
+exit test       & \textbf{5/5} Stage 5 pairs return fundamental-mode Rayleigh at
+                  \textbf{3--17$\times$} Stage 5's SNR \\
+measured cost   & \textbf{0.0332 s/pair-day} $\rightarrow$ \num{1,485} CPU-h for the corpus ---
+                  \textbf{5.1$\times$ under} the 7,518 CPU-h costing \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{finding}[The lever was padding, not window length]
+An earlier result asserted ``padding is not available''. It had moved the taper
+length $l$ while pinning $m = n$ --- and $m$ is the free variable. With
+$m \ge 2n$ the correlation is \textbf{linear} rather than circular, so lag
+energy no longer folds back on itself. Measured SNR: \num{302} $\rightarrow$
+\num{423} at 161 km, and 4.89 $\rightarrow$ 7.52 at \num{18,348} km. The
+production grid mode is \file{composite-linear}.
+\end{finding}
+
+Four assertions in existing documents were corrected by building the engine:
+\file{pair\_id} is \textbf{not} a dense stack address (\num{1,115,271} upper-triangle
+slots against \num{282,481} real rows --- 96.4 GB versus 24.4 GB);
+$NW = 22.21$ was one example pair's swept value from another study, not ADAMA's
+production setting; ADAMA's Python-versus-MATLAB spread is the port's
+\emph{intentional} complex-floor divergence, not a noise floor; and the off-rate
+day offset is $d \times 86400$ for every station, so \file{needs\_resample} is
+about a slot's content, not its position.

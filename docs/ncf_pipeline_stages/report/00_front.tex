@@ -1,0 +1,53 @@
+\begin{titlepage}
+\centering
+\vspace*{2.2cm}
+
+{\color{cool}\rule{\textwidth}{1.2pt}}\\[0.9em]
+{\Huge\bfseries A global ambient-noise correlation corpus}\\[0.55em]
+{\LARGE from acquisition to dispersion products}\\[0.9em]
+{\color{cool}\rule{\textwidth}{1.2pt}}\\[1.6em]
+
+{\Large Stage-by-stage progress report, Stages 0--12}\\[0.5em]
+{\large \textsc{WaveNet-EpicAI} --- real-waveform NCF pipeline}\\[2.2em]
+
+\begin{minipage}{0.86\textwidth}\centering\small
+\textit{Prepared for PI review. Every figure and every number in this report was
+produced by the pipeline it describes, on the infrastructure named beside it.
+Where a result did not survive its own check, the report says so and says what
+replaced it.}
+\end{minipage}
+
+\vspace{2.4cm}
+
+\begin{tabular}{@{}rl@{}}
+\toprule
+\textbf{Date} & 21 December 2026 \\
+\textbf{Repository} & \file{URseismology/wavenet-epicAI}, branch \file{main} \\
+\textbf{Pipeline} & \file{src/wavenet\_pipeline/00\_waveform\_acquisition/} \\
+\textbf{Documents of record} & \file{docs/ncf\_pipeline\_stages/} \\
+\textbf{Compute} & BlueHive3 (production), legacy BlueHive (tests), \\
+                 & terravibranium, atos (archive), axon-1 (hub) \\
+\textbf{Data provider} & EarthScope / IRIS DMC, plain FDSN \\
+\bottomrule
+\end{tabular}
+
+\vfill
+\begin{minipage}{0.92\textwidth}\footnotesize\color{ink}
+\textbf{How to read this report.} Each stage gets one section with the same four
+parts: \textsc{what it had to establish}, \textsc{what was measured},
+\textsc{what it corrected}, and \textsc{what is still open}. The last part is
+the one worth your attention --- a stage here ends at a verifiable condition,
+not at a feeling of doneness, and several stages ended by withdrawing a result
+they had already published internally.
+
+\smallskip
+\textbf{On the numbers.} Stage numbers and defect identifiers (\file{R-nn}) are
+append-only across this project; roughly 106 places cite them. Nothing in this
+report renumbers anything.
+\end{minipage}
+
+\vspace{1.2cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage

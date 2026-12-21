@@ -1,0 +1,93 @@
+\section{Where the project stands}
+
+\subsection*{In one paragraph}
+
+A \num{1,494}-station global ambient-noise corpus has been downloaded,
+preprocessed, packaged, consolidated and archived; a pair/job index over it has
+been built and proven reproducible; a multitaper cross-spectral correlation
+engine has been written and verified bitwise against the reference
+implementation; and on 21 December 2026 the \textbf{full production correlation
+run began} --- three bandwidth arms over all \num{282,481} pairs and
+\num{151,456,025} pair-days. In parallel, the phase-velocity engine for the
+downstream product (AkiEstimate) was built and reproduced a known-good result to
+machine precision, and the illumination analysis that decides which parts of the
+Earth this network can actually speak about was completed and mapped.
+
+\subsection*{Status at a glance}
+
+\begin{center}
+\small
+\begin{tabular}{@{}clll@{}}
+\toprule
+\textbf{\#} & \textbf{Stage} & \textbf{Status} & \textbf{Where the truth lives} \\
+\midrule
+0  & Station \& pair pre-analysis       & \ok\ closed, canonical  & \file{stage\_0\_\dots.md} \\
+1  & Availability, size, cost           & \ok\ closed             & \file{stage\_1\_\dots.md} \\
+2  & Download strategy \& execution     & \ok\ ran at scale \quad \stale & \file{CAMPAIGN\_ISSUES.md} \\
+3  & Preprocessing                      & \ok\ ran at scale \quad \stale & \file{production/orchestrator.py} \\
+4  & Packaging                          & \ok\ ran at scale \quad \stale & \file{hdf5\_schema.md} \\
+5  & Delivered network coverage         & \ok\ closed 2026-12-07  & \file{stage\_5\_\dots.md} \\
+6  & Consolidation \& archive           & \partialst\ 6A--6D done, 6E deferred & \file{STAGE6\_HANDOFF.md} \\
+7  & Pair job index \& scheduling       & \ok\ built 2026-12-08   & \file{stage\_7\_\dots.md} \\
+8  & NCF engine (FastMSPEC)             & \ok\ verified 2026-12-09 & \file{stage\_8\_\dots.md} \\
+9  & Quality protocol, $(n, NW, \alpha)$& \ok\ closed 2026-12-21  & \file{stage\_9\_\dots.md} \\
+10 & The pipeline as a package          & \open\ not started      & --- \\
+11 & \textbf{Full production run}       & \running\ launched 2026-12-21 & \file{stage\_11\_\dots.md} \\
+12 & Dispersion products                & \partialst\ 12A done 2026-12-21 & \file{stage\_12\_\dots.md} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\stale\ means the stage ran correctly at scale but its document stopped tracking
+reality in September 2026. This is a real documentation defect and it is why
+\file{PIPELINE\_STAGES\_OVERVIEW.md} exists; the per-stage docs for 2--4 describe
+a prototype that production superseded within days.
+
+\subsection*{The corpus, as delivered}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+consolidated products in the corpus & \num{1,709} stations \\
+consolidated products on disk / in the atos archive & \num{1,712} (2.05 TiB) \\
+channel-days & \num{7,231,163} \\
+station-days, three-component (\file{days\_3c}) & \num{1,720,710} \\
+station-days, vertical (\file{days\_Z}) & \num{1,782,660} \\
+stations with a vertical day --- \textbf{the pair population} & \num{1,494} \\
+pairs with $\ge 1$ shared vertical day & \num{282,481} \\
+total pair-days to correlate & \num{151,456,025} \\
+median pair separation & \num{9,509} km \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{finding}[The gap between 1,709 and 1,712 is the Moon]
+Three Apollo ALSEP lunar seismometers were carried as live products until
+2026-12-07. They are now \file{retired\_not\_earth}: excluded from every total
+above and \textbf{not deleted}. Farthest-point sampling had ranked Apollo 14
+\textbf{8th of 2,000} --- a point not on this planet is maximally far from every
+terrestrial station, and nothing told the sampler which body it was sampling.
+The locked manifest went \num{2,000} $\rightarrow$ \num{1,999} (InSight, Mars,
+September) $\rightarrow$ \num{1,994} (the five Apollo stations, December).
+\file{master.py init} now refuses to deploy a manifest containing an off-world
+station --- the rule is compiled into the tool, not written in a docstring.
+\end{finding}
+
+\subsection*{What is running right now}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+\textbf{Job} & \textbf{Arm} & \textbf{Memory} & \textbf{Cost} & \textbf{Where} \\
+\midrule
+\num{2899608} & $NW = 3.5$  & 58 GB  & \num{1,090} task-h & BH3 \file{standard}, array 0--23 \\
+\num{2899609} & $NW = 11.0$ & 69 GB  & \num{1,157} task-h & BH3 \file{standard}, array 0--23 \\
+\num{2899610} & $NW = 40.0$ & 115 GB & \num{1,342} task-h & BH3 \file{standard}, array 0--23 \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{three arms, full corpus}} & \textbf{\num{3,589} task-h} &
+  $=$ \num{28,712} core-h at 8 threads \\
+\bottomrule
+\end{tabular}
+\end{center}

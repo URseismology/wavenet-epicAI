@@ -1,0 +1,85 @@
+\section{What is open, and what needs a decision}
+
+\subsection*{Decisions the PI is being asked for}
+
+\begin{center}\small
+\begin{tabular}{@{}p{0.5cm}p{14.2cm}@{}}
+\toprule
+1 & \textbf{The AkiEstimate redundancy quota $K$.} $K = 200$ buys 72\% of target
+cells for 11\% of pairs at 40--80 s. But the measured per-pair cost is
+$\sim$19$\times$ below the figure the gate was justified against, so the honest
+recommendation is: \textbf{measure a few hundred pairs across the distance range
+first, then decide whether to gate at all.} \\
+2 & \textbf{The per-pair reference model for AkiEstimate.} ADAMA used per-pair
+Litho1.0 built for \emph{its} station pairs; ours do not exist. GDM52 gives
+integrated dispersion, not the 1-D model AkiEstimate inverts. This is an open
+input, not a lookup. \\
+3 & \textbf{Scratch retention during Stage 11.} $\sim$1.9 TB of partials plus
+$\sim$0.6 TB merged against \textbf{9.6 TB free} (the group is at 90.8\% of its
+hard quota). The plan is to delete each arm's partials once its merged stack
+verifies --- raw-to-product, with a second copy, per the retention clause. This
+needs explicit approval. \\
+4 & \textbf{Love.} Not scheduled, and should not be put on the Rayleigh
+timeline. The engine work (N,E $\rightarrow$ R,T) is small; the prerequisite is
+not. T--T needs trustworthy sensor azimuths across \num{1,994} stations from
+many operators, and misorientation \emph{manufactures} a Love wave that is not
+there. The orientation audit is the gate, and it is a sub-project. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Open defects and deferred work}
+
+\begin{center}\small
+\begin{tabular}{@{}llp{9.6cm}@{}}
+\toprule
+\textbf{id} & \textbf{stage} & \textbf{what} \\
+\midrule
+6E     & 6  & deferred repairs: R-19 units, R-22 location collisions ($\times$210), no-vertical recovery (215 stations), D-6 zero-byte downloads. Held, not forgotten. \\
+---    & 9  & \textbf{whether a picked phase branch is correct at range remains open.} R24 settled \emph{detection} only. \file{trackable\_period\_min} gives the form of the bound but not its constant. \\
+---    & 9  & $T_{\mathrm{detect}}(r)$ rests on \textbf{20 pairs}. Every boundary on the R25 maps moves if real per-pair detection disagrees. Recompute from Stage 11 output. \\
+---    & 12 & the AkiEstimate build links against a \textbf{personal home directory}
+         (\file{-L/home/\dots/local/lib -lfftw3}) --- and \file{/home} is over quota and
+         cannot be written. Reads still work, so the build is fine today. Move it to the
+         module's fftw3 before anyone depends on it. \\
+---    & 2--4 & three stage documents describe a prototype production superseded within
+         days. Stage 10 should close this, not a documentation pass. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{A note on method}
+
+Four things in this report were caught \emph{after} they had been written down
+as results: the 24 h window (R-31), the convergence criterion and its repair
+(both failed their null), the cost gate that turned out to be a tautology, and
+--- while preparing these very figures --- three lunar stations plotted on a map
+of Earth.
+
+\begin{finding}[The Apollo stations were on the first draft of the R25 maps]
+\file{present\_in\_corpus} is a statement about the filesystem and stays true for
+the three retired Apollo ALSEP stations. Their stored coordinates are
+\textbf{selenographic}: XA.S12 and XA.S14 plot in the South Atlantic, XA.S16
+over Angola. The station overlay filtered on \file{present\_in\_corpus \&
+has\_vertical} and got \num{1,497} --- three too many, and three dots on the
+ocean that looked exactly like real stations.
+
+Caught by checking the count against the one every other document quotes
+(\num{1,494}) rather than by looking at the map, on which it was invisible. The
+legend had also carried a \emph{hardcoded} ``1,493'', a claim about the index
+the figure was in no position to make and which matched no index on disk. It is
+now computed from the data it draws.
+\end{finding}
+
+The pattern across all four: each was self-consistent, each passed the check it
+had, and each was caught by comparison against something independent --- a
+verified instrument, a noise null, a number from another document, a picture.
+That is why this project's standing rules are phrased as
+\emph{judge the artifact, never a proxy for it} and \emph{no phase-axis
+statistic without its null}, and why the rules that have held were compiled into
+tooling while the ones that were violated lived only in prose.
+
+\vspace{1em}
+\begin{center}
+\color{cool}\rule{0.5\textwidth}{0.5pt}
+\end{center}

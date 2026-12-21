@@ -1195,7 +1195,7 @@ RESULTS
   that it is unlikely to be a sampling accident, but it has not been run on the corpus.
 
   **R25. THE ILLUMINATION TABLE — which cells DEPEND on long paths, per period band.**
-  *(scoped 2026-12-21, to be filled from the run.)*
+  *(scoped 2026-12-21. **RUN AND ANSWERED 2026-12-21** — results after the scope.)*
 
   *** THIS EXISTS BECAUSE THIS DOCUMENT CONFLATED LONG PERIOD WITH LONG DISTANCE. *** (PI,
   2026-12-20: *"don't conflate long period with long-distance. Long-distance is hard to
@@ -1245,6 +1245,112 @@ RESULTS
   whose measurements will actually be interpreted is the single largest cost lever in the
   project. R25 does not gate Stage 11 — we correlate everything regardless, because
   correlation is cheap and is the only step expensive to redo.
+
+  ───────────────────────────────────────────────────────────────────────────────
+  R25 RESULTS — run 2026-12-21, `production/stage9_illumination.py`
+  output `/scratch/tolugboj_lab/wavenet_ncf/run/stage9/r25/`
+  ───────────────────────────────────────────────────────────────────────────────
+
+  **The gate is `T_detect(r)`, and it is fitted, not assumed.** R24's bracket inversion over
+  20 pairs gives
+
+      T_detect(r) = 0.3234 * r_km ^ 0.4256        1-sigma scatter x1.19
+                    6.1 s @ 1,000 km   16.0 s @ 9,509 km (median)   21.9 s @ 20,000 km
+
+  Spearman(dist, T_detect) = **+0.898** — reproducing R24's +0.897 from an independent code
+  path, which is the only check available on a 20-pair fit.
+
+  > [!CAUTION]
+  > **THE FIT IS CLAMPED AT 10 s, AND BANDS BELOW IT ARE REPORTED "UNMEASURED", NOT "DARK".**
+  > The raw power law extrapolates to 6.1 s at 1,000 km — below the 10 s short edge of the
+  > band R24 actually measured in. Letting it run would have declared the 5–10 s band
+  > *illuminated by short paths*, from a region of the fit where there is no data. It is
+  > clamped at `fit["r24_band_s"][0] = 10 s`, and the 5–10 s row reads **unmeasured for all
+  > 3,000 cells** — an honest absence of evidence rather than a manufactured result in either
+  > direction. `n = 20`; recompute from real per-pair detection once Stage 11 lands.
+
+  **The walk.** 282,481 paths x 1,493 stations x 3,000 cells @ 412.3 km, stride 2, walked
+  **once** into `crossings.parquet`; every (band, cut) pair is then a query over it. Six bands
+  x 18 cuts from 1,000 to 20,100 km.
+
+  **The classification** (`robust` = resolves using paths <= 4,000 km only; `resolved` is
+  Stage 5's own test, `n>=10 AND A>=0.6 AND gap<=60 deg`):
+
+  | band | robust | long-dependent | dark | unmeasured |
+  |---|---:|---:|---:|---:|
+  | 5–10 s | 0 | 0 | 0 | **3,000** |
+  | 10–20 s | 575 | 0 | 2,425 | 0 |
+  | 20–40 s | 676 | 1,532 | 792 | 0 |
+  | 40–80 s | 676 | 1,640 | 684 | 0 |
+  | 80–150 s | 676 | 1,640 | 684 | 0 |
+  | 150–200 s | 676 | 1,640 | 684 | 0 |
+
+  **Four findings, in order of how much they change what we do.**
+
+  **1. Stage 5's "3,000 of 3,000 lit" is purchased entirely with long paths.** At 20–40 s the
+  resolved count runs 464 (4,000 km cut) -> 1,113 (9,000) -> 1,567 (12,000) -> 1,689 (16,000);
+  full illumination arrives only at cut >= 9,000 km and only once every band above 40 s is
+  included. **1,532 of 3,000 cells at 20–40 s exist on the map only because of paths longer
+  than 4,000 km.** That is the answer to the PI's question, and it is the opposite of a
+  licence to discard long paths: more than half the map is made of them.
+
+  **2. At 10–20 s there are no long-dependent cells at all — 2,425 cells are simply dark.**
+  Long paths do not rescue the short band, because `T_detect(r)` has already removed it. The
+  575 that survive are the dense continental networks. This is the band where the sibling
+  project's gap analysis and ours agree, and it is period, not distance, that closes it.
+
+  **3. Above 40 s illumination becomes period-independent** — 676 / 1,640 / 684, identical
+  across 40–80, 80–150 and 150–200 s, because every path in the corpus carries every one of
+  those bands. **All of the band-dependence in this corpus lives below 40 s.**
+
+  **4. 684 cells never resolve at any cut, in any measurable band.** Not a gating decision —
+  a map of where a ~2,000-station global network still cannot see, which is precisely what the
+  sibling project's question 4 asked for.
+
+  **The AkiEstimate cost lever — a NON-RESULT, recorded as one.** The obvious gate, *"keep
+  pairs crossing at least one interpretable cell"*, keeps **92.6%** of pairs at 20–40 s and
+  **99.93%** above 40 s. It is not a lever; it is a tautology on a global network. Reporting
+  "99.9% of pairs are interpretable" as though it were a finding would have been a proxy for
+  a cost decision it does not make (principle A, rule 19). The real lever is **redundancy** —
+  a per-cell quota K, keeping the K best-weighted pairs per target cell:
+
+  | K | pairs kept | % of corpus | target cells still covered |
+  |---:|---:|---:|---:|
+  | 10 | 1,916 | 0.68% | 28.8% |
+  | 50 | 8,125 | 2.88% | 58.1% |
+  | 100 | 15,524 | 5.5% | 64.9% |
+  | **200** | **30,273** | **10.7%** | **71.7%** |
+  | 500 | 74,610 | 26.4% | 79.5% |
+  | 1000 | 145,305 | 51.4% | 84.2% |
+
+  At 40–80 s, K=200 buys 72% of the target cells for 11% of the pairs. **This is the quantity
+  to set with the PI**, and it is now a dial with a measured curve behind it rather than an
+  argument. See also Stage 12A: the per-pair AkiEstimate cost measured there is ~19x lower
+  than the figure this gate was being justified against, which weakens the case for gating at
+  all.
+
+  **Carried as columns, never as a filter.** `pair_illumination_flags.parquet` holds the
+  per-pair, per-band flags; `cell_class.parquet` and `cell_band_cut.parquet` hold the cell
+  side; `illumination_table.csv` is the (band x cut) summary. Nothing in Stage 11 reads any
+  of them.
+
+  **Maps** (regenerated 2026-12-21 on an equal-area projection with coastlines, after the
+  first equirectangular pass was judged unreadable):
+
+  | file | what it shows |
+  |---|---|
+  | `illumination_classes.png` | the four classes, one panel per band |
+  | `illumination_xmin.png` | `X_min` per cell — the continuous quantity the classes threshold |
+  | `illumination_cutseq.png` | 20–40 s at seven cuts: the map losing cells as `X` is cut back |
+
+  > The projection is **Mollweide**, chosen because the grid is equal-area and Mollweide is
+  > too — so one constant marker size is correct at every latitude and a 412 km square tiles
+  > the sphere uniformly. The first pass was plotted equirectangular, which stretched polar
+  > cells ~10x in longitude and made the Southern Ocean look several times its true share of
+  > the planet. Since the entire claim is *how much of the Earth depends on long paths*, the
+  > projection was distorting the result, not merely its presentation. Coastlines are Natural
+  > Earth 110m drawn over the opaque cell layer; finer detail would imply a precision a
+  > 412 km cell does not have.
 
 ---
 

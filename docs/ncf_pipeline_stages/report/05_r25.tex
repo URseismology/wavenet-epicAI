@@ -1,0 +1,163 @@
+\section{R25 --- the illumination analysis}\label{sec:r25}
+
+\textbf{Had to establish:} which parts of the Earth this network can actually
+speak about, \emph{per period band} --- and therefore which long paths are worth
+the interpretive difficulty they carry.
+
+\begin{finding}[The question this answers, and the one it replaces]
+Stage 5 already answered ``is every cell lit'' --- yes, \num{3,000} of
+\num{3,000}, minimum \num{710} paths. \textbf{That is the wrong question},
+because it was computed at one reference wavelength ($\sim$25 s) with period
+never a variable, and the lighting is done by paths of \num{9,463} km median
+length.
+
+The right question, and R25's: \emph{which cells go dark, or lose azimuthal
+coverage, if every path beyond $X$ km is dropped --- evaluated per period band?}
+A cell that still resolves without long paths never needs a long-distance
+interpretation. A cell that lights up only when long paths are included is
+exactly where the interpretive difficulty is worth accepting.
+
+\smallskip
+\textbf{Long period and long distance are separate axes.} Distance is an
+\emph{interpretability} problem --- multipathing, off-great-circle propagation,
+3-D effects --- not a measurement-feasibility one. A \num{17,462} km path
+measures fine.
+\end{finding}
+
+\subsection*{The gate is measured, not assumed}
+
+Each path is gated by $T_{\mathrm{detect}}(r)$, obtained by inverting R24's
+observed crossing counts:
+\[
+T_{\mathrm{detect}}(r) = 0.3234 \; r_{\mathrm{km}}^{\,0.4256}
+\qquad\text{($1\sigma$ scatter $\times 1.19$)}
+\]
+giving 10.0 s at \num{1,000} km (clamped, see below), 16.0 s at the
+\num{9,509} km median and 21.9 s at \num{20,000} km. Spearman$(r, T_{\mathrm{detect}})
+= \mathbf{+0.898}$, reproducing R24's $+0.897$ from an independent code path.
+
+\begin{defect}[The fit is clamped, and bands below it are ``unmeasured'', not ``dark'']
+The raw power law extrapolates to 6.1 s at \num{1,000} km --- below the 10 s
+short edge of the band R24 actually measured in. Letting it run would have
+declared the 5--10 s band \emph{illuminated by short paths}, from a region of
+the fit where there is no data. It is clamped at R24's band edge, and the
+5--10 s row reads \textbf{unmeasured for all \num{3,000} cells}: an honest
+absence of evidence rather than a manufactured result in either direction.
+$n = 20$; recompute from real per-pair detection once Stage 11 lands.
+\end{defect}
+
+\subsection*{The classification}
+
+\num{282,481} paths $\times$ \num{1,494} stations $\times$ \num{3,000} cells at
+412.3 km were walked \emph{once} into a crossings table; every (band, cut) pair
+is then a query over it. \textbf{Robust} means the cell resolves using paths
+$\le 4{,}000$ km only, under Stage 5's own test ($n \ge 10$, azimuth spread
+$A \ge 0.6$, largest gap $\le 60^\circ$).
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{band} & \textbf{robust} & \textbf{long-dependent} & \textbf{dark} & \textbf{unmeasured} \\
+\midrule
+5--10 s    & 0   & 0     & 0     & \textbf{3,000} \\
+10--20 s   & 575 & 0     & 2,425 & 0 \\
+20--40 s   & 676 & 1,532 & 792   & 0 \\
+40--80 s   & 676 & 1,640 & 684   & 0 \\
+80--150 s  & 676 & 1,640 & 684   & 0 \\
+150--200 s & 676 & 1,640 & 684   & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[tbp]\centering
+\includegraphics[width=\textwidth]{figures/illumination_classes.png}
+\caption{R25 illumination by period band. Mollweide, chosen because the
+underlying grid is equal-area and Mollweide is too, so one constant cell size is
+correct at every latitude; an equirectangular panel stretches polar cells
+$\sim$10$\times$ in longitude and makes the Southern Ocean read as several times
+its true share --- which would distort the result, not merely its presentation.
+Cells are painted by nearest cell centre onto a $0.4^\circ$ raster, a faithful
+picture of the Voronoi tessellation the fibonacci grid actually is. Coastlines
+are Natural Earth 110 m, drawn over the opaque field.}
+\end{figure}
+
+\subsection*{Four findings, in order of how much they change what we do}
+
+\begin{enumerate}[leftmargin=1.3em,itemsep=0.45em]
+\item \textbf{Stage 5's ``3,000 of 3,000 lit'' is purchased entirely with long
+paths.} At 20--40 s the resolved count runs 338 (2,000 km cut) $\rightarrow$ 464
+(4,000) $\rightarrow$ 1,113 (9,000) $\rightarrow$ 1,567 (12,000) $\rightarrow$
+1,689 (16,000). \textbf{\num{1,532} of \num{3,000} cells at 20--40 s exist on
+the map only because of paths longer than \num{4,000} km.} This is the opposite
+of a licence to discard long paths: more than half the map is made of them.
+
+\item \textbf{At 10--20 s there are no long-dependent cells at all} --- 2,425
+cells are simply dark. Long paths do not rescue the short band, because
+$T_{\mathrm{detect}}(r)$ has already removed it. The 575 survivors are the dense
+continental networks. It is \emph{period}, not distance, that closes this gap.
+
+\item \textbf{Above 40 s illumination is period-independent} --- 676 / 1,640 /
+684, identical across 40--80, 80--150 and 150--200 s, because every path carries
+every one of those bands. All band-dependence in this corpus lives below 40 s.
+
+\item \textbf{684 cells never resolve at any cut, in any measurable band.} Not a
+gating decision --- a map of where a $\sim$2,000-station global network still
+cannot see.
+\end{enumerate}
+
+\begin{figure}[tbp]\centering
+\includegraphics[width=\textwidth]{figures/illumination_cutseq.png}
+\caption{What the map loses as the maximum path length is cut back, 20--40 s.
+This is the PI's question drawn directly: at a \num{2,000} km cut the network
+sees 11\% of the Earth; it needs paths out to \num{9,000} km to reach 37\% and
+\num{16,000} km to reach 56\%.}
+\end{figure}
+
+\subsection*{The cost lever --- and a non-result recorded as one}
+
+\begin{defect}[``Crosses an interpretable cell'' is not a lever; it is a tautology]
+The obvious gate on AkiEstimate --- keep pairs crossing at least one
+interpretable cell --- keeps \textbf{92.6\%} of pairs at 20--40 s and
+\textbf{99.93\%} above 40 s. Reporting ``99.9\% of pairs are interpretable'' as
+a finding would have been a proxy for a cost decision it does not make.
+\end{defect}
+
+The real lever is \textbf{redundancy}: a per-cell quota $K$, keeping the $K$
+best-weighted pairs per target cell (40--80 s).
+
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$K$ & \textbf{pairs kept} & \textbf{\% of corpus} & \textbf{target cells still covered} \\
+\midrule
+10   & 1,916   & 0.68\% & 28.8\% \\
+50   & 8,125   & 2.88\% & 58.1\% \\
+100  & 15,524  & 5.5\%  & 64.9\% \\
+\textbf{200} & \textbf{30,273} & \textbf{10.7\%} & \textbf{71.7\%} \\
+500  & 74,610  & 26.4\% & 79.5\% \\
+1000 & 145,305 & 51.4\% & 84.2\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+At $K = 200$, 72\% of the target cells cost 11\% of the pairs. \textbf{This is a
+dial for the PI to set}, and it now has a measured curve behind it rather than
+an argument. See \S\ref{sec:stage12}: the per-pair AkiEstimate cost measured
+there is $\sim$19$\times$ lower than the figure this gate was being justified
+against, which weakens the case for gating at all.
+
+\begin{finding}[Flags are columns, never a build filter]
+\file{pair\_illumination\_flags.parquet} carries the per-pair, per-band flags;
+\file{cell\_class.parquet} and \file{cell\_band\_cut.parquet} carry the cell
+side. \textbf{Nothing in Stage 11 reads any of them.} Correlation runs on
+everything regardless, because correlation is cheap and is the only step
+expensive to redo.
+\end{finding}
+
+\begin{figure}[tbp]\centering
+\includegraphics[width=0.96\textwidth]{figures/illumination_xmin.png}
+\caption{$X_{\min}$ per cell and band --- the continuous quantity the classes
+threshold. A cell is ``long-dependent'' precisely when $X_{\min}$ exceeds
+\num{4,000} km, so the \num{4,000} km boundary is the reader's choice and this
+panel is the evidence underneath it.}
+\end{figure}

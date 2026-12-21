@@ -1001,6 +1001,137 @@ PURPOSE OF THIS FILE
 
 ───────────────────────────────────────────────────────────────
 
+## STAGE 11 — LAUNCHED, THREE ARMS RUNNING · 12A DONE · R25 DONE — 2026-12-21
+
+  ### STILL RUNNING — BH3, check this first
+
+      ssh bluehive3 'squeue -u tolugboj -o "%.11i %.12j %.9P %.2t %.11M %R"'
+
+  | job | arm | `--mem` | out |
+  |---|---|---|---|
+  | **2899608** | `s11nw3.5` | 58 G | `run/stage11/arm_nw3.5` |
+  | **2899609** | `s11nw11.0` | 69 G | `run/stage11/arm_nw11.0` |
+  | **2899610** | `s11nw40.0` | 115 G | `run/stage11/arm_nw40.0` |
+
+  All three `-p standard --qos standard --array=0-23 -t 4-23:00:00`. At the time of
+  writing 5 tasks of 2899608 were `R` on `bhdrb6x0171`, the rest `PD (Priority)`.
+  **Nothing else of ours is running.** `sweep_cron 31675207` is still `PD/JobHeldUser` on
+  legacy BH and was NOT released. 6E not started. Tier-2 purge still held. Inspector still
+  stopped.
+
+  ### WHAT CHANGED ON DISK
+
+  New in the repo and in the pinned tree `code/tree_20261013_r20/production/`:
+  `stage11_arm.slurm`, `stage11_launch.py`, `stage11_probe.py`, `stage11_pack.py`,
+  `stage9_illumination.py`. New docs: `stage_11_production_run.md`,
+  `stage_12_dispersion_products.md`, the R25 results block in
+  `stage_9_window_bandwidth.md`, and `report/` (a 19-page LaTeX progress report,
+  Stages 0–12, also delivered to repovibranium at
+  `Drive/1.UofR_Seismology/3_Projects/Prj13_GlobalTomography/wavenet_ncf_pipeline/`).
+
+  Our own AkiEstimate tree at `run/stage12a/AkiEstimate` — built, NOT the Prj5 copy, whose
+  objects and binaries were deleted before building so a build could not "succeed" by
+  reusing them.
+
+  ### WHAT WAS MEASURED
+
+  **NW rule re-derived independently and it reproduces the entry block exactly.** 3.5 →
+  9,480–19,989 km, 11.0 → 2,985–7,007, 40.0 → 829–1,996. Nothing changed.
+
+  **Four probes, chunk 10, first 2 days = 53,155 pair-days** (the unit Stage 8 measured),
+  all COMPLETED, `preflight 4 passed / 0 crossed`, 0 skipped, 0 off-rate refusals:
+
+  | arm | K | s/pair-day | MaxRSS |
+  |---|---|---|---|
+  | NW 3.5 | 2 | 0.03611 | 31.2 G |
+  | NW 11.0 | 16 | 0.03835 | — |
+  | NW 40.0 | 72 | 0.04452 | 35.6 G |
+  | control (Stage 8 cfg) | 36 | 0.04627 | 21.3 G |
+
+  Emit confirmed byte-exactly: `partial_chunk010.npz` = **19,486,456,196 bytes** =
+  28,179 × 43,219 complex128, plus a manifest with host fingerprint and sha256.
+
+  **Corpus cost 3,589 task-h = 28,712 core-h. Wall ≈ 56 h at 72 concurrent tasks.** The
+  entry block's "5.8 h at 96×8" divided by the parallelism TWICE — 0.0332 s/pair-day is
+  already an 8-thread wall rate. Hardware factor measured, not assumed: **1.394×**
+  (urseismo Xeon 6126 vs standard Xeon 6330).
+
+  ### THREE THINGS THAT WOULD HAVE GONE WRONG SILENTLY
+
+  1. **NW=3.5 probe OOM-killed at 14 G.** The launcher scaled the probe accumulator by
+     `max_days/chunk_days`. **Pair coverage saturates**: chunk 10 has 229 days / 43,833
+     pairs but its first 2 days already touch 28,179 (64%). Probes are now sized exactly
+     like arms.
+  2. **All four probes refused by `preflight.environment.squeue`** — `--export=<assignments>`
+     strips PATH. Fixed by restoring PATH in `stage11_arm.slurm`, **not** by crossing the
+     check. Crossing it buys a green run by disabling the thing that found the problem.
+  3. **Three lunar stations were on the first R25 maps.** `present_in_corpus` is a statement
+     about the FILESYSTEM and stays true for the retired Apollo products; their coordinates
+     are SELENOGRAPHIC, so XA.S12/S14 plot in the South Atlantic and XA.S16 over Angola.
+     `_stations()` filtered on `present_in_corpus & has_vertical` → 1,497. Caught by
+     comparing against the 1,494 every other document quotes, not by looking at the map.
+     The legend also carried a hardcoded "1,493" matching no index on disk; it is now
+     computed. **`not_earth` is not optional in any station filter.**
+
+  ### 12A — AkiEstimate VALIDATED END TO END (legacy BH, gsl/2.5, python/2.7.12)
+
+  step 1 **bytewise identical** · step 2 **relL2 = 0.000e+00** · step 3 **4.09e-14**.
+  Rayleigh-only vs the joint known-good: **8.09e-04**, worst 0.38%.
+  **3.2 min for all three stages on one pair**, against the 20 min/pair/stage the
+  ~282,000 CPU-h budget was built on → **~15,000 CPU-h ungated**. n = 1, and that pair
+  exited early at iteration 10/30 — needs a few hundred pairs before anyone quotes it.
+
+  Two findings about the precedent, not about us: `InitialPhase/optimizer/optimize{love,
+  rayleigh}.cpp` **do not compile** (a stray Python `print` at file scope) and are
+  byte-identical to Prj5's, so the binaries beside them there cannot be rebuilt from them;
+  and `Results/ResultOf02_02` was made with the `_03` driver's damping at FMAX=0.2, not
+  the `_Ray` driver that nominally owns the suffix — read the scripts as documentation and
+  you are 7% wrong. Also: `runCode0{1,2,3}_Ray/` are **joint Love+Rayleigh**, which this
+  project cannot feed; and only **3 of 539** finals still have their input.
+
+  ### R25 — DONE, mapped, and the gate is NOT the lever
+
+  `T_detect(r) = 0.3234·r^0.4256`, Spearman **+0.898** (reproduces R24's +0.897 from an
+  independent path). **Clamped at R24's 10 s edge**; 5–10 s reads **unmeasured**, not dark.
+  282,481 paths walked ONCE into `crossings.parquet`; every (band, cut) is a query.
+
+  | band | robust | long-dep | dark | unmeas |
+  |---|---|---|---|---|
+  | 10–20 s | 575 | **0** | 2,425 | 0 |
+  | 20–40 s | 676 | **1,532** | 792 | 0 |
+  | ≥40 s | 676 | 1,640 | 684 | 0 |
+
+  **Stage 5's "3,000 of 3,000 lit" is bought entirely with long paths.** Above 40 s
+  illumination is period-independent; all band-dependence lives below 40 s.
+  The obvious AkiEstimate gate keeps 92.6–99.93% of pairs — a tautology, recorded as a
+  non-result. The real lever is a per-cell quota K: **K=200 → 10.7% of pairs, 71.7% of
+  target cells.** Flags are COLUMNS; nothing in Stage 11 reads them.
+
+  ### WHAT IS STILL OPEN
+
+  - the arms themselves: merge, verify, `stage11_pack.py` per arm.
+  - **scratch**: ~1.9 TB partials + ~0.6 TB merged against **9.6 TB free** (90.8% of the
+    group's hard quota). Plan is to delete each arm's partials once its merged stack
+    verifies — **needs PI approval, T3 applies.** `/home` is already over quota and cannot
+    be written.
+  - `T_detect` rests on **20 pairs**. Recompute from real per-pair detection once arms land;
+    every R25 boundary moves with it.
+  - 12A's build links `-L/home/tolugboj/local/lib -lfftw3`. Reads still work; move it to the
+    module's fftw3 before anything depends on it.
+  - the per-pair reference model for AkiEstimate does not exist for our pairs.
+
+  ### EXIT CONDITION
+
+  Three merged, verified coherence stacks — one per NW — with `stage11_pack.py --verify`
+  passing (worst relative error ≤ 1e-6), and partials retained until that passes.
+
+  ### NEXT ACTION
+
+  Watch 2899608/9/10 to completion (~56 h wall), then merge → verify → pack, arm by arm.
+  Do not start 6E. Do not release `sweep_cron`.
+
+───────────────────────────────────────────────────────────────
+
 ## STAGE 11 — ENTRY BLOCK — **not started, approved to start** — 2026-12-21
 
   Nothing is running. `squeue -u tolugboj` empty on BH3; legacy BH has only `sweep_cron`

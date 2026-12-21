@@ -1,0 +1,79 @@
+% ---------------------------------------------------------------------------
+% WaveNet-EpicAI / NCF acquisition pipeline -- progress report preamble
+% ---------------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm,top=2.4cm,bottom=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+% Figures FLOAT (tbp), they are not pinned with [H]: several are near-full-page,
+% and pinning them left half-empty pages wherever one would not fit.  placeins
+% keeps each float inside the section that introduces it, so floating costs no
+% context.
+\usepackage[section]{placeins}
+% Let a float take most of a page before LaTeX gives up and makes a float page.
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.75}
+\usepackage[hidelinks]{hyperref}
+
+\tcbuselibrary{breakable,skins}
+
+% --- palette ---------------------------------------------------------------
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{rule}{HTML}{C8C8C8}
+\definecolor{good}{HTML}{1B7837}
+\definecolor{warn}{HTML}{C06000}
+\definecolor{bad}{HTML}{B2182B}
+\definecolor{cool}{HTML}{2A5D8F}
+\definecolor{wash}{HTML}{F4F6F8}
+
+\captionsetup{font=small,labelfont={bf,color=cool},width=0.95\textwidth}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+
+\titleformat{\section}{\Large\bfseries\color{cool}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.6em}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{ink}WaveNet-EpicAI --- NCF acquisition pipeline}
+\fancyhead[R]{\small\color{ink}progress report, 21 December 2026}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% --- status marks ----------------------------------------------------------
+\newcommand{\ok}{\textcolor{good}{\textbf{\textsf{DONE}}}}
+\newcommand{\running}{\textcolor{cool}{\textbf{\textsf{RUNNING}}}}
+\newcommand{\partialst}{\textcolor{warn}{\textbf{\textsf{PARTIAL}}}}
+\newcommand{\open}{\textcolor{bad}{\textbf{\textsf{OPEN}}}}
+\newcommand{\stale}{\textcolor{warn}{\textbf{\textsf{DOC STALE}}}}
+
+% --- call-out boxes --------------------------------------------------------
+\newtcolorbox{finding}[1][]{breakable,enhanced,colback=wash,colframe=cool,
+  boxrule=0.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt,
+  fonttitle=\bfseries\small,title={#1}}
+\newtcolorbox{defect}[1][]{breakable,enhanced,colback=bad!4,colframe=bad,
+  boxrule=0.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt,
+  fonttitle=\bfseries\small,title={#1}}
+\newtcolorbox{decision}[1][]{breakable,enhanced,colback=good!5,colframe=good,
+  boxrule=0.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt,
+  fonttitle=\bfseries\small,title={#1}}
+
+\newcommand{\num}[1]{\textsf{#1}}
+\newcommand{\file}[1]{\texttt{\small #1}}

@@ -1,0 +1,196 @@
+\section{Stage 11 --- the full production run \hfill \running\ launched 2026-12-21}
+
+\textbf{Had to establish:} nothing. This is the run. It is the only step in the
+project that is expensive to redo, and it is cheap to run, so the PI's
+instruction was to start it first and let Stages 10 and 12 proceed beside it.
+
+\subsection*{Why three arms, and why these three}
+
+$n$ is \textbf{prescribed} at 12 h ($n = \num{43,201}$), forced by R-31 as the
+longest window a single day contains. $\alpha$ is \textbf{free}, because it
+filters a finished stack --- a whole $\alpha$ ladder nests inside one
+correlation. So the only axis that costs compute is $NW$.
+
+Two ceilings bound a usable bandwidth, and both are properties of the path:
+\[
+NW_{\mathrm{high}} = \frac{n\,c_{\min}}{4r}
+\qquad\qquad
+NW_{\mathrm{lag}} = \frac{n\,U}{2r} \approx 2.36 \times NW_{\mathrm{high}}
+\]
+$NW_{\mathrm{high}}$ is a \emph{resolution} ceiling --- it is exactly a sample
+count, $2\,NW_{\mathrm{high}}$ independent DFT bins per zero-crossing interval.
+$NW_{\mathrm{lag}}$ is a \emph{group lag-reach} ceiling. The selection rule is
+the largest arm that still sits inside $\min(3\,NW_{\mathrm{high}},
+NW_{\mathrm{lag}})$, and re-deriving it independently reproduced the three
+chosen values exactly:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{arm} & \textbf{distance band it resolves} & \textbf{tapers $K$} & \textbf{cost} \\
+\midrule
+$NW = 3.5$  & \num{9,480}--\num{19,989} km & 2  & \num{1,090} task-h \\
+$NW = 11.0$ & \num{2,985}--\num{7,007} km  & 16 & \num{1,157} task-h \\
+$NW = 40.0$ & \num{829}--\num{1,996} km    & 72 & \num{1,342} task-h \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{three arms, full corpus}} & \textbf{\num{3,589} task-h} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Every arm runs the full corpus.} The bands above say which arm a reader
+should prefer for a given path, not which pairs an arm computes. Two gaps are
+left uncovered (\num{1,996}--\num{2,985} and \num{7,007}--\num{9,480} km) --- a
+downstream reading choice, not a computation gap.
+
+\begin{figure}[tbp]\centering
+\includegraphics[width=\textwidth]{figures/network_summary.png}
+\caption{\textbf{A}, the delivered network: \num{1,494} stations with at least
+one vertical day, coloured by three-component station-days delivered. The
+farthest-point sampling is visible as even coverage into the ocean basins and
+Antarctica, where a density-driven selection would have had nothing.
+\textbf{B}, all \num{282,481} pairs by great-circle distance, with the band each
+$NW$ arm resolves shaded. The distribution peaks near \num{8,500} km: this is a
+corpus of \emph{long} paths, and that is the central risk the quality protocol
+was built to address.}
+\end{figure}
+
+\subsection*{Probes before commitment}
+
+Four probes were run on a single chunk (2 days, \num{53,155} pair-days --- the
+same unit Stage 8 measured) before any arm was committed:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+\textbf{probe} & \textbf{$K$} & \textbf{s/pair-day} & \textbf{peak RSS} & \textbf{result} \\
+\midrule
+$NW = 3.5$   & 2  & 0.03611 & 31.2 GB & COMPLETED \\
+$NW = 11.0$  & 16 & 0.03835 & ---     & COMPLETED \\
+$NW = 40.0$  & 72 & 0.04452 & 35.6 GB & COMPLETED \\
+control (Stage 8 config) & 36 & 0.04627 & 21.3 GB & COMPLETED \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+All four: \file{preflight 4 passed / 0 crossed}, zero skipped day-slots, zero
+off-rate refusals. The emit format was confirmed byte-exactly ---
+\num{19,486,456,196} bytes, exactly $28{,}179 \times 43{,}219$ complex128, plus
+a manifest carrying the host fingerprint and sha256.
+
+\begin{defect}[Two things the probes caught that an estimate would not have]
+\textbf{The first $NW=3.5$ probe was OOM-killed at 14 GB.} The launcher had
+scaled the probe accumulator by \file{max\_days/chunk\_days}, assuming pair
+coverage grows with days. It does not: chunk 10 holds 229 days and \num{43,833}
+pairs, but its \emph{first two days already touch \num{28,179} of them}
+(64\%). Pair coverage saturates almost immediately. Probes are now sized exactly
+like arms.
+
+\smallskip
+\textbf{All four probes were refused by preflight} because
+\file{--export=<assignments>} strips \file{PATH}, so \file{squeue} was absent
+and the environment check failed. The fix was to restore \file{PATH} in the job
+script --- \emph{not} to cross the check. Crossing it would have bought a green
+run by disabling the thing that found the problem.
+\end{defect}
+
+\begin{finding}[The wall-clock estimate in the entry block was wrong by the parallelism, twice]
+The planning note said ``5.8 h at $96 \times 8$''. The measured rate
+0.0332 s/pair-day is \emph{already} an 8-thread wall rate, so dividing by the
+thread count again double-counts. At 72 concurrent tasks the real figure is
+$\approx\mathbf{56}$ \textbf{hours}, not 5.8. A hardware factor of
+$\mathbf{1.394\times}$ between the \file{urseismo} Xeon Gold 6126 and
+\file{standard}'s Xeon Gold 6330 was measured directly rather than assumed.
+\end{finding}
+
+\section{Stage 12 --- dispersion products from the stored coherence}\label{sec:stage12}
+
+\begin{finding}[The architectural point that reorganises everything downstream]
+\textbf{Coherence is the product, and every dispersion method is a
+post-process on it.} AkiEstimate, FTAN and seislib all re-read the same stored
+$\gamma(f)$. None is in the expensive path, so methods can be added or revised
+later without recorrelating anything.
+\end{finding}
+
+\subsection*{12A --- AkiEstimate, built and validated \hfill \ok}
+
+AkiEstimate (Hawkins \& Sambridge 2019) fits the Bessel function
+\emph{continuously} instead of picking and tracking discrete zero crossings, so
+it never chooses a branch and \file{trackable\_period\_min} does not bind it. It
+was the project's longest-lead risk and its largest unknown cost.
+
+\begin{center}\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{step} & \textbf{what it is} & \textbf{our build vs the known-good} \\
+\midrule
+1 & initial target phase (python 2) & \textbf{bytewise identical} \\
+2 & fit initial target phase        & relative $L_2 = \mathbf{0.000}$ \\
+3 & fit Bessel, joint               & relative $L_2 = \mathbf{4.09 \times 10^{-14}}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{defect}[The source on disk does not compile, and the binaries beside it prove nothing]
+\file{InitialPhase/optimizer/optimize\{love,rayleigh\}.cpp} each carry a stray
+\textbf{Python} line at file scope --- \file{print("Optimize Love")}, no
+semicolon, outside any function. The source is \emph{byte-identical} to the copy
+in the reference project, which means the binaries sitting beside it there
+\textbf{cannot be rebuilt from it}. They predate the edit.
+
+A binary on disk is not evidence that its source builds. The first build script
+also reported \file{[ok]} for the failing subdirectory, because its \file{make}
+was piped into \file{tail} and a pipeline carries \file{tail}'s status --- the
+\emph{binary existence check} is what caught it.
+\end{defect}
+
+\begin{defect}[The driver scripts and the results on disk are not a matching pair]
+Step 2 first came out 7.19\% off. Six variants were run rather than argued
+about. The \file{\_Ray} driver's own flags give $7.19 \times 10^{-2}$; the
+\file{\_03} driver's damping set at $f_{\max} = 0.2$ gives
+\textbf{exactly zero}. So the known-good result was produced with different
+flags than the scripts that nominally own it, and anyone reading those scripts
+as documentation will be 7\% wrong and will not know it.
+
+Also measured, and worth knowing: the Rayleigh \emph{input directory} makes
+\textbf{no difference whatsoever} --- the variants pair off exactly.
+\end{defect}
+
+\begin{finding}[Two results that change the plan]
+\textbf{Rayleigh-only lands within 0.08\% of the joint inversion} (relative
+$L_2 = 8.09 \times 10^{-4}$, worst element 0.38\%). Dropping Love changes this
+pair's final model by less than a tenth of a percent --- which matters because
+Z--Z Rayleigh is the only route open until the orientation audit lands.
+
+\smallskip
+\textbf{The measured per-pair cost is $\sim$19$\times$ below the inherited
+figure.} Step 1 32 s, step 2 91 s, step 3 65 s $=$ \textbf{3.2 minutes for all
+three stages}, against the ``20 min per pair per stage'' the
+$\sim$\num{282,000} CPU-h budget was built on. At the measured rate the ungated
+corpus is \textbf{$\sim$\num{15,000} CPU-h} --- about 4$\times$ the correlation
+programme rather than 24$\times$.
+
+\smallskip
+\textbf{$n = 1$}, and this pair exited early on a prior violation at iteration
+10 of 30. The number to act on is a distribution over a few hundred pairs. But
+the gap is an order of magnitude and it changes a planning decision --- whether
+to gate AkiEstimate at all --- so it must not sit unmeasured behind an inherited
+constant.
+\end{finding}
+
+\textbf{One more finding worth the PI's attention:} \file{runCode0\{1,2,3\}\_Ray/}
+are \textbf{joint Love+Rayleigh} drivers, not Rayleigh-only --- they pass both
+\file{-i} (Love) and \file{-I} (Rayleigh) to \file{optimizejoint}. This project
+cannot feed them. And of 539 final results on disk, only \textbf{3} still have
+their input dispersion text; 536 cannot be reproduced at all.
+
+\section{Stage 10 --- the pipeline as a package \hfill \open\ not started}
+
+Deferred deliberately. It is a stage and not a tidy-up for three reasons, all
+hazards rather than preferences: \textbf{(1)} there is live state --- BlueHive
+runs from a \emph{pinned tree} that is not the repository, and renaming modules
+without reconciling the two is how an earlier incident happened;
+\textbf{(2)} numbers here are append-only, with $\sim$106 citations to stage
+numbers and \file{R-nn} identifiers, so a package may rename \emph{modules} but
+never renumber \emph{stages}; \textbf{(3)} two axes were still moving when it
+was defined.

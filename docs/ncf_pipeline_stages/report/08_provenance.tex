@@ -1,0 +1,65 @@
+\section*{Appendix --- provenance}
+\addcontentsline{toc}{section}{Appendix --- provenance}
+
+Every figure in this report was produced on 21 December 2026 by a SLURM job on
+BlueHive3, from the pinned code tree the production campaign runs from, against
+the live indices. Nothing was drawn by hand or carried over from an earlier
+document.
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{figure} & \textbf{produced by} & \textbf{job} & \textbf{reads} \\
+\midrule
+1 phase axis        & \file{stage9\_quality.py}      & (Stage 9, 2026-12-10) & \num{2} example pairs \\
+2 FTAN / R-31       & \file{stage9\_quality.py}      & (Stage 9, 2026-12-10) & \num{2} window lengths, same stack \\
+3 illumination      & \file{stage9\_illumination.py} & \num{2900163}         & \file{cell\_class.parquet} \\
+4 cut sequence      & \file{stage9\_illumination.py} & \num{2900163}         & \file{cell\_band\_cut.parquet} \\
+5 network summary   & \file{network\_fig.py}         & \num{2900162}         & \file{stations.parquet}, \file{pairs.parquet} \\
+6 $X_{\min}$        & \file{stage9\_illumination.py} & \num{2900163}         & \file{cell\_class.parquet} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Where the artifacts are}
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+pinned code tree & \file{/scratch/tolugboj\_lab/wavenet\_ncf/code/tree\_20261013\_r20/production/} \\
+Stage 6 master index & \file{/scratch/tolugboj\_lab/wavenet\_ncf\_production\_v2/stage6/} (schema 3, 2026-12-08) \\
+Stage 7 pair/job index & \file{/scratch/tolugboj\_lab/wavenet\_ncf/run/stage7\_index/current/} \\
+Stage 9 / R25 output & \file{/scratch/tolugboj\_lab/wavenet\_ncf/run/stage9/r25/} \\
+Stage 11 arms & \file{/scratch/tolugboj\_lab/wavenet\_ncf/run/stage11/arm\_nw\{3.5,11.0,40.0\}/} \\
+Stage 12A AkiEstimate & \file{/scratch/tolugboj\_lab/wavenet\_ncf/run/stage12a/AkiEstimate/} \\
+consolidated corpus archive & \file{atos:/volume1/} (2.05 TiB, incremental, index ships with the shards) \\
+this report & \file{docs/ncf\_pipeline\_stages/report/} in the repository \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Rebuilding this document}
+
+The source is eight \file{.tex} fragments plus \file{figures/}. There is no
+LaTeX on axon-1; the build runs on BlueHive3, whose \file{texlive/2026} module
+only prepends a \file{PATH}, so \file{build\_pdf.sh} sets that path directly
+rather than depending on \file{module} working in a non-interactive shell:
+
+\begin{quote}\footnotesize
+\file{rsync -a report/ bluehive3:/scratch/tolugboj\_lab/wavenet\_ncf/run/report/} \\
+\file{ssh bluehive3 'bash /scratch/.../run/report/build\_pdf.sh'}
+\end{quote}
+
+\file{split\_pages.sh} is the companion that renders one PDF per page for
+proof-reading. It exists because neither ghostscript nor poppler is installed on
+the cluster, so the split is done in pure LaTeX with \file{pdfpages}; it forces
+an opaque white page, without which the raster step composites onto black and
+black body text disappears --- which looks exactly like a missing caption, and
+did.
+
+\vfill
+\begin{center}\footnotesize\color{ink}
+\textit{Prepared on axon-1. Figures and compute on BlueHive3.\\
+All stage numbers and \file{R-nn} defect identifiers are append-only and
+unchanged.}
+\end{center}

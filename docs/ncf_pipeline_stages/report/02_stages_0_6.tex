@@ -1,0 +1,131 @@
+\section{Stages 0--4 --- acquisition}
+
+\subsection{Stage 0 --- station and pair pre-analysis \hfill \ok}
+
+\textbf{Had to establish:} a station set with even global coverage rather than
+the clustering bias of "take everything EarthScope has".
+
+\textbf{Measured:} farthest-point sampling reduces EarthScope's $\sim$50,000
+stations to \num{2,000} with even coverage. \textbf{The selection is fixed by PI
+instruction} --- later stages may relax pair distance or duration, never the
+station set. The locked manifest is \file{metadata3/fps\_stations\_v2.csv} at
+\num{1,994} stations, not the raw 2,000-row sampler output, which is kept only
+as the historical record.
+
+\textbf{Still open:} nothing. Two PI-approved deletions (Mars, then the Moon)
+are recorded with their ranks preserved --- ranks are never renumbered.
+
+\subsection{Stage 1 --- availability, size and cost \hfill \ok}
+
+\textbf{Had to establish:} which of two genuinely viable acquisition paths to
+take --- AWS zero-egress (fast, real dollar cost) or plain FDSN (slower, free).
+
+\textbf{Measured, by direct testing rather than from documentation:} ROVER's
+\file{retrieve}/\file{list-retrieve} are broken today because the
+\file{fdsnws-availability} service they depend on has been retired; only
+\file{download} works. \textbf{Outcome: ROVER retired, obspy
+\file{MassDownloader} chosen, BlueHive prioritised over AWS.} AWS remains
+documented as a real alternative, not a planned one.
+
+\subsection{Stage 2 --- download \hfill \ok\ \quad \stale}
+
+Executed at scale by \file{production/orchestrator.py}, one SLURM array task per
+station, idempotent on \file{package\_ok}.
+
+\begin{defect}[The binding constraint is the provider, not us]
+EarthScope allows \textbf{5 concurrent connections} and 10 per second, enforced
+by network equipment issuing TCP RESET. obspy's \file{MassDownloader} opens
+\file{threads\_per\_client=3} by default, so the provider sees
+\emph{array width} $\times\,3$. An array at \file{\%23} is \textbf{69
+connections --- fourteen times over the limit.}
+
+On 2026-10-06 that produced 20$\times$ HTTP 503 and 19$\times$ 429 on a single
+station, and a re-download that returned \textbf{0.70$\times$} of a copy we
+already held. That was very nearly misread as ``truncated days are not
+recoverable'', which would have written off $\sim$1.3M station-days. The fix is
+\file{WAVENET\_DOWNLOAD\_THREADS=1} and an array cap of 5.
+\end{defect}
+
+\subsection{Stage 3 --- preprocessing \hfill \ok\ \quad \stale}
+
+Detrend, anti-alias lowpass, long-period highpass, decimate, instrument-response
+removal. At $\sim$0.03 s/station-day against $\sim$1 s/station-day for download,
+it was never the bottleneck. Its stage document's ``no response removal yet''
+simplification has not described production for months.
+
+\subsection{Stage 4 --- packaging \hfill \ok\ \quad \stale}
+
+One HDF5 shard per station, written directly from numpy with no SAC round-trip,
+gzip with 86,400-sample (one-day) chunks, on a \textbf{day grid anchored at
+1970-01-01}.
+
+\begin{finding}[The absolute day anchor is the most consequential design choice in the pipeline]
+Because the grid is anchored at a fixed epoch rather than at whatever data
+arrived first, a late-arriving day is an $O(1)$ insert at a fixed index --- never
+a reflow. That single property is what makes consolidation, incremental
+archiving and three overlapping campaigns possible at all. Every stage
+downstream of here inherits it.
+\end{finding}
+
+\section{Stage 5 --- the delivered network \hfill \ok\ closed 2026-12-07}
+
+\textbf{Had to establish:} not what was planned, but what was actually
+delivered --- and whether its ray-path geometry supports global surface-wave
+tomography.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{10.4cm}@{}}
+\toprule
+\textbf{D1} & delivered pair floor \textbf{\num{282,481}}. The ``$\sim$2.9\%
+optimistic because shared-day counts union a station's vertical channels''
+caveat is \textbf{withdrawn} --- those channels are the same 1 Hz stream and the
+union is correct. \\
+\textbf{D2} & the network supports \textbf{$\sim$450 km resolution at 25 s},
+scaling as $\sqrt{T}$. All \num{3,000} cells on a 412 km grid are lit by
+$\ge$\num{710} paths at a median 5$^\circ$ azimuth gap. The limit is the Fresnel
+zone of \num{9,463} km median paths, not coverage. \\
+\textbf{D3} & \textbf{no maximum-separation cap.} \file{dist\_km} is a column and
+a flag. \\
+\textbf{D4} & \textbf{the 90-day gate does not stand} as a build parameter: it
+moves resolved cells by 0.4\% while removing 28.6\% of pairs. Build at $\ge$1
+day, filter by query. \\
+\textbf{D5} & the network is good enough to do science with now --- five pairs
+from 161 km to \num{18,348} km all return fundamental-mode Rayleigh at the right
+group velocity, from 2.1\% of the available days. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{finding}[Every floor became a query filter, and that is a design rule now]
+D3 and D4 generalise: distance, duration and fill are all \emph{columns}, never
+scheduling keys and never build-time filters. The consequence is that no later
+change of threshold --- or of algorithm --- forces an index rebuild. R25
+(\S\ref{sec:r25}) obeys the same rule for illumination flags.
+\end{finding}
+
+\section{Stage 6 --- consolidation and archive \hfill \partialst}
+
+Merge three overlapping campaigns into one shard per station, index it, ship it,
+retire the old archive.
+
+\begin{center}
+\small
+\begin{tabular}{@{}cl@{}}
+\toprule
+\textbf{6A} \ok & consolidation tail closed --- \num{1,712} products, 0 failures, every exclusion carries a reason \\
+\textbf{6B} \ok & master index, proven by rebuilding twice from the same shards to identical digests \\
+\textbf{6C} \ok & 2.1 TB shipped to atos; the index ships with the shards and is the baseline for later syncs \\
+\textbf{6D} \ok & the stale 2026-09-30 archive is \textbf{retired, not deleted} \\
+\textbf{6E} \open & deferred repairs: R-19 units, R-22 location collisions, no-vertical recovery, D-6 zero-byte downloads \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{finding}[Why the stale archive was kept rather than deleted]
+990 of its \num{1,013} shards are superseded. \textbf{23 are the only copy}, and
+three of those have no raw and no scratch source anywhere. It also finally has
+the \file{MANIFEST.md} its README had promised since September --- a file that
+did not exist and never had. The README described an artifact that was not
+there; verifying the artifact rather than the label is what found it.
+\end{finding}

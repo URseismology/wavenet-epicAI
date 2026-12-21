@@ -31,6 +31,14 @@ shard, product, day grid, fill, pair-day, union vs channel-keyed, day-major, chu
 | 7 | Pair job index & correlation scheduling | **BUILT 2026-12-08** (Stage 7 schema 3) — both tables exist, rebuild to identical file hashes, reconcile against the corpus. Questions 6 and 8 CLOSED | `stage_7_pair_job_index.md` ROUNDS 7–9 |
 | 8 | NCF production run (FastMSPEC) | **ENGINE BUILT AND VERIFIED 2026-12-09** — 18-check selftest PASS, transform **bitwise** vs the shipped library, 5/5 Stage 5 pairs. Full run NOT started (needs PI). Cost **1,485 CPU-h**, not 7,500 | `stage_8_ncf_production.md` RESULTS 6–13 |
 | 9 | Correlation-quality protocol, then (n, NW, alpha) | **PROTOCOL AND INSTRUMENTS DONE AND VERIFIED 2026-12-10** (selftest **23/23**); **the measurement is NOT** — swept twice, voided twice. Found **R-31**, a defect in the Stage 8 engine: a 24 h window is one sample longer than a day and silently became a CONSTANT | `stage_9_window_bandwidth.md` |
+| 10 | The pipeline as a package | **NOT STARTED** | — |
+| 11 | Full production run (the sweep) | **LAUNCHED 2026-12-21** — three FastMSPEC NW arms (3.5 / 11.0 / 40.0), n = 43,201, full corpus. BH3 `standard`, jobs 2899608/9/10, `--array=0-23`. Cost **3,589 task-h = 28,712 core-h**, wall **≈56 h at 72 concurrent tasks** — NOT the 5.8 h the entry block said, which divided by the parallelism twice | `stage_11_production_run.md` |
+| 12 | Dispersion products from stored coherence | **12A DONE 2026-12-21** — AkiEstimate builds on legacy BH and reproduces a known-good ADAMA pair to **4.09e-14**; measured per-pair cost **~19x below** the figure the ~282,000 CPU-h budget assumed. Rest not started | `stage_12_dispersion_products.md` |
+
+A **stage-by-stage progress report** (PDF, Stages 0–12, 19 pages) is built from
+`report/` and delivered to repovibranium at
+`Drive/1.UofR_Seismology/3_Projects/Prj13_GlobalTomography/wavenet_ncf_pipeline/`.
+It is a dated snapshot, not a live mirror — rebuild and re-copy to refresh.
 
 `PROGRESS.md`'s checklist table has not been updated since 2026-09-29 and stops at Stage 5.
 It still shows Stages 2–4 as "in progress" and Stage 5 as "Cross-Correlation — not started".
